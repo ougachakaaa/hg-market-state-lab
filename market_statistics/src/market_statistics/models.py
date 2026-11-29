@@ -149,8 +149,46 @@ class EmpiricalPercentileResult:
     estimator: Literal["midrank_v1"] = "midrank_v1"
 
 
+@dataclass(frozen=True, slots=True, init=False)
+class GaussianKDESpec:
+    bandwidth: float
+    grid: tuple[float, ...]
+    unit: str
+    method: Literal["gaussian_kde"] = "gaussian_kde"
+
+    def __init__(self, bandwidth: int | float, grid: Sequence[int | float], unit: str) -> None:
+        object.__setattr__(self, "method", "gaussian_kde")
+        object.__setattr__(self, "bandwidth", coordinates((bandwidth,), InvalidStatisticalSpec)[0])
+        object.__setattr__(self, "grid", coordinates(grid, InvalidStatisticalSpec))
+        object.__setattr__(self, "unit", unit)
+        self._validate()
+
+    def _validate(self) -> None:
+        if type(self.method) is not str or self.method != "gaussian_kde":
+            raise InvalidStatisticalSpec("Unknown Gaussian KDE method tag")
+        if coordinates((self.bandwidth,), InvalidStatisticalSpec)[0] <= 0:
+            raise InvalidStatisticalSpec("Gaussian KDE bandwidth must be positive")
+        increasing(coordinates(self.grid, InvalidStatisticalSpec))
+        if type(self.bandwidth) is not float or type(self.grid) is not tuple or any(
+            type(point) is not float for point in self.grid
+        ):
+            raise InvalidStatisticalSpec("GaussianKDESpec must retain its owned binary64 values")
+        unit(self.unit, InvalidStatisticalSpec)
+
+
+@dataclass(frozen=True, slots=True)
+class GaussianKDEResult:
+    bandwidth: float
+    grid: tuple[float, ...]
+    density: tuple[float, ...]
+    sample_count: int
+    unit: str
+    method: Literal["gaussian_kde"] = "gaussian_kde"
+
+
 type StatisticalSpec = (
     QuantileSpec | IntervalCountSpec | MeanSpec | EmpiricalPercentileSpec | PopulationVarianceSpec
+    | GaussianKDESpec
 )
 
 
@@ -188,5 +226,5 @@ class IntervalCountResult:
 
 type StatisticalResult = (
     QuantileResult | IntervalCountResult | MeanResult | EmpiricalPercentileResult
-    | PopulationVarianceResult
+    | PopulationVarianceResult | GaussianKDEResult
 )

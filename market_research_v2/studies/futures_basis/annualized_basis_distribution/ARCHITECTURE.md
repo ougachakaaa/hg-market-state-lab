@@ -1,6 +1,6 @@
 # Annualized Basis Distribution
 
-本 Case 属于 [Futures Basis Study](../README.md)，继承 [Market Research V2](../../../ARCHITECTURE.md)。当前运行基线已交付同步 Histogram、HTTP 与 Online Workspace。以下专题定义 Enhancement 的目标契约，由 WP2 实现。
+本 Case 属于 [Futures Basis Study](../README.md)，继承 [Market Research V2](../../../ARCHITECTURE.md)。Case 通过同步 Python 和 HTTP 向 Online Workspace 交付 Histogram、KDE、筛选裁剪和同次执行的样本追溯。
 
 ## 研究问题与金融口径
 
@@ -35,7 +35,7 @@ Annualized Basis Rate = Basis Rate × 365 / DTE
 - [Visualization](VISUALIZATION.md) 拥有图表的轴含义和展示范围。
 - [HTTP](../../../../ui_http/products/annualized_basis_distribution/http-contract.md) 拥有传输投影，[Web Feature](../../../../ui_web/src/features/annualized_basis_distribution/ARCHITECTURE.md) 拥有渲染和交互。
 
-## Enhancement WP2 验收
+## 定向验收
 
 - 验证五种价格口径、真实合约日身份、生命周期与正 DTE、行情复用、数据质量及覆盖失败。覆盖默认日期、周末、节假日、缓存缺口、跨午夜、显式当日及上市前日期，区分非法窗口与合法空样本。
 - 验证单值、常量、重复值、合法极值、裁剪取整及守恒、组合重叠、容量限制、箱端点与数值失败隔离。宽度、带宽和模式不改变相同有效样本的描述统计。覆盖公共网格、分辨率提示及无效共享网格。

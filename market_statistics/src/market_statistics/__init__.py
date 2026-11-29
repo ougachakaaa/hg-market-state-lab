@@ -8,6 +8,8 @@ from .failures import StatisticalFailure as StatisticalFailure
 from .models import EmpiricalPercentileQueryResult as EmpiricalPercentileQueryResult
 from .models import EmpiricalPercentileResult as EmpiricalPercentileResult
 from .models import EmpiricalPercentileSpec as EmpiricalPercentileSpec
+from .models import GaussianKDEResult as GaussianKDEResult
+from .models import GaussianKDESpec as GaussianKDESpec
 from .models import IntervalBin as IntervalBin
 from .models import IntervalCountResult as IntervalCountResult
 from .models import IntervalCountSpec as IntervalCountSpec

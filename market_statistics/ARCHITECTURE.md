@@ -6,7 +6,7 @@
 statistics bounded module under the [repository architecture](../ARCHITECTURE.md).
 It owns statistical sample legality, method parameters, computation contracts, typed
 results, numerical failure semantics and validation of statistical backend results.
-The current methods are Quantile, IntervalCount, Mean, EmpiricalPercentile and PopulationVariance.
+The current methods are Quantile, IntervalCount, Mean, EmpiricalPercentile, PopulationVariance and Gaussian KDE.
 Module identity follows STAT-01; the former authority namespace is retired without a compatibility alias.
 
 The [public numerical contract](CONTRACT.md) is the canonical owner of `NumericSample`,
@@ -17,8 +17,7 @@ an HTTP service or a separately deployed application. Method contracts specializ
 and [Mean](MEAN.md) (STAT-09), plus
 [Empirical Percentile](EMPIRICAL_PERCENTILE.md) (Calendar Spread WP3).
 [Population Variance](POPULATION_VARIANCE.md) owns the population variance and standard deviation shipped for Annualized Basis
-Distribution. [Gaussian KDE](GAUSSIAN_KDE.md) owns the density method defined for
-Enhancement WP2.
+Distribution. [Gaussian KDE](GAUSSIAN_KDE.md) owns the implemented absolute-bandwidth density method.
 [Backend policy](BACKEND.md) owns library selection, conformance and upgrades (STAT-04);
 libraries supply numerical implementations, never public semantic authority.
 

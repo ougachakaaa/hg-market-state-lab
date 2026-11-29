@@ -20,6 +20,6 @@
 ## 输出验证与失败
 
 - 检查共享身份唯一、每组引用有效且唯一、保留和排除集合互斥且覆盖 Date/DTE 筛选集合。验证 `original_sample_count = lower_excluded_count + upper_excluded_count + sample_count`，描述统计来自同一有效集合。
-- 成功 Histogram 的两个尾部计数均为零，逐箱归属重算计数与返回计数一致，合计等于 `sample_count`，频率使用同一分母。成功 KDE 的网格和密度长度一致，值有限、密度非负，保持 Statistics 返回的归一化。
+- 成功 Histogram 的 IntervalCount 箱外 underflow 与 overflow 计数均为零，逐箱归属重算计数与返回计数一致，合计等于 `sample_count`，频率使用同一分母。成功 KDE 的网格和密度长度一致，值有限、密度非负，保持 Statistics 返回的归一化。
 - 请求、宽度、资源上限、共享数值或结果验证、覆盖和上游操作失败分别使用 `invalid_request`、`invalid_bin_width`、`resource_limit_exceeded`、`calculation_failed`、`coverage_insufficient` 和 `upstream_unavailable`。Case 级失败只返回安全错误。统计或组载荷验证失败沿用 `statistics_failed`，共享追溯不变量失效使整个结果失败。
 - 字段错误提供参数名及已知组合 ID。覆盖和上游失败标明适用阶段 `calendar`、`futures` 或 `index`，返回可取得的窗口和计数。诊断字段保留既有行情覆盖和排除原因，补充默认日期解析所用 Calendar 范围与覆盖（有合法导出时）。上游异常细节、凭证、文件路径和内部存储身份留在公共响应之外。

@@ -1,7 +1,6 @@
 # Annualized Basis Distribution Web feature
 
-The baseline Histogram is delivered in the Online Workspace. This authority defines
-the target behavior for Enhancement WP2.
+The Online Workspace delivers the Annualized Basis Distribution Case through this feature.
 Inherit the [frontend architecture](../../../ARCHITECTURE.md),
 [Workspace navigation](../../../workspace.md) and
 [formatting policy](../../../PRESENTATION_FORMATTING.md).
@@ -81,16 +80,10 @@ and 概率密度 on the KDE Y axis.
   ticks when the range or plot size changes. Explicit zoom may pan or zoom away from
   zero. Reset restores the default range, ticks and zero line.
 
-### WP1 Reconciliation
-
-The baseline [categorical bar/View](../../../VISUALIZATION.md) assigns positions to
-bin categories. It cannot express the required continuous axis, including zero on a
-bin boundary. WP2 replaces that projection for this Feature with numeric-width
-Plotly bars and a numeric line for KDE. Numeric bar geometry and axis options stay
-in frontend rendering. The Feature supplies the business axis, range, labels and
-reference value. Any shared renderer addition exposes only generic capabilities.
-The axis requirements introduce no fields in serialized Visualization, HTTP or
-Statistics contracts.
+Numeric-width Plotly bars and numeric lines are feature rendering projections.
+The feature provides the business axis, viewport, labels and reference value.
+The [Visualization](../../../VISUALIZATION.md) serialization remains independent
+of the rendering coordinates and interactions.
 
 ## Descriptive statistics and sample detail
 
@@ -126,10 +119,12 @@ tail exclusions. Compare the chart, descriptive values and diagnostics after eac
 explicit execution. Verify sample pagination and sort, extremes, exclusion views,
 and click-through to the exact Histogram bin. Exercise coverage, empty results,
 statistics failures, resource limits, pending, retry and the previous result snapshot.
-Extend the scoped browser acceptance entry and run it from repository root in WP2
-with `node ui_web/tests/browser/annualized_basis_distribution_browser.mjs`.
+Run the browser acceptance from repository root with `node ui_web/tests/browser/annualized_basis_distribution_browser.mjs`.
+The runner uses real DataLake services and saves screenshots and stage timings to
+`ui_web/.build/acceptance/annualized-basis-distribution/`. It reports unavailable
+calendar or full-history coverage separately from the measured cached windows.
 
-### Enhancement WP2 axis acceptance
+### Axis acceptance
 
 - Check both modes for one distinct `0%` reference line at actual numeric zero.
   Include a Histogram with zero on a bin boundary between adjacent bars, a range where

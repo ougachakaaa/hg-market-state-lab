@@ -1,7 +1,6 @@
 # Annualized Basis Distribution HTTP contract
 
-The published baseline serves Histogram Execute. This document specifies the
-Enhancement WP2 HTTP projection of the [Research V2 Case](../../../market_research_v2/studies/futures_basis/annualized_basis_distribution/ARCHITECTURE.md).
+This document owns the Metadata and Execute HTTP projection of the [Research V2 Case](../../../market_research_v2/studies/futures_basis/annualized_basis_distribution/ARCHITECTURE.md).
 
 ## Operations
 
@@ -65,6 +64,6 @@ schemas.
 | 503 | `upstream_unavailable` | Required DataLake operation or result is unavailable |
 | 500 | `internal_error` | Unexpected service or transport failure |
 
-In WP2 include both operations, their security declarations, typed success and error
-statuses and strict request shapes in the product's offline OpenAPI exporter. Generate
-the feature's committed OpenAPI JSON and TypeScript through the [feedback loop](../../../ui_web/contracts.md).
+The product's offline OpenAPI export includes both operations, their security declarations,
+typed success and error statuses, and strict request shapes. Generate the feature's
+committed OpenAPI JSON and TypeScript through the [feedback loop](../../../ui_web/contracts.md).

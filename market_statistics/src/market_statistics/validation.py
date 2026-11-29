@@ -3,6 +3,7 @@
 from .failures import InvalidStatisticalSpec
 from .models import (
     EmpiricalPercentileSpec,
+    GaussianKDESpec,
     IntervalCountSpec,
     MeanSpec,
     PopulationVarianceSpec,
@@ -14,6 +15,7 @@ from .models import (
 def validate_spec(spec: StatisticalSpec) -> None:
     if type(spec) not in (
         QuantileSpec, IntervalCountSpec, MeanSpec, EmpiricalPercentileSpec, PopulationVarianceSpec,
+        GaussianKDESpec,
     ):
         raise InvalidStatisticalSpec(
             "Expected a published StatisticalSpec variant"

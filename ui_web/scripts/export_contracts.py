@@ -35,16 +35,20 @@ def create_projection(paths: set[str]) -> FastAPI:
     }
     schemas = document["components"]["schemas"]
     needed: set[str] = set()
+    prefix = "#/components/schemas/"
+
+    def collect_ref(ref: object) -> None:
+        if isinstance(ref, str) and ref.startswith(prefix):
+            name = ref.removeprefix(prefix)
+            if name not in needed:
+                needed.add(name)
+                collect(schemas[name])
 
     def collect(value: object) -> None:
         if isinstance(value, dict):
-            ref = value.get("$ref", "")
-            prefix = "#/components/schemas/"
-            if isinstance(ref, str) and ref.startswith(prefix):
-                name = ref.removeprefix(prefix)
-                if name not in needed:
-                    needed.add(name)
-                    collect(schemas[name])
+            collect_ref(value.get("$ref"))
+            for ref in value.get("discriminator", {}).get("mapping", {}).values():
+                collect_ref(ref)
             for child in value.values():
                 collect(child)
         elif isinstance(value, list):
@@ -63,12 +67,21 @@ def create_projection(paths: set[str]) -> FastAPI:
         for name in needed
     }
 
+    def local_ref(ref: object) -> object:
+        if isinstance(ref, str) and ref.startswith(prefix):
+            return prefix + names[ref.removeprefix(prefix)]
+        return ref
+
     def local_refs(value: object) -> object:
         if isinstance(value, dict):
             result = {key: local_refs(child) for key, child in value.items()}
-            ref = value.get("$ref")
-            if isinstance(ref, str) and ref.startswith("#/components/schemas/"):
-                result["$ref"] = "#/components/schemas/" + names[ref.rsplit("/", 1)[1]]
+            if "$ref" in value:
+                result["$ref"] = local_ref(value["$ref"])
+            discriminator = result.get("discriminator")
+            if isinstance(discriminator, dict) and "mapping" in discriminator:
+                discriminator["mapping"] = {
+                    key: local_ref(ref) for key, ref in discriminator["mapping"].items()
+                }
             return result
         if isinstance(value, list):
             return [local_refs(child) for child in value]
@@ -136,7 +149,8 @@ def create_calendar_spread_relative_value_app() -> FastAPI:
 
 
 def create_annualized_basis_distribution_app() -> FastAPI:
-    return create_projection({"/research/v2/futures-basis/annualized-basis-distribution"})
+    path = "/research/v2/futures-basis/annualized-basis-distribution"
+    return create_projection({path, path + "/metadata"})
 
 
 CONTRACTS: tuple[tuple[str, Callable[[], FastAPI], Path], ...] = (

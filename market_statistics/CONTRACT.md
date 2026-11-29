@@ -6,9 +6,8 @@ readable method contracts are [Quantile](QUANTILE.md),
 [IntervalCount](INTERVAL_COUNT.md), [Mean](MEAN.md) and
 [Empirical Percentile](EMPIRICAL_PERCENTILE.md). [Population Variance](POPULATION_VARIANCE.md)
 defines the fifth typed method. [Gaussian KDE](GAUSSIAN_KDE.md) defines the typed
-density method for Enhancement WP2.
+density method.
 The existing methods are available through the public `market_statistics` facade.
-Enhancement WP2 adds Gaussian KDE to that facade.
 
 ## Public API and validation
 

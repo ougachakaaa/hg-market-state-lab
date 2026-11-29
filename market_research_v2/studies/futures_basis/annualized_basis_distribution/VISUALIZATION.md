@@ -1,6 +1,6 @@
 # Annualized Basis Distribution Visualization Authority
 
-本文件定义 [Case](ARCHITECTURE.md) 的分布图语义，适用于 Enhancement 的 Histogram 和 KDE。渲染、标签布局与交互由 [Web Feature](../../../../ui_web/src/features/annualized_basis_distribution/ARCHITECTURE.md) 定义。
+本文件定义 [Case](ARCHITECTURE.md) 的分布图语义，适用于 Histogram 和 KDE。渲染、标签布局与交互由 [Web Feature](../../../../ui_web/src/features/annualized_basis_distribution/ARCHITECTURE.md) 定义。
 
 ## 坐标与零点
 

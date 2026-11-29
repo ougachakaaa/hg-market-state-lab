@@ -23,7 +23,7 @@ Case 是最小的独立金融研究业务单元，可以独立执行。每个 Ca
 ## 公共依赖
 
 - [DataLake](../data_lake/ARCHITECTURE.md) 提供原始市场事实。Case 仅消费已发布的 Dataset 公共接口及其允许的操作，禁止直接访问内部 Repository、SQLite 或 Provider。
-- [Statistics](../market_statistics/ARCHITECTURE.md) 提供业务无关的公共数值 API，现有方法为 Quantile、IntervalCount、Mean、EmpiricalPercentile 和 PopulationVariance。Case 构造合法数值样本并保留其金融上下文。Statistics 拥有数值计算契约，独立于 Research V1、V2、DataLake 与 UI。
+- [Statistics](../market_statistics/ARCHITECTURE.md) 提供业务无关的公共数值 API，现有方法为 Quantile、IntervalCount、Mean、EmpiricalPercentile、PopulationVariance 和 Gaussian KDE。Case 构造合法数值样本并保留其金融上下文。Statistics 拥有数值计算契约，独立于 Research V1、V2、DataLake 与 UI。
 
 ## 专题与延期范围
 

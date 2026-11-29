@@ -3,7 +3,6 @@
 import logging
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import date
 from math import isfinite
 from time import perf_counter
@@ -37,8 +36,10 @@ from data_lake.datasets.tushare_index_daily import create_service as create_inde
 from .models import (
     AnnualizedBasisDistributionError,
     Coverage,
+    DataStage,
     Exclusions,
     IndexCoverage,
+    Observation,
     PriceType,
     Product,
     Window,
@@ -46,13 +47,6 @@ from .models import (
 )
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True, slots=True)
-class Observation:
-    trade_date: date
-    dte: int
-    rate: float
 
 
 def _unavailable() -> AnnualizedBasisDistributionError:
@@ -73,7 +67,7 @@ def _measure[R, T](label: str, operation: Callable[[R], T], request: R) -> T:
             )
         return result
     finally:
-        logger.info("%s took %.3f s", label, perf_counter() - start)
+        logger.info("%s took %.6f s", label, perf_counter() - start)
 
 
 def _coverage_counts(coverage: CoverageResult) -> tuple[int, int, int, int, int, bool]:
@@ -127,11 +121,13 @@ def _candidate(
 
 def prepare(
     product: Product, price_type: PriceType, windows: tuple[Window, ...],
+    calendar: WindowCoverage | None = None,
 ) -> tuple[list[Observation], Coverage]:
     observations: list[Observation] = []
     futures_coverage: list[WindowCoverage] = []
     index_coverage: list[IndexCoverage] = []
     exclusions: Counter[str] = Counter()
+    stage: DataStage = "futures"
 
     def diagnostic() -> Coverage:
         observation_window = None
@@ -140,13 +136,13 @@ def prepare(
             observation_window = Window(min(days), max(days))
         return Coverage(
             tuple(futures_coverage), tuple(index_coverage), observation_window,
-            Exclusions(**exclusions),
+            Exclusions(**exclusions), calendar,
         )
 
     def insufficient() -> AnnualizedBasisDistributionError:
         return AnnualizedBasisDistributionError(
             "coverage_insufficient", "Required historical market data is incomplete.",
-            coverage=diagnostic(),
+            coverage=diagnostic(), stage=stage,
         )
 
     if not windows:
@@ -158,6 +154,7 @@ def prepare(
         futures = create_futures_service()
         index = None
         for window in windows:
+            stage = "futures"
             futures_request = FuturesDailyRange((product,), window.start_date, window.end_date)
             _measure("Futures Daily ensure", futures.ensure, futures_request)
             view = _measure("Futures Daily export", futures.export, futures_request)
@@ -199,6 +196,7 @@ def prepare(
 
             if not candidates:
                 continue
+            stage = "index"
             assert underlying is not None
             days = [row.trade_date for row, _, _ in candidates]
             index_window = Window(min(days), max(days))
@@ -244,15 +242,30 @@ def prepare(
                 if not _is_positive_price(index_price):
                     exclusions["invalid_index_price"] += 1
                     continue
-                rate = ((futures_price - index_price) / index_price) * 365 / dte
-                if not isfinite(rate):
+                basis = futures_price - index_price
+                basis_rate = basis / index_price
+                annualized = basis_rate * 365 / dte
+                if not all(map(isfinite, (basis, basis_rate, annualized))):
                     exclusions["nonfinite_rate"] += 1
                     continue
-                observations.append(Observation(row.trade_date, dte, rate))
+                observations.append(Observation(
+                    row.contract_code, underlying, row.trade_date, row.delist_date, dte,
+                    futures_price, index_price, basis, basis_rate, annualized,
+                ))
     except CredentialMissingError:
         raise AnnualizedBasisDistributionError(
             "upstream_unavailable", "Market data source credentials are missing.",
+            stage=stage, coverage=diagnostic(),
         ) from None
-    except (OperationError, InvalidRequestError):
-        raise _unavailable() from None
+    except (OperationError, InvalidRequestError, AttributeError):
+        raise AnnualizedBasisDistributionError(
+            "upstream_unavailable", "The required market data is unavailable or inconsistent.",
+            stage=stage, coverage=diagnostic(),
+        ) from None
+    except AnnualizedBasisDistributionError as error:
+        if error.stage is not None:
+            raise
+        raise AnnualizedBasisDistributionError(
+            error.kind, error.detail, stage=stage, coverage=diagnostic(),
+        ) from None
     return observations, diagnostic()

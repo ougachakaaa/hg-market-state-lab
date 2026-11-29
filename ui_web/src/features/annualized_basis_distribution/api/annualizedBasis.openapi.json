@@ -1,40 +1,19 @@
 {
   "components": {
     "schemas": {
-      "AnnualizedBasisDistributionBody": {
-        "additionalProperties": false,
-        "properties": {
-          "bin_width_pp": {
-            "default": 1.0,
-            "exclusiveMinimum": 0.0,
-            "title": "Bin Width Pp",
-            "type": "number"
-          },
-          "combinations": {
-            "items": {
-              "$ref": "#/components/schemas/CombinationBody"
-            },
-            "minItems": 1,
-            "title": "Combinations",
-            "type": "array"
-          },
-          "price_type": {
-            "$ref": "#/components/schemas/market_research_v2__studies__futures_basis__annualized_basis_distribution__models__PriceType",
-            "default": "close"
-          },
-          "product": {
-            "$ref": "#/components/schemas/Product",
-            "default": "IM"
-          }
-        },
-        "required": [
-          "combinations"
-        ],
-        "title": "AnnualizedBasisDistributionBody",
-        "type": "object"
-      },
       "AnnualizedBasisDistributionErrorBody": {
         "properties": {
+          "combination_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Combination Id"
+          },
           "coverage": {
             "anyOf": [
               {
@@ -62,12 +41,24 @@
               }
             ],
             "title": "Param"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DataStage"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "kind",
           "detail",
           "param",
+          "combination_id",
+          "stage",
           "coverage"
         ],
         "title": "AnnualizedBasisDistributionErrorBody",
@@ -80,7 +71,9 @@
           "coverage_insufficient",
           "upstream_unavailable",
           "execution_busy",
-          "internal_error"
+          "internal_error",
+          "resource_limit_exceeded",
+          "calculation_failed"
         ],
         "type": "string"
       },
@@ -96,68 +89,59 @@
         "title": "AnnualizedBasisDistributionErrorResponse",
         "type": "object"
       },
-      "AnnualizedBasisDistributionResult": {
+      "AnnualizedBasisDistributionMetadata": {
         "properties": {
-          "annualization_days": {
-            "const": 365,
-            "title": "Annualization Days",
-            "type": "integer"
-          },
-          "bin_width_pp": {
-            "title": "Bin Width Pp",
-            "type": "number"
-          },
-          "bin_width_ratio": {
-            "title": "Bin Width Ratio",
-            "type": "number"
-          },
-          "combinations": {
-            "items": {
-              "$ref": "#/components/schemas/CombinationResult"
-            },
-            "title": "Combinations",
-            "type": "array"
-          },
-          "coverage": {
-            "$ref": "#/components/schemas/Coverage"
-          },
-          "histogram_edges": {
-            "items": {
-              "type": "number"
-            },
-            "title": "Histogram Edges",
-            "type": "array"
-          },
-          "price_type": {
-            "$ref": "#/components/schemas/market_research_v2__studies__futures_basis__annualized_basis_distribution__models__PriceType"
-          },
-          "product": {
-            "$ref": "#/components/schemas/Product"
-          },
-          "rate_unit": {
-            "const": "decimal_ratio",
-            "title": "Rate Unit",
+          "beijing_current_date": {
+            "format": "date",
+            "title": "Beijing Current Date",
             "type": "string"
           },
-          "variance_unit": {
-            "const": "decimal_ratio_squared",
-            "title": "Variance Unit",
-            "type": "string"
+          "calendar_status": {
+            "$ref": "#/components/schemas/CalendarStatus"
+          },
+          "constraints": {
+            "$ref": "#/components/schemas/Constraints"
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/Defaults"
+          },
+          "previous_cffex_trading_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Cffex Trading Day"
+          },
+          "price_types": {
+            "items": {
+              "$ref": "#/components/schemas/market_research_v2__studies__futures_basis__annualized_basis_distribution__models__PriceType"
+            },
+            "title": "Price Types",
+            "type": "array"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ProductMetadata"
+            },
+            "title": "Products",
+            "type": "array"
           }
         },
         "required": [
-          "product",
-          "price_type",
-          "bin_width_pp",
-          "bin_width_ratio",
-          "histogram_edges",
-          "coverage",
-          "combinations",
-          "annualization_days",
-          "rate_unit",
-          "variance_unit"
+          "products",
+          "price_types",
+          "defaults",
+          "constraints",
+          "beijing_current_date",
+          "previous_cffex_trading_day",
+          "calendar_status"
         ],
-        "title": "AnnualizedBasisDistributionResult",
+        "title": "AnnualizedBasisDistributionMetadata",
         "type": "object"
       },
       "AuthErrorBody": {
@@ -202,6 +186,21 @@
         ],
         "title": "AuthErrorResponse",
         "type": "object"
+      },
+      "CalendarStatus": {
+        "enum": [
+          "available",
+          "coverage_insufficient",
+          "upstream_unavailable"
+        ],
+        "type": "string"
+      },
+      "ChartMode": {
+        "enum": [
+          "histogram",
+          "kde"
+        ],
+        "type": "string"
       },
       "CombinationBody": {
         "additionalProperties": false,
@@ -280,15 +279,18 @@
               }
             ]
           },
-          "effective_window": {
+          "effective_rate_range": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Window"
+                "$ref": "#/components/schemas/RateRange"
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "effective_window": {
+            "$ref": "#/components/schemas/Window"
           },
           "end_date": {
             "anyOf": [
@@ -330,6 +332,35 @@
             "title": "Id",
             "type": "string"
           },
+          "kde_density": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kde Density"
+          },
+          "lower_excluded_count": {
+            "title": "Lower Excluded Count",
+            "type": "integer"
+          },
+          "lower_excluded_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lower Excluded Pct"
+          },
           "max_dte": {
             "anyOf": [
               {
@@ -356,9 +387,30 @@
             "title": "Name",
             "type": "string"
           },
+          "observed_dte_range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DTERange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "original_sample_count": {
+            "title": "Original Sample Count",
+            "type": "integer"
+          },
           "sample_count": {
             "title": "Sample Count",
             "type": "integer"
+          },
+          "sample_references": {
+            "items": {
+              "$ref": "#/components/schemas/SampleReference"
+            },
+            "title": "Sample References",
+            "type": "array"
           },
           "start_date": {
             "anyOf": [
@@ -380,6 +432,21 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "upper_excluded_count": {
+            "title": "Upper Excluded Count",
+            "type": "integer"
+          },
+          "upper_excluded_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upper Excluded Pct"
           }
         },
         "required": [
@@ -390,17 +457,103 @@
           "min_dte",
           "max_dte",
           "effective_window",
+          "observed_dte_range",
+          "original_sample_count",
           "sample_count",
+          "lower_excluded_count",
+          "upper_excluded_count",
+          "lower_excluded_pct",
+          "upper_excluded_pct",
+          "effective_rate_range",
+          "sample_references",
           "status",
           "descriptive",
           "histogram",
+          "kde_density",
           "failure"
         ],
         "title": "CombinationResult",
         "type": "object"
       },
+      "Constraints": {
+        "properties": {
+          "chart_modes": {
+            "default": [
+              "histogram",
+              "kde"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ChartMode"
+            },
+            "title": "Chart Modes",
+            "type": "array"
+          },
+          "max_combinations": {
+            "default": 32,
+            "title": "Max Combinations",
+            "type": "integer"
+          },
+          "max_histogram_bins": {
+            "default": 1000,
+            "title": "Max Histogram Bins",
+            "type": "integer"
+          },
+          "max_observations": {
+            "default": 50000,
+            "title": "Max Observations",
+            "type": "integer"
+          },
+          "max_sample_references": {
+            "default": 100000,
+            "title": "Max Sample References",
+            "type": "integer"
+          },
+          "max_tail_sum_pct_exclusive": {
+            "default": 100.0,
+            "title": "Max Tail Sum Pct Exclusive",
+            "type": "number"
+          },
+          "min_bandwidth_pp_exclusive": {
+            "default": 0.0,
+            "title": "Min Bandwidth Pp Exclusive",
+            "type": "number"
+          },
+          "min_bin_width_pp_exclusive": {
+            "default": 0.0,
+            "title": "Min Bin Width Pp Exclusive",
+            "type": "number"
+          },
+          "min_combinations": {
+            "default": 1,
+            "title": "Min Combinations",
+            "type": "integer"
+          },
+          "min_dte": {
+            "default": 0,
+            "title": "Min Dte",
+            "type": "integer"
+          },
+          "min_tail_exclusion_pct": {
+            "default": 0.0,
+            "title": "Min Tail Exclusion Pct",
+            "type": "number"
+          }
+        },
+        "title": "Constraints",
+        "type": "object"
+      },
       "Coverage": {
         "properties": {
+          "calendar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WindowCoverage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "exclusions": {
             "$ref": "#/components/schemas/Exclusions"
           },
@@ -436,6 +589,86 @@
           "exclusions"
         ],
         "title": "Coverage",
+        "type": "object"
+      },
+      "DTERange": {
+        "properties": {
+          "max": {
+            "title": "Max",
+            "type": "integer"
+          },
+          "min": {
+            "title": "Min",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min",
+          "max"
+        ],
+        "title": "DTERange",
+        "type": "object"
+      },
+      "DataStage": {
+        "enum": [
+          "calendar",
+          "futures",
+          "index"
+        ],
+        "type": "string"
+      },
+      "Defaults": {
+        "properties": {
+          "bandwidth_pp": {
+            "default": 1.0,
+            "title": "Bandwidth Pp",
+            "type": "number"
+          },
+          "bin_width_pp": {
+            "default": 1.0,
+            "title": "Bin Width Pp",
+            "type": "number"
+          },
+          "chart_mode": {
+            "$ref": "#/components/schemas/ChartMode",
+            "default": "histogram"
+          },
+          "lower_tail_exclusion_pct": {
+            "default": 0.0,
+            "title": "Lower Tail Exclusion Pct",
+            "type": "number"
+          },
+          "max_dte": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Dte"
+          },
+          "min_dte": {
+            "default": 4,
+            "title": "Min Dte",
+            "type": "integer"
+          },
+          "price_type": {
+            "$ref": "#/components/schemas/market_research_v2__studies__futures_basis__annualized_basis_distribution__models__PriceType",
+            "default": "close"
+          },
+          "product": {
+            "$ref": "#/components/schemas/Product",
+            "default": "IM"
+          },
+          "upper_tail_exclusion_pct": {
+            "default": 0.0,
+            "title": "Upper Tail Exclusion Pct",
+            "type": "number"
+          }
+        },
+        "title": "Defaults",
         "type": "object"
       },
       "Descriptive": {
@@ -555,6 +788,153 @@
         "title": "HistogramBin",
         "type": "object"
       },
+      "HistogramBody": {
+        "additionalProperties": false,
+        "properties": {
+          "bin_width_pp": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Bin Width Pp",
+            "type": "number"
+          },
+          "chart_mode": {
+            "const": "histogram",
+            "default": "histogram",
+            "title": "Chart Mode",
+            "type": "string"
+          },
+          "combinations": {
+            "items": {
+              "$ref": "#/components/schemas/CombinationBody"
+            },
+            "maxItems": 32,
+            "minItems": 1,
+            "title": "Combinations",
+            "type": "array"
+          },
+          "lower_tail_exclusion_pct": {
+            "default": 0.0,
+            "exclusiveMaximum": 100.0,
+            "minimum": 0.0,
+            "title": "Lower Tail Exclusion Pct",
+            "type": "number"
+          },
+          "price_type": {
+            "$ref": "#/components/schemas/market_research_v2__studies__futures_basis__annualized_basis_distribution__models__PriceType",
+            "default": "close"
+          },
+          "product": {
+            "$ref": "#/components/schemas/Product",
+            "default": "IM"
+          },
+          "upper_tail_exclusion_pct": {
+            "default": 0.0,
+            "exclusiveMaximum": 100.0,
+            "minimum": 0.0,
+            "title": "Upper Tail Exclusion Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "combinations"
+        ],
+        "title": "HistogramBody",
+        "type": "object"
+      },
+      "HistogramResult": {
+        "properties": {
+          "annualization_days": {
+            "const": 365,
+            "title": "Annualization Days",
+            "type": "integer"
+          },
+          "bin_width_pp": {
+            "title": "Bin Width Pp",
+            "type": "number"
+          },
+          "bin_width_ratio": {
+            "title": "Bin Width Ratio",
+            "type": "number"
+          },
+          "chart_mode": {
+            "const": "histogram",
+            "title": "Chart Mode",
+            "type": "string"
+          },
+          "combinations": {
+            "items": {
+              "$ref": "#/components/schemas/CombinationResult"
+            },
+            "title": "Combinations",
+            "type": "array"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "execution_date": {
+            "format": "date",
+            "title": "Execution Date",
+            "type": "string"
+          },
+          "histogram_edges": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Histogram Edges",
+            "type": "array"
+          },
+          "lower_tail_exclusion_pct": {
+            "title": "Lower Tail Exclusion Pct",
+            "type": "number"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/Observation"
+            },
+            "title": "Observations",
+            "type": "array"
+          },
+          "price_type": {
+            "$ref": "#/components/schemas/market_research_v2__studies__futures_basis__annualized_basis_distribution__models__PriceType"
+          },
+          "product": {
+            "$ref": "#/components/schemas/Product"
+          },
+          "rate_unit": {
+            "const": "decimal_ratio",
+            "title": "Rate Unit",
+            "type": "string"
+          },
+          "upper_tail_exclusion_pct": {
+            "title": "Upper Tail Exclusion Pct",
+            "type": "number"
+          },
+          "variance_unit": {
+            "const": "decimal_ratio_squared",
+            "title": "Variance Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product",
+          "price_type",
+          "execution_date",
+          "lower_tail_exclusion_pct",
+          "upper_tail_exclusion_pct",
+          "coverage",
+          "observations",
+          "combinations",
+          "annualization_days",
+          "rate_unit",
+          "variance_unit",
+          "chart_mode",
+          "bin_width_pp",
+          "bin_width_ratio",
+          "histogram_edges"
+        ],
+        "title": "HistogramResult",
+        "type": "object"
+      },
       "IndexCoverage": {
         "properties": {
           "complete": {
@@ -610,12 +990,303 @@
         "title": "IndexCoverage",
         "type": "object"
       },
+      "KDEBody": {
+        "additionalProperties": false,
+        "properties": {
+          "bandwidth_pp": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Bandwidth Pp",
+            "type": "number"
+          },
+          "chart_mode": {
+            "const": "kde",
+            "title": "Chart Mode",
+            "type": "string"
+          },
+          "combinations": {
+            "items": {
+              "$ref": "#/components/schemas/CombinationBody"
+            },
+            "maxItems": 32,
+            "minItems": 1,
+            "title": "Combinations",
+            "type": "array"
+          },
+          "lower_tail_exclusion_pct": {
+            "default": 0.0,
+            "exclusiveMaximum": 100.0,
+            "minimum": 0.0,
+            "title": "Lower Tail Exclusion Pct",
+            "type": "number"
+          },
+          "price_type": {
+            "$ref": "#/components/schemas/market_research_v2__studies__futures_basis__annualized_basis_distribution__models__PriceType",
+            "default": "close"
+          },
+          "product": {
+            "$ref": "#/components/schemas/Product",
+            "default": "IM"
+          },
+          "upper_tail_exclusion_pct": {
+            "default": 0.0,
+            "exclusiveMaximum": 100.0,
+            "minimum": 0.0,
+            "title": "Upper Tail Exclusion Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "combinations",
+          "chart_mode"
+        ],
+        "title": "KDEBody",
+        "type": "object"
+      },
+      "KDEResult": {
+        "properties": {
+          "annualization_days": {
+            "const": 365,
+            "title": "Annualization Days",
+            "type": "integer"
+          },
+          "bandwidth_pp": {
+            "title": "Bandwidth Pp",
+            "type": "number"
+          },
+          "bandwidth_ratio": {
+            "title": "Bandwidth Ratio",
+            "type": "number"
+          },
+          "chart_mode": {
+            "const": "kde",
+            "title": "Chart Mode",
+            "type": "string"
+          },
+          "combinations": {
+            "items": {
+              "$ref": "#/components/schemas/CombinationResult"
+            },
+            "title": "Combinations",
+            "type": "array"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "density_unit": {
+            "const": "inverse_decimal_ratio",
+            "title": "Density Unit",
+            "type": "string"
+          },
+          "execution_date": {
+            "format": "date",
+            "title": "Execution Date",
+            "type": "string"
+          },
+          "kde_grid": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Kde Grid",
+            "type": "array"
+          },
+          "kde_resolution_limited": {
+            "title": "Kde Resolution Limited",
+            "type": "boolean"
+          },
+          "lower_tail_exclusion_pct": {
+            "title": "Lower Tail Exclusion Pct",
+            "type": "number"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/Observation"
+            },
+            "title": "Observations",
+            "type": "array"
+          },
+          "price_type": {
+            "$ref": "#/components/schemas/market_research_v2__studies__futures_basis__annualized_basis_distribution__models__PriceType"
+          },
+          "product": {
+            "$ref": "#/components/schemas/Product"
+          },
+          "rate_unit": {
+            "const": "decimal_ratio",
+            "title": "Rate Unit",
+            "type": "string"
+          },
+          "upper_tail_exclusion_pct": {
+            "title": "Upper Tail Exclusion Pct",
+            "type": "number"
+          },
+          "variance_unit": {
+            "const": "decimal_ratio_squared",
+            "title": "Variance Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product",
+          "price_type",
+          "execution_date",
+          "lower_tail_exclusion_pct",
+          "upper_tail_exclusion_pct",
+          "coverage",
+          "observations",
+          "combinations",
+          "annualization_days",
+          "rate_unit",
+          "variance_unit",
+          "chart_mode",
+          "bandwidth_pp",
+          "bandwidth_ratio",
+          "kde_grid",
+          "density_unit",
+          "kde_resolution_limited"
+        ],
+        "title": "KDEResult",
+        "type": "object"
+      },
+      "Observation": {
+        "properties": {
+          "annualized_basis_rate": {
+            "title": "Annualized Basis Rate",
+            "type": "number"
+          },
+          "basis": {
+            "title": "Basis",
+            "type": "number"
+          },
+          "basis_rate": {
+            "title": "Basis Rate",
+            "type": "number"
+          },
+          "contract_code": {
+            "title": "Contract Code",
+            "type": "string"
+          },
+          "delist_date": {
+            "format": "date",
+            "title": "Delist Date",
+            "type": "string"
+          },
+          "dte": {
+            "title": "Dte",
+            "type": "integer"
+          },
+          "futures_price": {
+            "title": "Futures Price",
+            "type": "number"
+          },
+          "index_reference_price": {
+            "title": "Index Reference Price",
+            "type": "number"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          },
+          "underlying_index_code": {
+            "title": "Underlying Index Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contract_code",
+          "underlying_index_code",
+          "trade_date",
+          "delist_date",
+          "dte",
+          "futures_price",
+          "index_reference_price",
+          "basis",
+          "basis_rate",
+          "annualized_basis_rate"
+        ],
+        "title": "Observation",
+        "type": "object"
+      },
       "Product": {
         "enum": [
           "IF",
           "IH",
           "IC",
           "IM"
+        ],
+        "type": "string"
+      },
+      "ProductMetadata": {
+        "properties": {
+          "listing_date": {
+            "format": "date",
+            "title": "Listing Date",
+            "type": "string"
+          },
+          "product": {
+            "$ref": "#/components/schemas/Product"
+          }
+        },
+        "required": [
+          "product",
+          "listing_date"
+        ],
+        "title": "ProductMetadata",
+        "type": "object"
+      },
+      "RateRange": {
+        "properties": {
+          "max": {
+            "title": "Max",
+            "type": "number"
+          },
+          "min": {
+            "title": "Min",
+            "type": "number"
+          }
+        },
+        "required": [
+          "min",
+          "max"
+        ],
+        "title": "RateRange",
+        "type": "object"
+      },
+      "SampleReference": {
+        "properties": {
+          "bin_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bin Index"
+          },
+          "observation_index": {
+            "title": "Observation Index",
+            "type": "integer"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/Selection"
+          }
+        },
+        "required": [
+          "observation_index",
+          "selection",
+          "bin_index"
+        ],
+        "title": "SampleReference",
+        "type": "object"
+      },
+      "Selection": {
+        "enum": [
+          "retained",
+          "lower_excluded",
+          "upper_excluded"
         ],
         "type": "string"
       },
@@ -630,7 +1301,8 @@
               "mean",
               "quantile",
               "population_variance",
-              "interval_count"
+              "interval_count",
+              "gaussian_kde"
             ],
             "title": "Method",
             "type": "string"
@@ -717,6 +1389,23 @@
         "format": "date",
         "type": "string"
       },
+      "WireResult": {
+        "discriminator": {
+          "mapping": {
+            "histogram": "#/components/schemas/HistogramResult",
+            "kde": "#/components/schemas/KDEResult"
+          },
+          "propertyName": "chart_mode"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/HistogramResult"
+          },
+          {
+            "$ref": "#/components/schemas/KDEResult"
+          }
+        ]
+      },
       "market_research_v2__studies__futures_basis__annualized_basis_distribution__models__PriceType": {
         "enum": [
           "open",
@@ -750,7 +1439,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AnnualizedBasisDistributionBody"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/HistogramBody"
+                  },
+                  {
+                    "$ref": "#/components/schemas/KDEBody"
+                  }
+                ],
+                "title": "Body"
               }
             }
           },
@@ -761,7 +1458,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnnualizedBasisDistributionResult"
+                  "$ref": "#/components/schemas/WireResult"
                 }
               }
             },
@@ -807,6 +1504,16 @@
             },
             "description": "Conflict"
           },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnualizedBasisDistributionErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -841,6 +1548,76 @@
           }
         ],
         "summary": "Execute Annualized Basis Distribution"
+      }
+    },
+    "/research/v2/futures-basis/annualized-basis-distribution/metadata": {
+      "get": {
+        "operationId": "get_annualized_basis_distribution_metadata",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnualizedBasisDistributionMetadata"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnualizedBasisDistributionErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthErrorResponse"
+                }
+              }
+            },
+            "description": "HTTP access error"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthErrorResponse"
+                }
+              }
+            },
+            "description": "HTTP access error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AnnualizedBasisDistributionErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AuthErrorResponse"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "CookieSession": []
+          }
+        ],
+        "summary": "Get Annualized Basis Distribution Metadata"
       }
     }
   }
