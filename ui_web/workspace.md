@@ -38,6 +38,16 @@ The header breadcrumb identifies the area and current page, linking the parent w
 
 `/research/publications` is both a browser page URL and the published backend GET path. Browser API requests therefore use same-origin `/api/research/publications...`; development and deployment gateways strip `/api` before forwarding to the unchanged backend. The published HTTP/OpenAPI path stays `/research/publications...`. The gateway must serve HTML for direct page navigation and forward the `/api` path with Cookie and query intact. This is a deployment prerequisite, not a new HTTP product.
 
+## Market Research V2 navigation (pending)
+
+在 Online Workspace 的 Research 区内加入 Market Research V2 子入口。
+从 `/research/v2` 进入 V2 导览，经 `/research/v2/futures-basis` 进入 Futures Basis
+Study，再打开 `/research/v2/futures-basis/annualized-basis-distribution`。导览和 Study
+使用现有 overview/card 交互，面包屑链接到各上级，侧栏打开所属层级并选中当前页。
+适用现行 Online Workspace 路径、登录门控、直接访问、重载和浏览器历史规则。
+只有在 [Web feature](src/features/annualized_basis_distribution/ARCHITECTURE.md)
+与其 HTTP delivery 实现后才注册和展示这些入口。此链路只用于 Online Workspace。
+
 ## Production Run navigation identity
 
 Run navigation memory belongs to one browser tab and one online frontend

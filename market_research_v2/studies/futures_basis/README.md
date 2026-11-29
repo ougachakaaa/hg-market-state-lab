@@ -7,6 +7,10 @@
 1. 研究如何提高基差端的收益。当前优先推进这一目标。
 2. 研究基差是否对指数未来收益具有预测价值。
 
+## Case
+
+- [Annualized Basis Distribution](annualized_basis_distribution/ARCHITECTURE.md) 比较单一股指期货品种在多个日期和 DTE 窗口下的年化基差分布。Authority 已定义，运行时待实现。
+
 ## 初始研究方向
 
 - **Basis Distribution**　直接基差及年化基差的分布。

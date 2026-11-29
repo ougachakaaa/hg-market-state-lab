@@ -35,6 +35,7 @@ OpenAPI 与 TypeScript artifacts 是 backend HTTP contract 的生成表示，不
 | Research Explorer | [Publication HTTP contract](../ui_http/products/research_publication/http-contract.md) | `research_explorer` frontend bounded context |
 | Research Catalog & Workspace | [Research Capability GET contract](../ui_http/products/research/http-contract.md) | `research_catalog` frontend bounded context |
 | Futures Basis Research | [Online Futures Basis Research HTTP contract](../ui_http/products/futures_basis_research/http-contract.md) | `futures_basis_research` frontend bounded context |
+| Annualized Basis Distribution (pending) | [HTTP contract](../ui_http/products/annualized_basis_distribution/http-contract.md) | `annualized_basis_distribution` frontend bounded context |
 | Backtesting | [Futures Roll HTTP contract](../ui_http/products/backtesting/http-contract.md) | `backtesting` frontend bounded context |
 | Futures Calendar Spread | [Daily HTTP](../ui_http/products/futures_calendar_spread/http-contract.md) | `futures_calendar_spread` frontend bounded context |
 | Calendar Spread Historical Relative Value | [Research HTTP](../ui_http/products/calendar_spread_relative_value/http-contract.md) | `calendar_spread_relative_value` frontend bounded context |

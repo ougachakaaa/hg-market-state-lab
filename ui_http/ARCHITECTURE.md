@@ -57,6 +57,7 @@ ui_http HTTP projection
 ui_http → data_snapshot application/product boundaries
 ui_http → market_modeling application/product boundaries
 ui_http → market_research public capabilities / execution / observation / association / case facades
+ui_http → market_research_v2 public Case application boundary (Annualized Basis Distribution pending)
 ui_http → market_backtesting public application boundary (W2; HTTP contract in product catalog)
 ui_http → market_statistics root public Specs/results (transport construction/projection only)
 ```

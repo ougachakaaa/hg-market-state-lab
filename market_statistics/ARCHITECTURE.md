@@ -16,6 +16,8 @@ an HTTP service or a separately deployed application. Method contracts specializ
 [Quantile](QUANTILE.md) (STAT-05), [IntervalCount](INTERVAL_COUNT.md) (STAT-06)
 and [Mean](MEAN.md) (STAT-09), plus
 [Empirical Percentile](EMPIRICAL_PERCENTILE.md) (Calendar Spread WP3).
+[Population Variance](POPULATION_VARIANCE.md) defines the pending numerical extension
+required by Annualized Basis Distribution, including the corresponding standard deviation.
 [Backend policy](BACKEND.md) owns library selection, conformance and upgrades (STAT-04);
 libraries supply numerical implementations, never public semantic authority.
 
@@ -55,9 +57,9 @@ quantile-based or established histogram estimators are possible future strategie
 separately generated data-driven edges do not support direct cross-sample comparison
 unless the actual final edges are shared. There is no implicit `auto` binning.
 
-Extend methods before sample shapes. Future Variance, StandardDeviation, ECDF,
-ThresholdFrequency or TailStatistics requires its own semantics/ownership, typed Spec
-and Result, explicit backend policy and deterministic acceptance tests. Mean is extended under STAT-09; other methods remain deferred.
+Extend methods before sample shapes. Future ECDF, ThresholdFrequency or TailStatistics
+requires its own semantics/ownership, typed Spec and Result, explicit backend policy and
+deterministic acceptance tests.
 Paired, temporal, grouped or weighted samples require a method with a demonstrated
 different mathematical input structure; no such types or scaffold are introduced.
 Input ordering alone is not an equally spaced temporal axis. Do not infer independence

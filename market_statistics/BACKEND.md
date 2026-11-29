@@ -5,6 +5,8 @@ This contract specializes the [module authority](ARCHITECTURE.md) and inherits t
 failure adaptation and upgrade policy. Method meaning belongs only to
 [Quantile](QUANTILE.md) and [IntervalCount](INTERVAL_COUNT.md) and [Mean](MEAN.md).
 [Empirical Percentile](EMPIRICAL_PERCENTILE.md) owns its implemented midrank meaning.
+[Population Variance](POPULATION_VARIANCE.md) owns its planned estimator, preferred
+public backend path and method fixtures. The conformance and error rules below apply.
 
 ## Selection and runtime boundary
 

@@ -78,6 +78,10 @@ Futures Basis Histogram 的分箱边界文本、对应边界 hover 和 X-axis ti
 V2 行为，已由 WP3 实现；入口见
 [Distribution presentation](src/features/futures_basis_research/DISTRIBUTION.md)。
 
+[Annualized Basis Distribution](src/features/annualized_basis_distribution/ARCHITECTURE.md)
+的分箱区间文本、X 轴标签及对应 hover 也适用边界精度例外。使用能区分相邻边界的最少百分数小数位，
+至少保留一位。格式化只改变文本，原始数值、边界与分箱身份保持完整。
+
 以下内容不使用显示格式化，继续保留原始值或原始文本：
 
 - Raw JSON、Raw HTTP Response Inspector、Context JSON；
