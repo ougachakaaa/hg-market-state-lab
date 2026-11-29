@@ -1,7 +1,7 @@
 # Daily futures–spot comparison authority
 
-This Daily-only contract specializes the [case](ARCHITECTURE.md) and is independent
-of the six calendar-spread pairs in [Definition](DEFINITION.md). Definition identity:
+This Daily-only contract specializes the [Product](ARCHITECTURE.md) and is independent
+of the six calendar-spread pairs in [Pair-day construction](PAIR_DAYS.md). Definition identity:
 `daily_futures_spot_definition_v1`. It creates no historical observation population.
 
 ## Inputs and financial definition
@@ -43,8 +43,7 @@ Open days always contain four formal items, including unavailable items. Precede
 
 Illegal types, nonfinite input, negative D, wrong identity/date or missing resolved
 quote are input-contract defects, not repaired outcomes. Existing upstream validation,
-Slot resolution and six-pair whole-query failures remain binding. Only new period-to-
-spot numerical failures are isolated per item; other valid results remain intact.
+Slot resolution and six-pair whole-query failures remain binding. Only futures–spot numerical failures are isolated per item; other valid results remain intact.
 Retain exact underlying reference availability/reason/category separately, with original
 Daily reference evidence and Slot universe evidence. Numerical failure evidence retains
 a safe code and associated exception internally, never raw exception text in HTTP.

@@ -20,8 +20,7 @@
 | Futures Calendar Spread | WP6 已实现；显式查询指定产品、日期的六组跨期价差 | [Daily Presentation](src/features/futures_calendar_spread/ARCHITECTURE.md) |
 | Calendar Spread Historical Relative Value | WP6 已实现；历史分布、当前百分位、真实合约日期图表 | [Historical Presentation](src/features/calendar_spread_relative_value/ARCHITECTURE.md) |
 
-Both pages are Production-only until the independent WP7 Bundle cutover. Web delivery
-does not establish cache, real-data or deployed-Gateway readiness; see the
-[case roadmap](../market_research/descriptive/cases/futures_calendar_spread/ROADMAP.md).
+Both pages are delivered Online and through the [static Demo integration](demo/CALENDAR_SPREAD.md).
+Cache, real-data and deployed-Gateway readiness are verified independently.
 
 本 catalog 不拥有 input、table/chart、metric、formatting、interaction、empty/error 或其他 visualization semantics。新增、删除或重命名正式 frontend slice 时更新本文件；slice 内部语义变化只更新其 canonical authority。

@@ -46,16 +46,12 @@ case-specific numerical adaptation. Its [roadmap](descriptive/cases/futures_basi
 separates authority readiness from runtime and offline delivery acceptance; it does
 not extend the existing scalar execution or capability dispatch.
 
-The independent [Futures Calendar Spread L1 case](descriptive/cases/futures_calendar_spread/ARCHITECTURE.md)
-owns two independent Python product queries sharing one financial/Observation capability. It consumes
-public Calendar/Futures facts, the [Futures Slot resolver](../market_algorithms/futures/SLOT_RESOLUTION.md)
-and Statistics. Futures Basis also consumes the public resolver and owns its own
-adjacent-session transitions.
-Its [roadmap](descriptive/cases/futures_calendar_spread/ROADMAP.md) distinguishes WP0
-authority readiness, implemented WP1 financial / WP2 input-Observation APIs,
-implemented WP3 Statistics method / WP4 business queries / WP5 HTTP delivery and
-implemented WP6 Web consumers and delivered WP7 local Demo integration.
-It is not admitted to scalar capability, Plan/Batch or Publication and creates no Run store.
+The independent [Historical Calendar Spread case](descriptive/cases/futures_calendar_spread/ARCHITECTURE.md)
+owns historical observations, relative value and Statistics association. Shared
+Calendar/Futures preparation and Pair-day construction are owned by the authorized
+[DataSnapshot Product](../data_snapshot/src/data_snapshot/products/futures_calendar_spread/ARCHITECTURE.md). Pure financial computation
+belongs to Market Algorithms. Futures Basis continues to use the public Slot
+resolver and owns its adjacent-session transitions.
 
 Input Preparation acquires validated facts and availability evidence through authorized
 upstream public contracts, under the selected case's completeness policy.

@@ -21,14 +21,14 @@ Product 外的能力须由多个活跃 Product 的实际需求证明，而非为
 ```text
 semantic request
     → Product Application Service
-    → Capture
+    → Capture or authorized DataLake public Application Service
     → Source Facts / Raw Data
     → Preparation
     → analysis-ready result
     → supported public application boundary / delivery
 ```
 
-上图描述一次 Product execution 的职责，不规定 repository 必须按这些角色划分横向 package。Application Service 是 Product 内部执行一次 semantic request 的 orchestrator：按产品契约组织 Capture 与 Preparation，分类失败并发布结果；它不重定义 Source facts 或公式。既有 “Data Service” 仅表示可被请求的 Product application-service capability，不是与 Product 平级或凌驾于 Product 之上的业务实体，也不是独立 framework。
+上图描述一次 Product execution 的职责，不规定 repository 必须按这些角色划分横向 package。Application Service 是 Product 内部执行一次 semantic request 的 orchestrator：按产品契约组织 Capture 或明确授权的 DataLake public Application Services，以及 Preparation，分类失败并发布结果；它不重定义 Source facts 或公式。既有 “Data Service” 仅表示可被请求的 Product application-service capability，不是与 Product 平级或凌驾于 Product 之上的业务实体，也不是独立 framework。
 
 Public Application Boundary 是 Product 发布给 consumer 的 semantic request、result、classified failure 与 execution entry。Product authority 决定所支持的 public Python boundary 与结果是否持久化；HTTP parsing、DTO 与 status mapping 由 [ui_http](../ui_http/ARCHITECTURE.md) 拥有。Delivery 不能拥有或重新计算 Product semantics。
 
@@ -47,7 +47,7 @@ Capture 的逻辑输出是 Source Facts / Raw Data。Product 可以在内存中�
 - Product 可以依赖真正共享的 Source/Capture、Preparation semantics 和 infrastructure；共享能力不依赖 Product。Product 不读取 sibling Product 的私有 Raw 或最终产物，除非其 authority 明确声明该依赖。
 - Capture 不依赖 Preparation result；Preparation 不调用 Source 或发起 Capture；Application Service 不改写二者的事实与公式。
 - `data_snapshot` 只发布确定性、可分析的数据，不拥有市场状态解释、概率判断、交易建议或 Research finding。
-- `data_snapshot` 拥有自己发布的 Product public contract；`market_research` 拥有所需的数据要求。Research 只通过受支持的 Product request/result/failure/execution surface 消费 Snapshot，不复制其 DTO/result authority，也不依赖 Source client、Capture、私有 Preparation、Raw 或 persistence layout。Snapshot 不依赖 Research。
+- `data_snapshot` 拥有自己发布的 Product public contract；`market_research` 拥有所需的数据要求。Research 只通过受支持的 Product request/result/failure/execution surface 消费 Snapshot，不复制其 DTO/result authority，也不依赖 Source client、Capture、私有 Preparation、Raw 或 persistence layout。Snapshot 不依赖任一 Research 版本。Product 仅在自身 authority 授权的范围内使用 DataLake public services 和 Market Algorithms public API。
 - `ui_http` 依赖 Product public application boundary 并拥有 HTTP delivery；HTTP DTO 不反向定义 Product semantics。
 
 ## 5. Authority 导航与 implementation layout

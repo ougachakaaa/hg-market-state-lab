@@ -80,7 +80,18 @@ an empty reference sample. No synthetic percentile, neutral score or date fallba
 
 Higher percentile describes a higher selected price relationship relative to the
 stated historical population. For the long roll it may be described as relatively
-more favorable under [the financial limits](DEFINITION.md); no high/low trading
+more favorable under [the financial interpretation below](#financial-interpretation); no high/low trading
 threshold, forecast, waiting value, confidence interval or trade recommendation is
 defined. Historical quantile values and a current value's empirical percentile
 are different statistics and must have distinct labels and result fields.
+
+## Financial interpretation
+
+For a long holder selling near and buying far, a higher signed spread means a
+relatively more favorable contemporaneous Close relationship. Within a fixed
+product/pair/metric population, a higher historical percentile means the selected
+price relationship ranks higher. This is not an executable roll quote or an
+annual return; it excludes fees, slippage, margin, financing, dividends, future
+changes and waiting value. Neither annualization nor historical rank proves
+profitability, predicts returns or gives a trade instruction. Different metrics
+may rank observations differently.

@@ -12,8 +12,9 @@ contracts, implementations and tests; it is not an execution diary.
 with comparable historical observations, consistently across daily and research pages.
 
 **Human decision and trade-off.** The accepted
-[Definition](../market_research/descriptive/cases/futures_calendar_spread/DEFINITION.md)
-fixes six ordered Slot pairs, near-minus-far sign and three metrics; annualization
+[Pair-day contract](../data_snapshot/src/data_snapshot/products/futures_calendar_spread/PAIR_DAYS.md)
+fixes six ordered Slot pairs. The [financial definition](../market_algorithms/futures/CALENDAR_SPREAD.md)
+fixes near-minus-far sign and three metrics; annualization
 uses the contracts' actual last-trading-date gap. The
 [relative-value contract](../market_research/descriptive/cases/futures_calendar_spread/RELATIVE_VALUE.md)
 keeps same-expiry-stage and all-stage populations distinct, with samples strictly
@@ -51,7 +52,7 @@ records both the user feedback and the previous deliberate read-only contract.
 
 **Human decision and trade-off.** Required-fact preparation moved into owning-case explicit
 execution; [UPSTREAM](../market_research/UPSTREAM.md#execution-oriented-input-preparation)
-and [Inputs](../market_research/descriptive/cases/futures_calendar_spread/INPUTS.md)
+and [Inputs](../data_snapshot/src/data_snapshot/products/futures_calendar_spread/INPUTS.md)
 preserve read-only queries, preflight and static consumers. Synchronous requests retain
 bounded shared capacity rather than introducing a durable job framework. Cold requests
 can take longer; classified failures remain visible and no unconditional retry is added.

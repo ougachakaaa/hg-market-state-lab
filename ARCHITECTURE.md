@@ -45,7 +45,7 @@ The root Python project/distribution remains `hg-market-state-lab`, with one roo
 
 Data Snapshot directly succeeds Market Snapshot as an independent bounded module; naming does not transfer its Product, Capture, Preparation, persisted Raw or shared capabilities into DataLake. DataLake V1 remains frozen. Experimental Source validation is isolated under `data_lake/experiments/`, with no stable consumer dependency; the narrow contract is [Experiments authority](data_lake/EXPERIMENTS.md).
 
-Stable dependencies continue to follow published boundaries: `ui_cli` delegates to owning modules; `ui_http` consumes owning module public application/product boundaries; `ui_web` consumes the published HTTP/OpenAPI contract. Business modules do not depend on these inbound adapters. Research V1 consumes authorized Dataset / Snapshot public contracts, the Statistics numerical contract and the public Futures Slot resolver. Research V2 consumes published DataLake public services and the Statistics public numerical contract. Neither Research version depends on the other. DataLake / Snapshot / Statistics / Modeling do not depend on either version; Statistics also does not depend on DataLake or Snapshot. Snapshot may consume explicitly authorized Dataset public services, never internals. Modeling remains an independent sibling of both Research modules.
+Stable dependencies continue to follow published boundaries: `ui_cli` delegates to owning modules; `ui_http` consumes owning module public application/product boundaries; `ui_web` consumes the published HTTP/OpenAPI contract. Business modules do not depend on these inbound adapters. Research V1 consumes authorized Dataset / Snapshot public contracts, the Statistics numerical contract and authorized public Market Algorithms capabilities. Research V2 consumes published DataLake public services and the Statistics public numerical contract. Neither Research version depends on the other. DataLake / Snapshot / Statistics / Modeling do not depend on either version; Statistics also does not depend on DataLake or Snapshot. Snapshot may consume explicitly authorized Dataset public services, never internals. Modeling remains an independent sibling of both Research modules.
 
 `market_backtesting` consumes DataLake public Application Services and the public
 `market_algorithms.futures` boundary through its case. Its Core is independent.
@@ -99,8 +99,7 @@ Research result 是 evidence / finding，不是 production market-state output�
 ### `market_algorithms`
 
 独立、无状态的公共金融算法模块，负责调用方已准备输入的校验、确定性计算和结果。
-当前发布 Futures Slot Resolution；Snapshot 的两个 Basis History 产品复用其月份序列计算。
-公开 Python API 与专题入口见 [Market Algorithms authority](market_algorithms/ARCHITECTURE.md)。
+公开 Python API、专题入口与交付状态见 [Market Algorithms authority](market_algorithms/ARCHITECTURE.md)。
 
 ### `market_statistics`
 
@@ -298,7 +297,7 @@ ARCHITECTURE.md（本文件）
     │      └─ ROADMAP.md
     ├─ market_algorithms/ARCHITECTURE.md
     │      ↓
-    │  market_algorithms/futures/SLOT_RESOLUTION.md
+    │  co-located futures algorithm contracts
     ├─ market_statistics/ARCHITECTURE.md
     │      ↓
     │  market_statistics/CONTRACT.md

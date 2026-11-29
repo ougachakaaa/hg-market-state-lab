@@ -1,29 +1,23 @@
 # Daily underlying index reference
 
-DD-02 authority, encoded in WP-00 and implemented in WP-01; current delivery status belongs to
-[Roadmap](ROADMAP.md). Specializes [Inputs](INPUTS.md) and [Application](APPLICATION.md).
-This document owns Daily reference selection, preparation and availability;
-[Query Results](QUERY_RESULTS.md#daily-underlying-index-result-dd-02-target) owns its
-immutable business carriers. HTTP projects these semantics without reclassification.
-
-The existing [Definition](DEFINITION.md) and [Observation](OBSERVATION.md), including
-signed_spread, annualized_point_spread, annualized_spread_ratio, delta_days,
-near_dte_days and all three expiry stages, are unchanged.
+Specializes [Inputs](INPUTS.md) and [Application](APPLICATION.md). This authority
+owns selection, preparation and availability. [Query Results](QUERY_RESULTS.md)
+owns immutable carriers. HTTP projects these semantics without reclassification.
 
 ## Selection and isolation
 
 The sole price source is the public
-[Index Daily Service](../../../../data_lake/datasets/tushare_index_daily/SERVICE.md),
+[Index Daily Service](../../../../../data_lake/datasets/tushare_index_daily/SERVICE.md),
 `data_lake.datasets.tushare_index_daily`. Construct
 `IndexDailyRange(index_codes=[index_code], start_date=trade_date, end_date=trade_date)`.
 Explicit consumer selections follow the existing
-[Futures Instrument mapping](../../../../data_lake/datasets/tushare_equity_index_futures/FACTS.md#3-underlying-market-contract-ownership):
+[Futures Instrument mapping](../../../../../data_lake/datasets/tushare_equity_index_futures/FACTS.md#3-underlying-market-contract-ownership):
 IF → 000300.SH, IH → 000016.SH, IC → 000905.SH, IM → 000852.SH.
 This is not a second instrument authority or permission to import private constants.
 Every retained Futures row must agree with the selected underlying identity.
 Closed/empty Futures days still use the authority-governed selection.
 
-First complete the existing Calendar/Futures preparation and Observation construction;
+First complete the existing Calendar/Futures preparation and Pair-day construction;
 only then prepare the Daily reference. Core failures remain whole-query failures and
 do not start reference acquisition. Reference Close never enters calendar-spread financial computation,
 Pair-day population, accounting, DTE or expiry stages. It additionally supplies the
@@ -66,7 +60,7 @@ cold dependencies use at most two Exports/one Ensure. No coverage, per-pair fetc
 reacquisition of core inputs, retry loop or cross-request reference cache is added.
 
 Index retains its own public SSE prerequisite. Internal Calendar calls do not count
-as Case attempts and cannot be bypassed. Snapshots are independent: later prerequisite
+as Product attempts and cannot be bypassed. Snapshots are independent: later prerequisite
 failure or mismatch with retained SSE proof is explicit failure, without restarting
 or changing targets. No common snapshot, acquisition time or freshness is promised.
 

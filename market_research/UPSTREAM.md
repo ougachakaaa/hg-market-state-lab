@@ -135,16 +135,18 @@ not obtain credentials, provider transport responses, internal paths or Reposito
 to manufacture provenance. No provider wrapper, fallback engine, generic data-source
 registry or upstream facade is introduced by this authority.
 
-## Calendar Spread L1 binding navigation
+## Historical Calendar Spread shared input boundary
 
-The independent [Calendar Spread input contract](descriptive/cases/futures_calendar_spread/INPUTS.md)
-selects public CFFEX Calendar and Futures Daily services for shared Observations.
-DD-02 adds Daily-only public SSE Calendar/Index consumption under
-[Daily Index Reference](descriptive/cases/futures_calendar_spread/DAILY_INDEX_REFERENCE.md);
-Historical and shared preparation remain independent. Existing Python
-queries and Daily GET remain read-only; explicit execution entrypoints conditionally
-Ensure legal incomplete core inputs, then require complete final core Exports.
-Daily reference incompleteness follows its isolated availability contract. The case does
-not inherit Basis SSE/Index preparation or a missing-tolerant Futures policy. Exact
-requests, evidence and failure behavior remain in that narrow contract. Current
-execution entrypoints and operational limits belong to [Application](descriptive/cases/futures_calendar_spread/APPLICATION.md).
+The [Historical Calendar Spread case](descriptive/cases/futures_calendar_spread/ARCHITECTURE.md)
+may consume the `data_snapshot.products.futures_calendar_spread` public CFFEX
+[preparation](../data_snapshot/src/data_snapshot/products/futures_calendar_spread/INPUTS.md) and
+[construction](../data_snapshot/src/data_snapshot/products/futures_calendar_spread/PAIR_DAYS.md) boundaries. DataLake publishes the sufficient source facts and completeness
+proofs. The case consumes the prepared Product boundary because its required
+ordered, validated pair outcomes would otherwise duplicate canonical Product
+preparation and construction. One prepared range covers the historical window
+and evaluation date.
+Read-only query and explicit execution delegate to their corresponding public
+operations. The Historical case has no permission to call the Daily-only SSE
+Calendar, Index or futures–spot path through this binding. Its application
+validation, observation projection and failure adaptation belong to the
+[Historical application](descriptive/cases/futures_calendar_spread/APPLICATION.md).

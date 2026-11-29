@@ -52,9 +52,9 @@ Empty/small historical groups and unavailable current observations remain 200
 business outcomes, retaining their distinct reasons. No synthetic neutral rank,
 all-stage fallback or transport-level financial/statistical recomputation.
 
-Use the same error envelope and shared category/status projection as
-[Daily HTTP](../futures_calendar_spread/http-contract.md), including the optional
-reason_code projection, and adding `statistical_failure` → 422 / statistical_failure. Illegal statistical request
+Project the V1 application error in the Historical adapter. Use the shared
+[Calendar Spread error projection](../futures_calendar_spread/http-contract.md#application-dependency-and-error-projection),
+including optional reason codes and `statistical_failure` → 422 / statistical_failure. Illegal statistical request
 parameters are Research `invalid_request` → 400, not execution failures.
 Do not expose the default framework 422 validation body.
 

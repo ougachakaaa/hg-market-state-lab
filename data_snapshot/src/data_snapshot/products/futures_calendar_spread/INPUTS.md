@@ -1,8 +1,6 @@
-# Calendar spread public inputs and reproduction
+# Calendar Spread input preparation and evidence
 
-Specializes [the case](ARCHITECTURE.md) and [Research upstream policy](../../../UPSTREAM.md).
-Only Input Preparation performs upstream I/O. Financial construction, population
-selection, Statistics adaptation and result projection perform none.
+Specializes the [DataSnapshot Product](ARCHITECTURE.md). Input Preparation owns market fact I/O.
 
 ## Selected public capabilities
 
@@ -14,36 +12,32 @@ DataLake-first review finds the required facts and completeness publicly availab
 | Same-day real-contract Close and metadata | `data_lake.datasets.tushare_equity_index_futures`: `FuturesDailyRange(product_codes=[product_code], start_date, end_date)`, futures_daily schema 2 |
 
 Use their public `create_service()`/`export()`/`ensure()` boundaries under
-[Calendar Service](../../../../data_lake/datasets/tushare_trade_calendar/SERVICE.md)
-and [Futures Service](../../../../data_lake/datasets/tushare_equity_index_futures/SERVICE.md).
-These are the shared Observation inputs for both products. DD-02 adds Daily-only
-SSE Calendar and Index Daily public consumption under
-[Daily Index Reference](DAILY_INDEX_REFERENCE.md); Historical and shared preparation
-do not acquire them. No Snapshot product, Source client, private catalog, SQLite,
-provider adapter or alternate price source is authorized.
+[Calendar Service](../../../../../data_lake/datasets/tushare_trade_calendar/SERVICE.md)
+and [Futures Service](../../../../../data_lake/datasets/tushare_equity_index_futures/SERVICE.md).
+These services supply the shared [Pair-day inputs](PAIR_DAYS.md). [Daily Index
+Reference](DAILY_INDEX_REFERENCE.md) owns separate SSE Calendar and Index preparation.
+Only named DataLake public services are authorized. Sibling products, Source clients,
+private catalogs, SQLite, Provider adapters and alternate sources are outside this
+boundary.
 
 <a id="read-only-preparation-and-completeness"></a>
 
 ## Preparation modes and completeness
 
-Issue #13 defines the execution target below; the existing read-only APIs remain
-supported. [Application](APPLICATION.md) owns execution entrypoints and operational
-verification limits, not an alternative input policy.
+Daily entrypoints and permissions follow the [application contract](APPLICATION.md).
 
 Validate explicit canonical product/date inputs before service construction or I/O.
-Dates are date-only; reject timestamps, reversed ranges and market end dates after
-the operation's Asia/Shanghai current date. Do not normalize or silently default
-product/date inputs. Daily prepares `[trade_date, trade_date]`; Research prepares
-`[history_start, evaluation_date]` with history_start strictly earlier than the
-evaluation date. There is no implicit latest-session selection.
+Reject timestamps, reversed ranges and end dates after the operation's
+Asia/Shanghai current date. Retain explicit product/date inputs without defaults
+or normalization. Daily prepares `[trade_date, trade_date]`. V1 Historical
+supplies its inclusive window to the shared boundary.
 
-The existing `prepare_inputs`, `query_daily_spreads` and
-`query_historical_relative_value` remain synchronous and read-only: export Calendar
+`prepare_inputs` is synchronous and read-only. Export Calendar
 first, then Futures for the same window; fail on legal incomplete inputs without
-Ensure. Their injectable service protocols continue to require only `export`.
+Ensure. Its injectable service protocols continue to require only `export`.
 
-Explicit execution uses `prepare_inputs_for_execution` through the two `execute_*`
-application entrypoints. After validating the entire business request:
+Explicit execution uses `prepare_inputs_for_execution` after validating the
+entire business request.
 
 1. Export the exact-window CFFEX Calendar; validate the whole public view, including
    a partial view, before deciding whether preparation is permitted.
@@ -53,7 +47,7 @@ application entrypoints. After validating the entire business request:
 3. Require a complete final Calendar before determining ordered CFFEX open dates.
 4. Export the exact-window single-product Futures request and validate against that
    full session domain. Apply the same conditional, at-most-once Ensure and final
-   Export validation. Require complete final Futures before Observation/Statistics.
+   Export validation. Require complete final Futures before construction.
 
 A normally returned EnsureResult, including complete=false or UnitFailures, always
 leads to the final Export check. Only that Export's proof and payload determine
@@ -63,16 +57,16 @@ retry or another dependency call. Never use Ensure to repair malformed evidence,
 incompatible caches or arbitrary OperationError. No redundant coverage call,
 per-date/per-pair acquisition, source substitution or unbounded retry is authorized.
 
-The Case limit is one Ensure per dependency per formal execution. Futures retains
-its own Calendar prerequisite under [TRADING_DAYS](../../../../data_lake/datasets/tushare_equity_index_futures/TRADING_DAYS.md);
-its internal public Calendar calls are not additional Case attempts. Do not
+The Product limit is one Ensure per dependency per formal execution. Futures retains
+its own [Calendar prerequisite](../../../../../data_lake/datasets/tushare_equity_index_futures/TRADING_DAYS.md).
+Its internal public Calendar calls do not consume Product attempts. Do not
 reimplement, bypass or inject a private prerequisite context. Independent operations
 may observe changed Calendar state: a prerequisite failure or Futures target/row
-mismatch with the retained Case Calendar fails explicitly, without restarting the
-Case sequence. No cross-Dataset snapshot or lock is promised.
+mismatch with the retained Product Calendar fails explicitly, without restarting the
+Product sequence. No cross-Dataset snapshot or lock is promised.
 
 Factories remain lazy and follow dependency order. Full legal hot caches and a
-complete closed-day Calendar with zero Futures targets require no Case Ensure or
+complete closed-day Calendar with zero Futures targets require no Product Ensure or
 Source credentials. A complete empty active universe remains a valid business input.
 No startup preparation, cache deletion or automatic rebuild is introduced.
 
@@ -94,7 +88,7 @@ metadata across days, use price availability to change mapping or set complete=T
 without producer proof. Irregular active sets fail explicitly.
 
 Finite nonpositive Close values may be legal producer facts but are excluded by
-this case's financial legality. Missing/non-finite required fields inside a
+Pair-day price policy. Missing/non-finite required fields inside a
 successful row violate the upstream contract and fail preparation. No fallback,
 filling or date shifting is allowed.
 
@@ -102,10 +96,8 @@ filling or date shifting is allowed.
 
 Retain immutable copies or lossless equivalents of explicit requests, final typed
 Exports with their complete public fields/proofs, validated session domain, daily
-Slot mappings, definition version and observation outcomes. Historical results
-also retain population identities, selected metric, actual sample dates, numerical
-specs/results and evaluation cutoff. Caller-retained in-memory evidence is enough;
-no Run Store, filesystem evidence format or mandatory persistence is introduced.
+Slot mappings, definition version and Pair-day outcomes. Caller-retained in-memory
+evidence supports reproduction without a Run store or filesystem evidence format.
 A digest, date window or mutable upstream cache alone does not reproduce inputs.
 
 Ensure diagnostics are acquisition evidence only, not financial inputs or a
@@ -115,11 +107,9 @@ serialize raw UnitFailure reasons or exception causes to HTTP/Web.
 The two dependency exports are independent snapshots; they promise neither common
 acquisition time nor provider-current freshness. Futures metadata is the producer's
 retained successful basis and is not guaranteed to be metadata known on trade_date.
-Filtering sample dates before evaluation_date prevents future observation leakage;
-it does not assert a historical point-in-time metadata dataset. Expose this limit
-truthfully, without fetching a replacement catalog or inventing stronger evidence.
+Disclose these limits without fetching a replacement catalog.
 
-## WP2 Python preparation boundary
+## Python preparation boundary
 
 `prepare_inputs(product_code, start_date, end_date, *, calendar_service=None,
 futures_service=None)` returns frozen `PreparedCalendarSpreadInputs`. Only exact
@@ -147,6 +137,11 @@ malformed exports or rejected validated upstream requests map to
 Construction revalidates retained requests, exports and candidate association,
 without applying a new current-date check or performing I/O.
 
+The facade exposes `validate_request(request: CalendarSpreadRequest) -> None`
+with the same exact product/date checks and a typed `PublicInputError`. This
+performs no service construction or DataLake I/O. Historical uses it to validate
+the entire application request before acquisition.
+
 ## Execution preparation and diagnostics boundary
 
 `prepare_inputs_for_execution(product_code, start_date, end_date, *,
@@ -155,7 +150,7 @@ calendar_service=None, futures_service=None)` returns the same
 final-proof rules. The facade adds `ExecutionCalendarService` and
 `ExecutionFuturesService` protocols requiring the respective public `export` and
 `ensure(request) -> EnsureResult`; existing export-only protocols stay unchanged.
-Both modes reuse validation and immutable final-input assembly within this Case.
+Both modes reuse validation and immutable final-input assembly within this Product.
 
 The facade adds frozen `InputPreparationAttempt` carriers containing `dependency`,
 exact public `request`, optional validated immutable `preliminary_export`, optional
@@ -203,7 +198,7 @@ messages, inspect Provider internals or reinterpret a generic wrapped prerequisi
 OperationError as a more specific cause. UnitFailures followed by an incomplete
 final Export use final_export_incomplete; a later complete legal Export can succeed
 while retaining those diagnostics. Missing input that is successfully prepared is
-normal success, not a new warning/error category. Shared Observation preparation
+normal success, not a new warning/error category. Shared preparation
 remains complete-input; no legal partial final Calendar/Futures is accepted. Daily-only SSE/Index preparation specializes failure
 handling under [Daily Index Reference](DAILY_INDEX_REFERENCE.md), without relaxing
 these core requirements.

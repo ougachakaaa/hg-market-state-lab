@@ -1,18 +1,18 @@
 # Daily Data — Futures Calendar Spread Presentation authority
 
 Status: DD-02 WP-02 Chinese presentation, reference validation/display and four local
-copy/export actions are implemented for Online and Static Demo. WP-03 targeted
-acceptance is complete; merge readiness and unverified browser/deployment/live-source
-limits belong to the [case Roadmap](../../../../market_research/descriptive/cases/futures_calendar_spread/ROADMAP.md).
+copy/export actions are implemented for Online and Static Demo. Targeted
+acceptance is complete. Real browser layout, Clipboard/download, live-source,
+Windows and deployment behavior were outside that acceptance.
 Inherits [Web boundaries](../../../ARCHITECTURE.md) and
 [Presentation architecture](../../../presentation-architecture.md).
-Business meaning belongs to [Research](../../../../market_research/descriptive/cases/futures_calendar_spread/ARCHITECTURE.md);
-transport belongs to [Daily HTTP](../../../../ui_http/products/futures_calendar_spread/http-contract.md).
+Business meaning belongs to the [DataSnapshot Product](../../../../data_snapshot/src/data_snapshot/products/futures_calendar_spread/ARCHITECTURE.md).
+Transport belongs to [Daily HTTP](../../../../ui_http/products/futures_calendar_spread/http-contract.md).
 
 ## Issue #13 execution target
 
-Production uses explicit execution under the [Research application](../../../../market_research/descriptive/cases/futures_calendar_spread/APPLICATION.md),
-which owns preparation and operational limits. Static controllers consume admitted Bundles only.
+Production uses explicit execution under the [DataSnapshot application](../../../../data_snapshot/src/data_snapshot/products/futures_calendar_spread/APPLICATION.md).
+Static controllers consume admitted Bundles only.
 
 ## Surface
 

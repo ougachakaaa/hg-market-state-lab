@@ -1,17 +1,17 @@
-# Calendar Spread query results and association
+# Historical Calendar Spread results and association
 
 Specializes [Application](APPLICATION.md). Owns the immutable Python query result
 schema and statistical association; population policy remains in
 [Relative Value](RELATIVE_VALUE.md). These are business carriers, not HTTP DTOs.
 
-## Issue #13 compatibility and preparation evidence
+## Analysis identity and preparation evidence
 
-The execution entrypoints in [Application](APPLICATION.md#explicit-execution-entrypoints-issue-13-target)
+The execution entrypoints in [Application](APPLICATION.md)
 reuse these Result types and existing request.operation literals. Operation identifies
 the analysis, not read-only permissions. Do not add an execution identity, require a
 new Result version or change existing Demo Bundle bodies to support preparation.
 The additive prepared-input attempts and failure diagnostics belong to
-[Inputs](INPUTS.md#execution-preparation-and-diagnostics-boundary); they are retained
+[DataSnapshot Inputs](../../../../data_snapshot/src/data_snapshot/products/futures_calendar_spread/INPUTS.md#execution-preparation-and-diagnostics-boundary); they are retained
 through the same observation_set/prepared_inputs association, not another collection.
 
 `source_context` keeps its existing shape. Read-only query results retain the
@@ -26,24 +26,20 @@ validators must not require a new text value for old Demo results.
 
 ## Requests and shared evidence
 
-The case facade publishes `DailySpreadsRequest`, `HistoricalRelativeValueRequest`,
-`DailySpreadsResult`, `HistoricalRelativeValueResult` and their nested typed carriers.
-Requests retain exact product/date inputs, operation identity, and for Historical,
-metric and owned binary64 `histogram_edges` (None when omitted). Operation, case,
+The case facade publishes `HistoricalRelativeValueRequest`,
+`HistoricalRelativeValueResult` and their nested typed carriers.
+Requests retain exact product/date inputs, operation identity, the selected
+metric, and owned binary64 `histogram_edges` (None when omitted). Operation, case,
 definition and echoed request identify a result; no Run ID is created.
 
-Each result retains one complete WP2 `observation_set`. `prepared_inputs` delegates
-to this collection, so the WP2 `source_export_ref` literal
+Each result retains one complete `observation_set`. `prepared_inputs` delegates
+to this collection, so the `source_export_ref` literal
 `prepared_inputs.futures_export` resolves directly against the result as well as
 the collection. It is a local typed reference, never an external URI, digest or
 expression to evaluate. Each Pair-day's rows and Slot evidence refer to this same
 retained final Export and its exact request/coverage. No duplicate raw collection
 is acquired or stored. `source_context` provides safe provider/exchange/Close
 labels, immutable source/financial limitations and no credentials or storage paths.
-
-Daily exposes `day` and `accounting` from its single-day collection. A closed date
-has no pairs; an open empty universe has six not-applicable pairs. Valid zero
-metrics remain zero; non-valid metrics remain absent.
 
 Historical exposes `current_day`, `historical_days`, `historical_accounting`,
 selected `metric`/`unit` and six ordered `PairRelativeValueResult` values. Every
@@ -55,7 +51,7 @@ No continuous-contract price adjustment or PnL is inferred.
 
 Each pair has four ordered `HistoricalDistribution` objects: `0_7`, `8_21`,
 `22_plus`, `all_stages`. A `HistoricalSamplePoint` references its original valid
-Pair-day and its selected immutable WP1 metric; trade_date, actual rows, stage
+Pair-day and its selected immutable Market Algorithms metric; trade_date, actual rows, stage
 and source evidence remain accessible through `observation`. Points are reused
 between their stage and all-stage groups. `sample_dates` and `sample_count` are
 read-only projections; duplicate numeric values retain separate points/dates.
@@ -102,55 +98,9 @@ A wrong result type, method, unit/count, estimator or parameters is a classified
 method/date/Slots where applicable, validated InputEvidence, prepared inputs and
 obtained ObservationSet where available. Preparation adaptation also preserves
 optional reason_code, operation and immutable attempts with backward-compatible
-None/empty defaults, under Inputs. A failure never carries a successful partial
-business result. It adapts only the known WP2 classified
+None/empty defaults under the DataSnapshot input contract. A failure never carries a successful partial
+business result. It adapts only known upstream classified
 exceptions, public StatisticalFailure and local association violations. Causes
 remain attached. Raw upstream exception text is not copied to its public reason;
 programming exceptions propagate. Invalid query/statistical parameters use
 `invalid_request` before service construction or calls.
-
-## Daily underlying index result (DD-02 target)
-
-Implemented in DD-02 WP-01. DailySpreadsResult adds required
-`underlying_index: DailyUnderlyingIndexReference` and `underlying_index_evidence: DailyUnderlyingIndexEvidence`. Both are frozen,
-slotted public carriers exported by the case facade, with tuple-owned sequence
-fields. Existing observation_set, prepared_inputs, day and accounting retain their
-meaning. HistoricalRelativeValueResult/current_day add neither field. WP-01 updated
-Daily constructors/fixtures; no fabricated Python default reference is introduced.
-
-DailyUnderlyingIndexReference contains `index_code: str`, `trade_date: date`,
-`close: float | None`, `availability`, `reason_code: str | None` and
-`failure_category: str | None`. Exact state combinations and legality belong solely
-to [Daily Index Reference](DAILY_INDEX_REFERENCE.md). Identity/date bind to the
-request and authority-governed selection; this is separate from PairObservation.
-
-DailyUnderlyingIndexEvidence retains immutable per-dependency attempts with exact
-SSE/Index requests, validated preliminary/final typed Exports and normal EnsureResults,
-plus safe dependency/operation/reason and original exception association on failure.
-Reuse existing acquisition evidence conventions where their types fit; do not insert
-Index evidence into shared Calendar/Futures prepared inputs. An unreached dependency
-has no attempt; a reached failure keeps its request and preceding validated evidence.
-Malformed objects are never retained as validated proof. Evidence is caller-retained
-in memory, with no new store, HTTP representation or persistence identity.
-
-Classified reference failure is a successful Daily result with an explicit reference
-state, a specialization of the whole-core failure rule above. Unknown defects still
-propagate. Daily source_context keeps its shape and CFFEX core identity, adding accurate
-independent SSE/Index snapshot and acquisition-permission disclosures; the reference supplies independent Daily futures–spot comparisons only.
-Do not mutate shared SourceContext defaults used by Historical. Old captured disclosures
-remain valid; validation never requires updated prose.
-
-## Daily futures–spot results
-
-DailySpreadsResult additionally requires `futures_spot_comparisons`, an immutable tuple
-of frozen/slotted DailyFuturesSpotComparison carriers under the independent
-[financial authority](DAILY_FUTURES_SPOT_COMPARISON.md). Each item contains product_code,
-trade_date, slot, futures (the validated original row or None), underlying_index (the
-same Daily reference), remaining_days, expiry_stage, signed_spread,
-annualized_point_spread, annualized_spread_ratio (nullable floats), outcome, reason,
-failure_category and its own definition_version. Source universe and reference evidence,
-and safe calculation failure association, remain caller-retained internal evidence.
-Open/closed item counts are four/zero, independent of existing six-pair accounting.
-HistoricalRelativeValueResult and all shared observation/sample carriers are unchanged.
-Daily source disclosure now distinguishes reference consumption by these independent
-comparisons from its exclusion from calendar-spread and historical calculations.

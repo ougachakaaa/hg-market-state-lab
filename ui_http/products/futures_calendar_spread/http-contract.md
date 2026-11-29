@@ -1,13 +1,9 @@
 # Daily Data — Futures Calendar Spread HTTP contract
 
-Status: WP5 and DD-02 WP-01 implemented; current delivery is recorded in the
-[case Roadmap](../../../market_research/descriptive/cases/futures_calendar_spread/ROADMAP.md).
-Specializes [HTTP ownership](../../ARCHITECTURE.md); business semantics and failures
-belong to [the Research application](../../../market_research/descriptive/cases/futures_calendar_spread/APPLICATION.md).
-
-Explicit execution and read-only permissions below implement Issue #13.
-Current preparation behavior and operational limits belong to the
-[Research application](../../../market_research/descriptive/cases/futures_calendar_spread/APPLICATION.md).
+Specializes [HTTP ownership](../../ARCHITECTURE.md). Business semantics and
+classified failures belong to the [DataSnapshot Product](../../../data_snapshot/src/data_snapshot/products/futures_calendar_spread/ARCHITECTURE.md).
+The wire contract is already implemented. The runtime still delegates to
+Research V1 until the Product application cutover.
 
 ## Operation and request
 
@@ -15,12 +11,12 @@ Current preparation behavior and operational limits belong to the
 accepts exactly two required query parameters: `product_code` and `trade_date`.
 Reject unknown/repeated parameters, absent values and implicit coercions.
 Product is canonical IF/IH/IC/IM; date is canonical YYYY-MM-DD. Transport parses
-date-only types; Research validates product/date semantics, including its future
+date-only types; the Product validates product/date semantics, including its future
 date rule, before upstream calls. No implicit latest-date query or earlier-session
 fallback is published. GET accepts no request body.
 
-The GET adapter invokes only the case facade's `query_daily_spreads`. It never
-imports DataLake or sibling case internals, resolves Slots, calls ensure, selects
+The GET adapter invokes only the Product facade's `query_daily_spreads`. It never
+imports DataLake or sibling internals, resolves Slots, calls Ensure, selects
 prices or calculates metrics.
 
 ## Explicit execution POST
@@ -32,7 +28,7 @@ types and business validation as GET. Reject duplicate/unknown fields, nulls and
 implicit coercions as 400 invalid_request. Use the POST body/media rules below and
 existing Auth same-origin protection before product processing.
 
-The adapter invokes only the case facade's `execute_daily_spreads`. Research Input
+The adapter invokes only the Product facade's `execute_daily_spreads`. Product Input
 Preparation may conditionally Ensure legal incomplete Calendar/Futures inputs under
 its public contract. HTTP never imports DataLake, calls Ensure or orchestrates
 prerequisites. This is synchronous explicit execution; no Run identity is created.
@@ -72,7 +68,7 @@ valid. The additive values and allowed category pairs are:
 | upstream_unavailable / 503 | credential_missing, cache_incompatible, operation_unavailable |
 | input_contract_error / 502 | malformed_export, malformed_ensure_result, upstream_request_rejected |
 
-Research owns these classifications under [Inputs](../../../market_research/descriptive/cases/futures_calendar_spread/INPUTS.md#execution-preparation-and-diagnostics-boundary).
+DataSnapshot owns these classifications under [Inputs](../../../data_snapshot/src/data_snapshot/products/futures_calendar_spread/INPUTS.md#execution-preparation-and-diagnostics-boundary).
 Transport projects only the known kind/reason pair, without inspecting causes or
 message strings. Successful preparation returns normal 200, without an error code.
 Malformed/unexpected failure objects use the existing safe internal_error boundary.
@@ -87,12 +83,32 @@ default validation envelope. Transport parse errors are 400 invalid_request.
 
 All access follows [existing Auth](../../AUTHENTICATION.md). Authenticate before
 product invocation. Product responses are `Cache-Control: no-store`; no server Run,
-owner-scoped store, job ticket or retry endpoint is introduced. GET never acquires
-facts; POST permits only its explicit Research preparation contract.
+owner-scoped store, job ticket or retry endpoint is introduced. GET reads cached
+facts through Export and never Ensures. POST uses the Product's explicit
+preparation contract.
 OpenAPI publishes the actual DTOs/statuses in the composed app. The consuming
 [Web feature](../../../ui_web/src/features/futures_calendar_spread/ARCHITECTURE.md)
-owns generated artifacts under the existing feedback loop at WP6; WP5 generates
-no Web artifacts.
+owns generated artifacts under the existing contract feedback loop.
+
+## Application dependency and error projection
+
+Daily Endpoint, Transport, Schema and Error Mapping load and run without either
+Research namespace or the Historical adapter. Daily binds only the DataSnapshot
+public application and recognizes that Product's classified query error. The
+Historical adapter recognizes its own V1 application error. Each adapter passes
+only the known `category` and optional `reason_code` into the existing Calendar
+Spread HTTP projection. Historical owns the business classification
+`statistical_failure`. The shared projector retains the existing 422 mapping
+and shared error DTO on all three routes. Unknown error types, unknown categories
+and invalid category/reason pairings produce the existing safe `internal_error`.
+Business evidence and exception causes stay private.
+
+The shared Calendar Spread transport owns route guards, safe error encoding,
+bounded response serialization and the single worker budget below. It imports
+neither business exception. Historical may continue to reuse wire DTO components
+and transport helpers in the Daily delivery package. The full HTTP app continues
+to compose both products. Daily's standalone boundary is the Product-specific
+router and its dependencies.
 
 ## WP5 transport bounds and projection
 
@@ -104,7 +120,7 @@ A client abort, replacement request, logout or HTTP/Gateway timeout does not pro
 to stop the synchronous worker or roll back already committed DataLake units.
 Capacity is released only when business work, projection and serialization finish.
 No automatic retry or frontend/backend cancellation propagation is added.
-Workers use Starlette's threadpool; synchronous Research and serialization never
+Workers use Starlette's threadpool; synchronous business work and serialization never
 execute on the event loop. Limits are per process, not distributed.
 
 Bodies are read incrementally with a 16 KiB cumulative limit; overflow returns
@@ -138,24 +154,23 @@ reuses these value projections without introducing a second financial definition
 
 ## Issue #13 synchronous acceptance boundary
 
-Keep the existing body/response limits, authentication, threadpool and capacity
-semantics for the new POST; include its path in product routing, error handling and
-OpenAPI publication. Both consuming features regenerate their affected contracts
-when WP2 implements the wire change; WP0 changes no generated artifacts.
+The explicit POST uses the same body/response limits, authentication, threadpool
+and capacity semantics defined above. It is included in product routing, error
+handling and OpenAPI publication.
 
-Threadpool execution alone does not prevent HTTP timeouts. Issue #13 WP3 must
-record cold/hot request duration, the actual client/Gateway/server timeout settings,
-Source availability, tested request windows, concurrent saturation and capacity
-retained after client cancellation. No new arbitrary timeout or latency SLA is
-claimed here. If the existing synchronous stack cannot complete the tested cold
-execution, report operational acceptance failure and obtain a separate semantic
+Threadpool execution alone does not prevent HTTP timeouts. Bounded local cold/hot
+acceptance does not establish other proxy deadlines, maximum windows, prolonged
+load or cold-cache concurrency. Browser, live-source and deployment verification
+are scoped independently. No latency SLA is claimed here. If the synchronous
+stack cannot complete tested cold execution, report operational acceptance failure
+and obtain a separate semantic
 decision; do not silently introduce a queue, worker framework or asynchronous Run.
 
 ## DD-02 Daily index projection target
 
 WP-00 encoded this additive contract; DTOs/OpenAPI are implemented in DD-02 WP-01.
-Research owns [reference semantics](../../../market_research/descriptive/cases/futures_calendar_spread/DAILY_INDEX_REFERENCE.md)
-and [business carriers](../../../market_research/descriptive/cases/futures_calendar_spread/QUERY_RESULTS.md#daily-underlying-index-result-dd-02-target).
+DataSnapshot owns [reference semantics](../../../data_snapshot/src/data_snapshot/products/futures_calendar_spread/DAILY_INDEX_REFERENCE.md)
+and [business carriers](../../../data_snapshot/src/data_snapshot/products/futures_calendar_spread/QUERY_RESULTS.md#daily-underlying-index-result).
 GET/POST paths, requests, echoed operation, PairObservation and core failure mapping
 remain unchanged. HistoricalResponse and its current-day projection do not gain a reference.
 
@@ -171,7 +186,7 @@ six fields are required, and unknown object fields are forbidden:
 | reason_code | null / non_trading_day / cache_incomplete / final_export_incomplete / credential_missing / cache_incompatible / operation_unavailable / malformed_export / malformed_ensure_result / upstream_request_rejected |
 | failure_category | null / incomplete_inputs / upstream_unavailable / input_contract_error |
 
-Only the exact state/reason/category combinations in the Research reference table
+Only the exact state/reason/category combinations in the Product reference table
 are legal. available requires non-null close; all other states require null. Project
 these fields explicitly, validate identity/date and association, and omit internal
 reference evidence. A known reference error is part of HTTP 200 with complete original
@@ -204,8 +219,8 @@ Each item explicitly projects product_code, trade_date, slot, futures (the exist
 Contract DTO or null), underlying_index (the existing reference DTO), remaining_days,
 expiry_stage, signed_spread, annualized_point_spread, annualized_spread_ratio, outcome,
 reason, failure_category and definition_version=daily_futures_spot_definition_v1.
-Finite/null metrics and exact state combinations follow the independent Research
-[authority](../../../market_research/descriptive/cases/futures_calendar_spread/DAILY_FUTURES_SPOT_COMPARISON.md).
+Finite/null metrics and exact state combinations follow the independent DataSnapshot
+[authority](../../../data_snapshot/src/data_snapshot/products/futures_calendar_spread/DAILY_FUTURES_SPOT_COMPARISON.md).
 Identity/date, reference equality, Slot-to-pair contract association, count/order and
 state/metric relationships are validated, without financial recomputation.
 No internal evidence is serialized. HistoricalResponse is unchanged.
