@@ -1,4 +1,4 @@
-"""Futures Basis public preparation, pure observations and independent Slot resolution."""
+"""Futures Basis public preparation, pure observations and contract transitions."""
 
 from .construction import construct_observations as construct_observations
 from .evidence import load_prepared_inputs as load_prepared_inputs
@@ -9,16 +9,9 @@ from .inputs import FuturesBasisRequest as FuturesBasisRequest
 from .inputs import InputAttempt as InputAttempt
 from .inputs import InputPreparationError as InputPreparationError
 from .inputs import PreparedFuturesBasisInputs as PreparedFuturesBasisInputs
-from .models import SLOTS as SLOTS
 from .models import AbsenceBoundary as AbsenceBoundary
 from .models import CandidateSessions as CandidateSessions
-from .models import ContractMetadata as ContractMetadata
 from .models import ContractTransition as ContractTransition
-from .models import DailySlotResolution as DailySlotResolution
-from .models import DailyUniverseEvidence as DailyUniverseEvidence
-from .models import Slot as Slot
-from .models import SlotMapping as SlotMapping
-from .models import SlotResolutionError as SlotResolutionError
 from .models import TransitionResult as TransitionResult
 from .observations import ContractDayObservation as ContractDayObservation
 from .observations import FuturesBasisResult as FuturesBasisResult
@@ -32,9 +25,9 @@ from .observations import SourceReference as SourceReference
 from .online import FuturesBasisOnlineApplication as FuturesBasisOnlineApplication
 from .online import OnlineError as OnlineError
 from .online import OnlineServices as OnlineServices
+from .online import standard_report_request as standard_report_request
 from .online_record import OnlineInitializationError as OnlineInitializationError
 from .online_sqlite_store import ACTIVE_RUN_VERSION as ACTIVE_RUN_VERSION
-from .online import standard_report_request as standard_report_request
 from .preflight import FuturesBasisPreflight as FuturesBasisPreflight
 from .preflight import PreflightDependency as PreflightDependency
 from .preflight import preflight_inputs as preflight_inputs
@@ -43,8 +36,6 @@ from .report import ReportRequest as ReportRequest
 from .report import ReportResult as ReportResult
 from .report import compose_report as compose_report
 from .report import project_history as project_history
-from .resolution import detect_contract_transitions as detect_contract_transitions
-from .resolution import resolve_daily_slots as resolve_daily_slots
 from .service import observe_futures_basis as observe_futures_basis
 from .statistics import AnalysisRequestError as AnalysisRequestError
 from .statistics import ComparisonRequest as ComparisonRequest
@@ -57,5 +48,6 @@ from .statistics import MethodOutcome as MethodOutcome
 from .statistics import analyze_distribution as analyze_distribution
 from .statistics import compare_terms as compare_terms
 from .statistics import discount_runs as discount_runs
+from .transitions import detect_contract_transitions as detect_contract_transitions
 from .validation import RequestValidationError as RequestValidationError
 from .validation import validate_online_request as validate_online_request

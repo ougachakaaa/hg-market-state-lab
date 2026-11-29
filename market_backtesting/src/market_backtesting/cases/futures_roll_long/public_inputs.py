@@ -5,7 +5,7 @@ from __future__ import annotations
 from data_lake.datasets.tushare_equity_index_futures import FuturesDailyRange
 from data_lake.datasets.tushare_index_daily import IndexDailyRange
 from data_lake.datasets.tushare_trade_calendar import TradeCalendarExport, TradeCalendarRange
-from market_research.descriptive.cases.futures_basis import ContractMetadata, DailyUniverseEvidence
+from market_algorithms.futures import ContractMetadata, DailyUniverseEvidence
 
 from ...core import InstrumentReference
 from .application_models import FuturesRollRequest, PublicInputExports, PublicInputRequests

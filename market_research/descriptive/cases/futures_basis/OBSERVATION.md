@@ -1,7 +1,7 @@
 # Futures Basis observation and continuity
 
 This owns SD05, SD07 and SD08 for the [case](ARCHITECTURE.md). Formulas belong
-only to [Definition](DEFINITION.md), roles to [Slot resolution](SLOT_RESOLUTION.md),
+only to [Definition](DEFINITION.md), roles to [Futures Slot Resolution](../../../../market_algorithms/futures/SLOT_RESOLUTION.md),
 and upstream proof/failures to [Inputs](INPUTS.md).
 
 ## Two grains

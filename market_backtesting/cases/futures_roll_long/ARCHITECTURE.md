@@ -88,7 +88,7 @@ BacktestResult remain case concerns. Only input preparation may perform market I
 | Replay, actual Portfolio, Transition/PnL, cumulative accounting and Recorder | [Core](../../core/ARCHITECTURE.md) |
 | Real-contract target policy, session order, entry/hold/roll/exit, contract vs Slot, failure rules | [Strategy](STRATEGY.md) |
 | Initial notional, benchmark, drawdown, case performance and five-day oracle | [Performance](PERFORMANCE.md) |
-| Exact DataLake public bindings, completeness, W1 Slot reuse, underlying derivation, fingerprint, readiness | [Inputs](INPUTS.md) |
+| Exact DataLake public bindings, completeness, public Slot reuse, underlying derivation, fingerprint, readiness | [Inputs](INPUTS.md) |
 | BacktestResult, evidence, limitations, result-version and V2 projection | [Result](RESULT.md) |
 | Portable evidence package contents, encoding and pure offline reproduction | [Evidence](EVIDENCE.md) |
 | Online request, run lifecycle, ownership, store, concurrency, HTTP/Web ownership | [Online application](ONLINE_APPLICATION.md) |
@@ -96,12 +96,9 @@ BacktestResult remain case concerns. Only input preparation may perform market I
 | Current authority/consumer inventory | [Reconciliation](RECONCILIATION.md) |
 | Manual integrated verification and reproducibility | [Evidence](EVIDENCE.md#explicit-integrated-verification) |
 
-W1's descriptive futures-basis work remains owned by
-[`market_research`](../../../market_research/descriptive/cases/futures_basis/ARCHITECTURE.md).
-W2 does not consume W1 Observations, Basis values, annualized basis, Statistics,
-Reports, Publications or Online runs. It reuses only the published pure Slot
-resolution boundary named by [Inputs](INPUTS.md); W1 Slot Transitions are descriptive
-role changes, not W2 roll trades.
+The case obtains daily roles through the public Slot Resolution boundary
+authorized by [Inputs](INPUTS.md). The case's strategy owns entry, roll and exit
+decisions.
 
 ## Status
 

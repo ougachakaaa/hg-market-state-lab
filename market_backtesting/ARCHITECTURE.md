@@ -54,7 +54,7 @@ It does not own:
 
 ```text
 market facts, calendars, source acquisition, Dataset caches or completeness proofs
-W1 Slot resolution formulas or Research observations/reports/statistics/publications
+Slot resolution formulas or Research observations/reports/statistics/publications
 generic numerical statistics
 Visualization Layer/View semantics or frontend rendering
 HTTP DTOs, OpenAPI, authentication or HTTP runtime
@@ -68,7 +68,7 @@ market_modeling state models, signals or strategy abstractions
 market_backtesting.cases.futures_roll_long
     ├──→ data_lake public Application Services
     │      (Calendar, Futures, Index)
-    └──→ market_research public pure Slot resolution boundary
+    └──→ market_algorithms.futures public Slot resolution boundary
            (exactly the symbols authorized by the case Inputs authority)
 
 ui_http → market_backtesting public application boundary
@@ -79,15 +79,13 @@ The dependency on `data_lake` is a consumer dependency on published semantic
 request/result/view contracts. It does not grant access to SQLite, repositories,
 source adapters, provider clients, raw artifacts or private composition.
 
-The dependency on `market_research` is deliberately narrower than a module-wide
-dependency. It authorizes only the existing public pure Slot resolution boundary
-named in the case [Inputs](cases/futures_roll_long/INPUTS.md). It does not authorize
-Research observations, Sample Conversion, Statistics adaptation, Job/Batch execution,
-reports, evidence, Publication, Preflight or online runs. The W1 module remains the
-owner of that boundary; its code, formulas and behavior are unchanged by W2.
+Only the case may use the public Slot symbols named in its
+[Inputs](cases/futures_roll_long/INPUTS.md). Backtesting imports neither Research
+namespace. The independent [Market Algorithms module](../market_algorithms/ARCHITECTURE.md)
+owns Slot resolution.
 
-`data_lake`, `data_snapshot`, `market_research`, `market_statistics` and
-`market_modeling` must not import `market_backtesting`. Inbound adapters (`ui_cli`,
+`data_lake`, `data_snapshot`, both Research namespaces, `market_algorithms`,
+`market_statistics` and `market_modeling` must not import `market_backtesting`. Inbound adapters (`ui_cli`,
 `ui_http`, `ui_web`) may consume only the published boundaries; business modules never
 depend on them. No shared virtual environment, package graph or filesystem location
 grants an additional import permission.
@@ -111,8 +109,8 @@ framework from it.
 | Delivery status, remaining work packages and acceptance | [Roadmap](cases/futures_roll_long/ROADMAP.md) |
 | Current authority/consumer inventory | [Reconciliation](cases/futures_roll_long/RECONCILIATION.md) |
 
-Core imports neither W1 nor W2; only the W2 case adapter may consume authorized W1 symbols.
-The package root must not eagerly import the case, so Core can load without Research.
+Core has no dependency on the case or another business module. The package root
+does not eagerly import the case.
 
 ## Critical invariants
 

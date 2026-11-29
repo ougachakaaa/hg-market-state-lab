@@ -6,6 +6,12 @@ from dataclasses import replace
 from datetime import date
 from typing import Any
 
+from market_algorithms.futures import (
+    ContractMetadata,
+    DailySlotResolution,
+    DailyUniverseEvidence,
+    resolve_daily_slots,
+)
 from market_backtesting.cases.futures_roll_long.models import (
     ContractClose,
     DecisionSlotEvidence,
@@ -14,12 +20,6 @@ from market_backtesting.cases.futures_roll_long.models import (
     SessionFacts,
 )
 from market_backtesting.core import InstrumentReference
-from market_research.descriptive.cases.futures_basis import (
-    ContractMetadata,
-    DailySlotResolution,
-    DailyUniverseEvidence,
-    resolve_daily_slots,
-)
 
 UNDERLYING = {
     "IF": "000300.SH",

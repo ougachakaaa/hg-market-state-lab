@@ -19,7 +19,7 @@ disposable mutable Runs or relax their evidence, integrity or immutability contr
 
 ## Naming and transition authority
 
-Top-level business and interaction modules belong to three families: `data_*` owns data acquisition, persistence, deterministic preparation and data products; `market_*` owns research, statistical analysis, market-state modeling and strategy backtesting; `ui_*` owns CLI, HTTP and Web interaction/transport boundaries. A family grants no additional import permission and does not merge bounded modules.
+Top-level business and interaction modules belong to three families: `data_*` owns data acquisition, persistence, deterministic preparation and data products; `market_*` owns financial algorithms, research, statistical analysis, market-state modeling and strategy backtesting; `ui_*` owns CLI, HTTP and Web interaction/transport boundaries. A family grants no additional import permission and does not merge bounded modules.
 
 Owning module directories use `snake_case`; Python namespaces match their owning module where possible. This table is the canonical mapping. Names already aligned remain unchanged; `ui_web` remains an npm project without a Python namespace. Internal co-location and Product / Dataset / Provider identities remain unchanged.
 
@@ -30,6 +30,7 @@ Owning module directories use `snake_case`; Python namespaces match their owning
 | `market_research/` | `market_research` |
 | `market_research_v2/` | `market_research_v2` |
 | `market_backtesting/` | `market_backtesting` |
+| `market_algorithms/` | `market_algorithms` |
 | `market_statistics/` | `market_statistics` |
 | `market_modeling/` | Reserved; no package or module authority yet |
 | `ui_cli/` | `ui_cli` (executable `lab`) |
@@ -44,9 +45,14 @@ The root Python project/distribution remains `hg-market-state-lab`, with one roo
 
 Data Snapshot directly succeeds Market Snapshot as an independent bounded module; naming does not transfer its Product, Capture, Preparation, persisted Raw or shared capabilities into DataLake. DataLake V1 remains frozen. Experimental Source validation is isolated under `data_lake/experiments/`, with no stable consumer dependency; the narrow contract is [Experiments authority](data_lake/EXPERIMENTS.md).
 
-Stable dependencies continue to follow published boundaries: `ui_cli` delegates to owning modules; `ui_http` consumes owning module public application/product boundaries; `ui_web` consumes the published HTTP/OpenAPI contract. Business modules do not depend on these inbound adapters. Research V1 consumes authorized Dataset / Snapshot public contracts and the Statistics public numerical contract. Research V2 consumes published DataLake public services and the Statistics public numerical contract. Neither Research version depends on the other. DataLake / Snapshot / Statistics / Modeling do not depend on either version; Statistics also does not depend on DataLake or Snapshot. Snapshot may consume explicitly authorized Dataset public services, never internals. Modeling remains an independent sibling of both Research modules.
+Stable dependencies continue to follow published boundaries: `ui_cli` delegates to owning modules; `ui_http` consumes owning module public application/product boundaries; `ui_web` consumes the published HTTP/OpenAPI contract. Business modules do not depend on these inbound adapters. Research V1 consumes authorized Dataset / Snapshot public contracts, the Statistics numerical contract and the public Futures Slot resolver. Research V2 consumes published DataLake public services and the Statistics public numerical contract. Neither Research version depends on the other. DataLake / Snapshot / Statistics / Modeling do not depend on either version; Statistics also does not depend on DataLake or Snapshot. Snapshot may consume explicitly authorized Dataset public services, never internals. Modeling remains an independent sibling of both Research modules.
 
-`market_backtesting` consumes DataLake public Application Services and the published pure Slot-resolution boundary of `market_research`, exactly as authorized by its case Inputs authority. It consumes no other Research semantics: not Observations, Sample Conversion, Statistics adaptation, Job/Batch execution, reports, evidence, Publication, Preflight or online runs. Research does not depend on Backtesting; DataLake / Snapshot / Research / Statistics / Modeling do not depend on Backtesting. `ui_http` may consume Backtesting's public application boundary only, and `ui_web` consumes the published HTTP/OpenAPI contract. Backtesting does not use or authorize `market_modeling`.
+`market_backtesting` consumes DataLake public Application Services and the public
+`market_algorithms.futures` boundary through its case. Its Core is independent.
+Neither Research version is a Backtesting dependency. Market Algorithms depends only
+on the Python standard library. Its consumers use the public symbols authorized by
+their respective Authorities. `ui_http` consumes Backtesting's public application
+boundary and `ui_web` consumes the published HTTP/OpenAPI contract.
 
 ## 1. 仓库定位
 
@@ -74,7 +80,7 @@ DataLake 不拥有 Snapshot Product semantics、Preparation、analysis-ready com
 
 ### `market_research`（Market Research V1）
 
-V1 暂停主动演进，保留现有代码、authority、运行能力和上下游契约，包括 HTTP、Web、Backtesting Slot resolution 和 Publication。仅在用户明确指定 V1 维护、修复、迁移或审查时进入其内部 authority。
+V1 暂停主动演进，保留现有代码、authority、运行能力和上下游契约，包括 HTTP、Web 和 Publication。仅在用户明确指定 V1 维护、修复、迁移或审查时进入其内部 authority。
 
 独立的 exploratory / statistical research bounded module，消费授权的 DataLake public facts、Snapshot analysis-ready artifacts 与 Statistics public numerical capability，拥有市场指标、empirical observations、Sample Converter、Research Executor、统计结果的业务关联与 research evidence / interpretation。Descriptive 与 Conditional 是独立演化的范式，当前只细化 Descriptive；Research 不拥有 UI presentation 或通用数值统计公式。
 
@@ -88,7 +94,13 @@ Research result 是 evidence / finding，不是 production market-state output�
 
 独立的策略回测业务模块，拥有固定 strategy definition、真实合约持仓模拟、PnL 与基准核算、回测结果/证据/可视化投影，以及 case-specific read-only readiness 与 online execution。首期包含 strategy-independent Position-Driven Core V1 与唯一 case `futures_roll_long_v1`；不建立 order-driven trading framework、plugin/registry、multi-strategy framework 或未来策略 scaffold。
 
-它的 W2 case adapter 消费 DataLake public Application Services 与 Research 已发布的 pure Slot-resolution public boundary；Core 不依赖这两个上游模块。它不拥有市场数据获取、Slot formula、Research observation/report/statistics、generic Visualization schema、HTTP DTO、Auth 或 UI。当前交付状态与剩余工作由模块 Roadmap 拥有。模块边界、case 语义与导航从 [market_backtesting/ARCHITECTURE.md](market_backtesting/ARCHITECTURE.md) 进入。
+它的 W2 case adapter 消费 DataLake public Application Services 与 Market Algorithms 的公开 Futures Slot Resolution；Core 不依赖这两个上游模块。它不拥有市场数据获取、Slot formula、Research observation/report/statistics、generic Visualization schema、HTTP DTO、Auth 或 UI。当前交付状态与剩余工作由模块 Roadmap 拥有。模块边界、case 语义与导航从 [market_backtesting/ARCHITECTURE.md](market_backtesting/ARCHITECTURE.md) 进入。
+
+### `market_algorithms`
+
+独立、无状态的公共金融算法模块，负责调用方已准备输入的校验、确定性计算和结果。
+当前发布 Futures Slot Resolution；Snapshot 的两个 Basis History 产品复用其月份序列计算。
+公开 Python API 与专题入口见 [Market Algorithms authority](market_algorithms/ARCHITECTURE.md)。
 
 ### `market_statistics`
 
@@ -141,6 +153,7 @@ Repository
     market_research/       # market_research (V1)
     market_research_v2/    # market_research_v2
     market_backtesting/    # market_backtesting; module-owned Python package
+    market_algorithms/     # market_algorithms; module-owned Python package
     market_statistics/     # market_statistics
     ui_cli/                # ui_cli; executable remains lab
     ui_http/               # ui_http
@@ -153,7 +166,7 @@ Repository runtime configuration 属于 repository-level support，不是业务�
 
 `data_lake` 拥有 canonical Python namespace `data_lake`；shared kernel 源码归顶层 `data_lake/src/`，具体 Provider 与 Dataset 的 authority、source、tests 分别 colocate 于 `data_lake/providers/<provider-id>/` 与 `data_lake/datasets/<dataset-id>/`，persistent state 仍由 Dataset 拥有，topology 由 [DataLake authority](data_lake/ARCHITECTURE.md) 拥有。Provider-local / Dataset-local source roots 同样使用 repository root 唯一 Python project、dependency graph 与根 `.venv`，不创建独立 Python runtime。Consumer 可以直接依赖具体 Dataset public Application Service；shared kernel 不依赖具体 Provider 或 Dataset，Dataset 间只允许 DataLake authority 明确声明的单向 public Application Service dependency，不开放 internal persistence。Public boundary 与 source registration / import compatibility 约束进入 DataLake authority。
 
-Runtime unification 不合并模块、不改变源码目录 ownership，也不把所有 Python source 移入统一 `src/`。`data_lake`、`data_snapshot`、`market_modeling`、`market_research`、`market_research_v2`、`ui_cli` 与 `ui_http` 是独立 namespace，由各自 semantic module 拥有。`market_statistics` 同样拥有独立 namespace 与 module-owned source root，由根项目统一安装。`market_backtesting` 同样拥有独立 namespace 与 module-owned source root，由根项目统一安装。
+Runtime unification 不合并模块、不改变源码目录 ownership，也不把所有 Python source 移入统一 `src/`。`data_lake`、`data_snapshot`、`market_modeling`、`market_research`、`market_research_v2`、`ui_cli` 与 `ui_http` 是独立 namespace，由各自 semantic module 拥有。`market_algorithms` 与 `market_statistics` 同样拥有独立 namespace 与 module-owned source root，由根项目统一安装。`market_backtesting` 同样拥有独立 namespace 与 module-owned source root，由根项目统一安装。
 
 共享 dependency graph 或 `.venv` 不构成 cross-module import permission。模块依赖方向必须由 repository/module authority、被依赖模块发布的 public boundary 与 architecture tests 共同约束；不得因为 package 在同一环境中可 import 就绕过这些边界。
 
@@ -181,10 +194,10 @@ External Market Sources
 ```text
 data_lake public facts ───→ market_backtesting ───→ Backtest Results / Evidence
                                     ↑
-market_research public pure Slot resolution boundary
+market_algorithms public Futures Slot Resolution
 ```
 
-`market_backtesting` 是独立 sibling analytical module，不是 Research pipeline stage，也不是 Modeling 子模块。它通过 DataLake public Application Service 获取 Calendar / Futures / Index facts，并通过 W1 case Inputs 明确授权的 symbol-level public boundary 复用 pure Slot resolution，不复制第二份算法。它不读取 Research Observation/Report、不调用 Statistics、不建立第二套行情缓存或 Provider；UI 只能经其 public application/HTTP boundary 消费结果。
+`market_backtesting` 是独立 sibling analytical module，不是 Research pipeline stage，也不是 Modeling 子模块。它通过 DataLake public Application Service 获取 Calendar / Futures / Index facts，并通过 case Inputs 授权的公开 Python API 计算 Slot，不复制第二份算法。它不读取 Research Observation/Report、不调用 Statistics、不建立第二套行情缓存或 Provider；UI 只能经其 public application/HTTP boundary 消费结果。
 
 `market_research` 通过 `data_snapshot` 明确支持的 public application/product boundary 消费 analysis-ready result，也可通过 DataLake public Application Service 消费 source facts；不依赖 Source Capture、Raw Artifact、product-private Preparation、upstream persistence、Dataset / Snapshot SQLite、`ui_http`、FastAPI 或 HTTP DTO。V1 内部 composition 由其 module authority 拥有，upstream producer 权限与 selection 见 [Research V1 upstream authority](market_research/UPSTREAM.md)，具体 integration implementation 遵循该 contract。`data_lake`、`data_snapshot`、`market_statistics` 与 `market_modeling` 不得依赖 `market_research`。
 
@@ -194,7 +207,8 @@ market_research public pure Slot resolution boundary
 market_research
     ├──→ data_lake public API
     ├──→ data_snapshot public API (only as authorized by Research UPSTREAM)
-    └──→ market_statistics public API
+    ├──→ market_statistics public API
+    └──→ market_algorithms.futures public API
 
 market_research_v2
     ├──→ data_lake published Dataset public API
@@ -227,7 +241,7 @@ market_backtesting ──┤   (W2 application boundary; HTTP contract in WP6)
 future modules ──────┘
 ```
 
-`ui_http` 是 inbound delivery boundary，不是 analytical pipeline stage。稳定依赖方向是 `ui_http` 依赖 owning module 的 public application/product boundary；`data_snapshot`、`market_research`、`market_research_v2`、`market_statistics`、`market_backtesting` 与 `market_modeling` 不得依赖 `ui_http`，也不得用 FastAPI、HTTP DTO/status/error envelope、OpenAPI 或 frontend types 定义自己的 semantic model。Research V1 publishes Python analytical boundaries. `ui_http` is the sole owner of Research HTTP delivery through [its catalog](ui_http/HTTP_PRODUCTS.md). Statistics 已发布独立的 public Python numerical API，不提供 HTTP 发布。Backtesting 的首个 HTTP product 与 catalog entry 由 W2 WP6 建立；不以 authority 声明代替实际 contract 发布。
+`ui_http` 是 inbound delivery boundary，不是 analytical pipeline stage。稳定依赖方向是 `ui_http` 依赖 owning module 的 public application/product boundary；`data_snapshot`、`market_research`、`market_research_v2`、`market_statistics`、`market_algorithms`、`market_backtesting` 与 `market_modeling` 不得依赖 `ui_http`，也不得用 FastAPI、HTTP DTO/status/error envelope、OpenAPI 或 frontend types 定义自己的 semantic model。Research V1 publishes Python analytical boundaries. `ui_http` is the sole owner of Research HTTP delivery through [its catalog](ui_http/HTTP_PRODUCTS.md). Statistics 已发布独立的 public Python numerical API，不提供 HTTP 发布。Backtesting 的首个 HTTP product 与 catalog entry 由 W2 WP6 建立；不以 authority 声明代替实际 contract 发布。
 
 ## 5. Authority 导航
 
@@ -282,6 +296,9 @@ ARCHITECTURE.md（本文件）
     │      ├─ EVIDENCE.md
     │      ├─ ONLINE_APPLICATION.md
     │      └─ ROADMAP.md
+    ├─ market_algorithms/ARCHITECTURE.md
+    │      ↓
+    │  market_algorithms/futures/SLOT_RESOLUTION.md
     ├─ market_statistics/ARCHITECTURE.md
     │      ↓
     │  market_statistics/CONTRACT.md

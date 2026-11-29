@@ -4,8 +4,10 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
+from market_algorithms.futures import ContractMetadata, DailySlotResolution, Slot, SlotMapping
+
 from .inputs import PreparedFuturesBasisInputs
-from .models import ContractMetadata, DailySlotResolution, Slot, SlotMapping, TransitionResult
+from .models import TransitionResult
 
 Outcome = Literal["eligible", "unavailable", "excluded", "not_applicable"]
 Metric = Literal[

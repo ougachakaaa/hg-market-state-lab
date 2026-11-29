@@ -8,7 +8,9 @@ from collections.abc import Mapping, Sequence
 from datetime import date
 from typing import Any
 
-SLOT_ORDER = {"M0": 0, "M1": 1, "Q1": 2, "Q2": 3}
+from market_algorithms.futures import SLOTS, expected_slot_months
+
+SLOT_ORDER: dict[str, int] = {slot: index for index, slot in enumerate(SLOTS)}
 CALENDAR_DAYS_PER_YEAR = 365
 FAMILY_FACTS = {
     "IF": ("000300.SH", "2010-04-16"),
@@ -47,25 +49,6 @@ def _required_number(value: Any, field: str) -> float:
     if not math.isfinite(number):
         raise CFFEXBasisError(f"{field} must be finite, got {value!r}.")
     return number
-
-
-def _month_index(value: tuple[int, int]) -> int:
-    return value[0] * 12 + value[1] - 1
-
-
-def _quarter_months_after(value: tuple[int, int]) -> list[tuple[int, int]]:
-    year, month = value
-    candidates: list[tuple[int, int]] = []
-    probe_year = year
-    while len(candidates) < 2:
-        for probe_month in (3, 6, 9, 12):
-            candidate = (probe_year, probe_month)
-            if _month_index(candidate) > _month_index((year, month)):
-                candidates.append(candidate)
-                if len(candidates) == 2:
-                    return candidates
-        probe_year += 1
-    return candidates
 
 
 def contract_month(record: Mapping[str, Any], family: str = "IM") -> tuple[int, int]:
@@ -125,11 +108,12 @@ def assign_contract_slots(
             f"trade_date={trade_date} has {len(months)} active {family} "
             "contract months; expected 4."
         )
-    if _month_index(months[1]) != _month_index(months[0]) + 1:
+    expected = expected_slot_months(*months[0])
+    if months[1] != expected[1]:
         raise CFFEXBasisError(
             f"front {family} months are not consecutive on {trade_date}: {months[:2]}."
         )
-    expected_quarters = _quarter_months_after(months[1])
+    expected_quarters = list(expected[2:])
     if months[2:] != expected_quarters:
         raise CFFEXBasisError(
             f"quarter {family} months on {trade_date} are {months[2:]}, "
@@ -137,7 +121,7 @@ def assign_contract_slots(
         )
     return {
         by_month[month][0]: slot
-        for month, slot in zip(months, ("M0", "M1", "Q1", "Q2"), strict=True)
+        for month, slot in zip(months, SLOTS, strict=True)
     }
 
 

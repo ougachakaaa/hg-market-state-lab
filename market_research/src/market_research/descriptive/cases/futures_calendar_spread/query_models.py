@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
-from market_research.descriptive.cases.futures_basis import Slot
+from market_algorithms.futures import Slot
 from market_statistics import (
     EmpiricalPercentileResult,
     EmpiricalPercentileSpec,

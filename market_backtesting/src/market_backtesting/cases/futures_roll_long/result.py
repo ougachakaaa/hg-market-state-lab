@@ -21,7 +21,7 @@ from .result_models import (
 )
 from .visualization import build_view
 
-SLOT_AUTHORITY = "market_research/descriptive/cases/futures_basis/SLOT_RESOLUTION.md"
+SLOT_AUTHORITY = "market_algorithms/futures/SLOT_RESOLUTION.md"
 
 
 def _project_result(execution: FuturesRollExecution) -> BacktestResult:

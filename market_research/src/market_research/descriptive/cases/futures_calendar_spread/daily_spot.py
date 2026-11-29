@@ -6,14 +6,13 @@ from math import isfinite, log
 from typing import Literal
 
 from data_lake.datasets.tushare_equity_index_futures import FuturesDailyRow
-from market_research.descriptive.cases.futures_basis import DailyUniverseEvidence, Slot
+from market_algorithms.futures import SLOTS, DailyUniverseEvidence, Slot
 
 from .daily_index import DailyUnderlyingIndexEvidence, DailyUnderlyingIndexReference
 from .inputs import PreparedCalendarSpreadInputs
 from .observations import CalendarSpreadDay, ExpiryStage
 
 SPOT_DEFINITION = "daily_futures_spot_definition_v1"
-SLOTS: tuple[Slot, ...] = ("M0", "M1", "Q1", "Q2")
 SpotOutcome = Literal["valid", "not_applicable", "excluded", "error"]
 SpotReason = Literal[
     "no_active_contract",

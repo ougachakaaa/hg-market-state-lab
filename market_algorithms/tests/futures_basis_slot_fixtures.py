@@ -2,8 +2,7 @@
 
 from datetime import date
 
-from market_research.descriptive.cases.futures_basis import (
-    CandidateSessions,
+from market_algorithms.futures import (
     ContractMetadata,
     DailySlotResolution,
     DailyUniverseEvidence,
@@ -47,7 +46,3 @@ def proof(
 def daily(day: date, months: tuple[str, ...] = BEFORE, product: str = "IM") -> DailySlotResolution:
     contracts = metadata(months, product)
     return resolve_daily_slots(product, day, contracts, evidence=proof(day, contracts, product))
-
-
-def sessions(*days: date) -> CandidateSessions:
-    return CandidateSessions(days, "synthetic-final-cffex-calendar-export")

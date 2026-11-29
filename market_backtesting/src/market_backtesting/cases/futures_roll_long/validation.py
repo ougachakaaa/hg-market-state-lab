@@ -7,7 +7,7 @@ from datetime import date
 from math import isfinite
 from typing import NoReturn, cast
 
-from market_research.descriptive.cases.futures_basis import (
+from market_algorithms.futures import (
     ContractMetadata,
     DailyUniverseEvidence,
 )

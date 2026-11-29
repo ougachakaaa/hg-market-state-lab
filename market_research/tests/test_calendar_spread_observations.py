@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from calendar_spread_fixtures import AFTER, DAY, Services, coverage, future
-from market_research.descriptive.cases.futures_basis import SlotResolutionError
+from market_algorithms.futures import SlotResolutionError
 from market_research.descriptive.cases.futures_calendar_spread import (
     CalendarSpreadObservationSet,
     ObservationConstructionError,

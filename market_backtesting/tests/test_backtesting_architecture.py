@@ -30,14 +30,16 @@ from market_backtesting.cases.futures_roll_long import (
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "market_backtesting/src/market_backtesting"
-ALLOWED_W1_MODULE = "market_research.descriptive.cases.futures_basis"
-ALLOWED_W1_NAMES = {
+ALGORITHM_FACADE = "market_algorithms.futures"
+CASE_SOURCE = SOURCE / "cases/futures_roll_long"
+ALLOWED_SLOT_SYMBOLS = {
     "resolve_daily_slots",
     "ContractMetadata",
     "DailyUniverseEvidence",
     "DailySlotResolution",
     "SlotMapping",
     "SlotResolutionError",
+    "Slot",
     "SLOTS",
 }
 ONLINE_IMPORTS = {
@@ -52,7 +54,7 @@ ALLOWED_TOP_LEVEL = {
     "datetime",
     "math",
     "typing",
-    "market_research",
+    "market_algorithms",
     "collections",
     "data_lake",
     "hashlib",
@@ -60,7 +62,7 @@ ALLOWED_TOP_LEVEL = {
     "re",
     "zoneinfo",
 }
-FORBIDDEN_W1_SEMANTICS = {
+FORBIDDEN_RESEARCH_SEMANTICS = {
     "detect_contract_transitions",
     "CandidateSessions",
     "ContractTransition",
@@ -99,25 +101,25 @@ def imported_modules(path: Path) -> list[str]:
     ]
 
 
-def test_only_authorized_w1_symbols_are_imported() -> None:
-    violations: list[str] = []
+def test_case_uses_only_authorized_public_slot_symbols() -> None:
     for path in source_files():
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Import):
-                for alias in node.names:
-                    if alias.name == "market_research" or alias.name.startswith("market_research."):
-                        violations.append(f"{path}: import {alias.name}")
+                assert all(
+                    alias.name.split(".")[0] != "market_algorithms" for alias in node.names
+                ), path
             elif isinstance(node, ast.ImportFrom) and not node.level:
                 module = node.module or ""
-                if module == "market_research" or module.startswith("market_research."):
-                    if module != ALLOWED_W1_MODULE:
-                        violations.append(f"{path}: from {module}")
-                        continue
-                    names = {alias.name for alias in node.names}
-                    if not names <= ALLOWED_W1_NAMES:
-                        violations.append(f"{path}: {sorted(names - ALLOWED_W1_NAMES)}")
-    assert not violations, "\n".join(violations)
+                if module.split(".")[0] == "market_algorithms":
+                    assert path.is_relative_to(CASE_SOURCE), path
+                    assert module == ALGORITHM_FACADE, (path, module)
+                    assert {alias.name for alias in node.names} <= ALLOWED_SLOT_SYMBOLS, path
+
+
+def test_backtesting_does_not_import_either_research_namespace() -> None:
+    research = {"market_research", "market_research_v2"}
+    for path in source_files():
+        assert not any(name.split(".")[0] in research for name in imported_modules(path)), path
 
 
 def test_dependencies_are_limited_to_public_market_inputs_and_standard_library() -> None:
@@ -140,9 +142,9 @@ def test_dependencies_are_limited_to_public_market_inputs_and_standard_library()
     assert not violations, "\n".join(violations)
 
 
-def test_no_unauthorized_w1_transition_or_research_semantics() -> None:
+def test_no_research_transition_or_execution_semantics() -> None:
     text = "\n".join(path.read_text(encoding="utf-8") for path in source_files())
-    present = sorted(name for name in FORBIDDEN_W1_SEMANTICS if name in text)
+    present = sorted(name for name in FORBIDDEN_RESEARCH_SEMANTICS if name in text)
     assert not present, present
 
 
@@ -295,10 +297,6 @@ def test_core_and_parent_initializers_are_isolated_from_cases_and_business_modul
                 assert imported == "market_backtesting" or imported.startswith(
                     "market_backtesting.core"
                 ), (path, imported)
-    for path in source_files():
-        for imported in resolved_dependencies(path):
-            if imported.startswith("market_research"):
-                assert path.is_relative_to(SOURCE / "cases/futures_roll_long"), (path, imported)
 
 
 def test_core_import_works_with_business_imports_blocked() -> None:
@@ -307,13 +305,35 @@ import importlib.abc
 import sys
 class BlockBusiness(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        if fullname.split('.')[0] in {'market_research', 'data_lake', 'data_snapshot', 'ui_http'}:
+        blocked = {
+            'market_algorithms', 'market_research', 'market_research_v2', 'market_statistics',
+            'data_lake', 'data_snapshot', 'ui_http',
+        }
+        if fullname.split('.')[0] in blocked:
             raise AssertionError('Core tried to load ' + fullname)
 sys.meta_path.insert(0, BlockBusiness())
 from market_backtesting.core import Portfolio, replay, transition_portfolio, account
 assert Portfolio().position is None
 assert all(callable(fn) for fn in (replay, transition_portfolio, account))
 assert not any(name.startswith('market_backtesting.cases') for name in sys.modules)
+"""
+    completed = subprocess.run(
+        [sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True
+    )
+    assert completed.returncode == 0, completed.stderr
+
+
+def test_case_import_works_with_both_research_namespaces_blocked() -> None:
+    code = """
+import importlib.abc
+import sys
+class BlockResearch(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname.split('.')[0] in {'market_research', 'market_research_v2'}:
+            raise AssertionError('Case tried to load ' + fullname)
+sys.meta_path.insert(0, BlockResearch())
+from market_backtesting.cases.futures_roll_long import replay_futures_roll
+assert callable(replay_futures_roll)
 """
     completed = subprocess.run(
         [sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True

@@ -60,6 +60,7 @@ ui_http → market_research public capabilities / execution / observation / asso
 ui_http → market_research_v2 public Case application boundary
 ui_http → market_backtesting public application boundary (W2; HTTP contract in product catalog)
 ui_http → market_statistics root public Specs/results (transport construction/projection only)
+ui_http → market_algorithms.futures Slot and SLOTS (Calendar Spread DTO projection only)
 ```
 
 Research delivery never imports private Research modules or DataLake services/internals.

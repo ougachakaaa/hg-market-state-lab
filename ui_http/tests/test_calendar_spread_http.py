@@ -540,9 +540,20 @@ def test_typed_composed_openapi_business_422_and_other_operations(product):
     params = doc["paths"][DAILY]["get"]["parameters"]
     assert {p["name"] for p in params} == {"product_code", "trade_date"}
     assert all(p["required"] for p in params)
-    for path, methods in doc["paths"].items():
-        if path not in (DAILY, EXECUTION, HISTORY):
-            assert all("422" not in operation["responses"] for operation in methods.values())
+    business_422 = {
+        (path, method): operation["responses"]["422"]["content"]["application/json"]["schema"]
+        for path, methods in doc["paths"].items()
+        for method, operation in methods.items()
+        if "422" in operation["responses"]
+    }
+    assert business_422 == {
+        (DAILY, "get"): {"$ref": "#/components/schemas/DailyErrorResponse"},
+        (EXECUTION, "post"): {"$ref": "#/components/schemas/DailyErrorResponse"},
+        (HISTORY, "post"): {"$ref": "#/components/schemas/HistoricalErrorResponse"},
+        ("/research/v2/futures-basis/annualized-basis-distribution", "post"): {
+            "$ref": "#/components/schemas/AnnualizedBasisDistributionErrorResponse",
+        },
+    }
     assert "HTTPValidationError" not in doc["components"]["schemas"]
     assert doc["components"]["securitySchemes"]["CookieSession"]["in"] == "cookie"
 

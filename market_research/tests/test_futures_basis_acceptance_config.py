@@ -9,8 +9,8 @@ import pytest
 from futures_basis_observation_fixtures import Services
 from futures_basis_report_acceptance import report_command
 from futures_basis_statistics_acceptance import metric_specs
+from market_algorithms.futures import SLOTS
 from market_research.descriptive.cases.futures_basis import (
-    SLOTS,
     AnalysisRequestError,
     ComparisonRequest,
     DistributionRequest,

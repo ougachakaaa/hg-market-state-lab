@@ -32,6 +32,7 @@ packages = [
     { include = "market_research", from = "market_research/src" },
     { include = "market_research_v2", from = "market_research_v2/src" },
     { include = "market_backtesting", from = "market_backtesting/src" },
+    { include = "market_algorithms", from = "market_algorithms/src" },
     { include = "market_statistics", from = "market_statistics/src" },
     { include = "ui_http", from = "ui_http/src" },
 ]
@@ -61,6 +62,7 @@ testpaths = [
     "market_research/tests",
     "market_research_v2/tests",
     "market_backtesting/tests",
+    "market_algorithms/tests",
     "market_statistics/tests",
     "ui_http/tests",
     "workbench/tests",
@@ -77,8 +79,10 @@ pythonpath = [
     "market_research/src",
     "market_research_v2/src",
     "market_backtesting/src",
+    "market_algorithms/src",
     "market_statistics/src",
     "ui_http/src",
+    "market_algorithms/tests",
 ]
 
 [tool.ruff]
@@ -108,9 +112,11 @@ src = [
     "ui_http/scripts",
     "market_research/tests",
     "market_backtesting/tests",
+    "market_algorithms/tests",
     "market_statistics/tests",
     "market_research/src",
     "market_backtesting/src",
+    "market_algorithms/src",
     "market_statistics/src",
 ]
 
@@ -118,7 +124,7 @@ src = [
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["ui_http", "data_lake", "ui_cli", "market_research", "market_research_v2", "market_backtesting", "market_statistics", "data_snapshot", "lab_config"]
+known-first-party = ["ui_http", "data_lake", "ui_cli", "market_research", "market_research_v2", "market_backtesting", "market_algorithms", "market_statistics", "data_snapshot", "lab_config"]
 
 [tool.mypy]
 python_version = "3.13"
@@ -149,10 +155,12 @@ files = [
     "market_research/tests",
     "market_research_v2/tests",
     "market_backtesting/tests",
+    "market_algorithms/tests",
     "market_statistics/tests",
     "market_research/src",
     "market_research_v2/src",
     "market_backtesting/src",
+    "market_algorithms/src",
     "market_statistics/src",
 ]
 mypy_path = [
@@ -160,11 +168,13 @@ mypy_path = [
     "market_research/src",
     "market_research_v2/src",
     "market_backtesting/src",
+    "market_algorithms/src",
     "market_statistics/src",
     "data_snapshot/tests",
     "ui_http/tests",
     "market_research/tests",
     "market_backtesting/tests",
+    "market_algorithms/tests",
     "market_statistics/tests",
     "data_lake/src",
     "data_lake/providers/tushare/src",

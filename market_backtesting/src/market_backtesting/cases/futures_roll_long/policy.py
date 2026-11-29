@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import date
 
-from market_research.descriptive.cases.futures_basis import (
+from market_algorithms.futures import (
     ContractMetadata,
     DailySlotResolution,
     SlotResolutionError,

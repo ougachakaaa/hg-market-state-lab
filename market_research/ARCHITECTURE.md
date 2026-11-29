@@ -48,7 +48,9 @@ not extend the existing scalar execution or capability dispatch.
 
 The independent [Futures Calendar Spread L1 case](descriptive/cases/futures_calendar_spread/ARCHITECTURE.md)
 owns two independent Python product queries sharing one financial/Observation capability. It consumes
-public Calendar/Futures facts, the published pure Slot resolver and Statistics.
+public Calendar/Futures facts, the [Futures Slot resolver](../market_algorithms/futures/SLOT_RESOLUTION.md)
+and Statistics. Futures Basis also consumes the public resolver and owns its own
+adjacent-session transitions.
 Its [roadmap](descriptive/cases/futures_calendar_spread/ROADMAP.md) distinguishes WP0
 authority readiness, implemented WP1 financial / WP2 input-Observation APIs,
 implemented WP3 Statistics method / WP4 business queries / WP5 HTTP delivery and

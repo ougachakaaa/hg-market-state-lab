@@ -14,7 +14,7 @@ W2 is its first consumer, not its definition.
 | Explicit capital, cumulative PnL, equity, daily and cumulative return | [Accounting](ACCOUNTING.md) |
 
 Public Python entry is `market_backtesting.core`. Core and the package root import
-no case or business module. Core has no W1 Slot, W2 profile/product, Research,
+no case or business module. Core has no Slot Resolution, W2 profile/product, Research,
 DataLake, HTTP/Web, persistence or benchmark dependency. Case adapters consume Core;
 Core never imports adapters. Standard-library pure deterministic computation is enough.
 

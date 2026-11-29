@@ -32,18 +32,18 @@ from futures_roll_fixtures import (
     replace_session_facts,
     set_contract_close,
 )
+from market_algorithms.futures import (
+    ContractMetadata,
+    DailySlotResolution,
+    DailyUniverseEvidence,
+    SlotMapping,
+)
 from market_backtesting.cases.futures_roll_long import (
     ContractClose,
     FuturesRollError,
     FuturesRollInput,
     SessionFacts,
     replay_futures_roll,
-)
-from market_research.descriptive.cases.futures_basis import (
-    ContractMetadata,
-    DailySlotResolution,
-    DailyUniverseEvidence,
-    SlotMapping,
 )
 
 

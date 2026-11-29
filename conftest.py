@@ -12,7 +12,8 @@ import lab_config
 DIAGNOSTIC_FILES = {
     "data_snapshot/tests/test_authority_topology.py",
     "ui_http/tests/test_architecture.py",
-    "market_backtesting/tests/test_architecture.py",
+    "market_backtesting/tests/test_backtesting_architecture.py",
+    "market_algorithms/tests/test_algorithms_architecture.py",
     "market_statistics/tests/test_statistics_architecture.py",
     "data_lake/providers/tushare/tests/test_provider_topology.py",
     "data_lake/datasets/tushare_trade_calendar/tests/test_topology.py",

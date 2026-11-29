@@ -7,15 +7,16 @@ from typing import Literal, cast
 from data_lake.datasets.tushare_equity_index_futures import FuturesDailyRange, FuturesDailyRow
 from data_lake.datasets.tushare_index_daily import IndexDailyRange
 from data_lake.datasets.tushare_trade_calendar import TradeCalendarRange
-
-from .inputs import DEFINITION_VERSION, UNDERLYING, FuturesBasisRequest, PreparedFuturesBasisInputs
-from .models import (
+from market_algorithms.futures import (
     SLOTS,
-    CandidateSessions,
     ContractMetadata,
     DailyUniverseEvidence,
     SlotResolutionError,
+    resolve_daily_slots,
 )
+
+from .inputs import DEFINITION_VERSION, UNDERLYING, FuturesBasisRequest, PreparedFuturesBasisInputs
+from .models import CandidateSessions
 from .observations import (
     METRICS,
     OUTCOMES,
@@ -30,7 +31,7 @@ from .observations import (
     SourceIssue,
     SourceReference,
 )
-from .resolution import detect_contract_transitions, resolve_daily_slots
+from .transitions import detect_contract_transitions
 from .validation import input_identity, require, validate_export, validate_request
 
 

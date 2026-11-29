@@ -3,7 +3,7 @@
 from datetime import date
 from math import isfinite
 
-from market_research.descriptive.cases.futures_basis import Slot
+from market_algorithms.futures import Slot
 from market_statistics import (
     EmpiricalPercentileQueryResult,
     EmpiricalPercentileResult,

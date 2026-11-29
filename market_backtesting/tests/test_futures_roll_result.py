@@ -237,6 +237,8 @@ def test_portable_offline_reproduction(profile: str, monkeypatch: Any) -> None:
     verification = reproduce_futures_roll_evidence(payload, result)
     assert verification.status == "verified"
     assert verification.result == result
+    authority = result.evidence.slot_resolution_authority
+    assert authority == "market_algorithms/futures/SLOT_RESOLUTION.md"
     assert verification.daily_record_count == 5
     assert verification.state_event_count == 8  # open / mark / mark-close-open / mark / mark-close
     assert package == build_evidence_package(run, result)
@@ -262,6 +264,7 @@ def test_portable_offline_reproduction(profile: str, monkeypatch: Any) -> None:
         "accounting",
         "performance",
         "result",
+        "superseded_slot_authority",
         "extra",
         "request",
         "auxiliary",
@@ -294,6 +297,10 @@ def test_evidence_tampering_rejected(fault: str) -> None:
         raw["performance"]["daily"][1]["drawdown"] = -0.5
     elif fault == "result":
         raw["result"]["summary"]["total_pnl"] = 123
+    elif fault == "superseded_slot_authority":
+        raw["result"]["evidence"]["slot_resolution_authority"] = (
+            "market_research/descriptive/cases/futures_basis/SLOT_RESOLUTION.md"
+        )
     elif fault == "extra":
         raw["replay"]["extra"] = "unknown"
     elif fault == "request":

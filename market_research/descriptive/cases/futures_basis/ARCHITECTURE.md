@@ -29,8 +29,8 @@ explicit product + window
 
 These are responsibility boundaries, not a generic engine, inheritance hierarchy
 or mandatory sequence of separately persisted artifacts. The independent Python
-boundary is `market_research.descriptive.cases.futures_basis`; its pure Slot
-resolver and transition detection are implemented under [Slot resolution](SLOT_RESOLUTION.md).
+boundary is `market_research.descriptive.cases.futures_basis`. The case uses
+[Futures Slot Resolution](../../../../market_algorithms/futures/SLOT_RESOLUTION.md) and owns [contract transitions](TRANSITIONS.md).
 Preparation alone performs upstream I/O; WP3 implements public preparation and pure
 Contract-day/Slot-day observations under [Inputs](INPUTS.md) and [Observation](OBSERVATION.md).
 
@@ -50,7 +50,8 @@ verification limits enter [Roadmap](ROADMAP.md#distribution-v2-handoff).
 | Concern | Canonical owner |
 | --- | --- |
 | Formula, sign, state, price legality, DTE and units (SD01) | [Definition](DEFINITION.md) |
-| Contract identity, relative tenor and daily resolution (SD02–SD04) | [Slot resolution](SLOT_RESOLUTION.md) |
+| Contract identity, relative tenor and daily resolution (SD02–SD04) | [Futures Slot Resolution](../../../../market_algorithms/futures/SLOT_RESOLUTION.md) |
+| Adjacent-session transition detection | [Transitions](TRANSITIONS.md) |
 | Exact public bindings, dual calendars, completeness and reproducibility (SD06) | [Inputs](INPUTS.md) |
 | Observation grain, validity, accounting and continuity (SD05, SD07–SD08) | [Observation](OBSERVATION.md) |
 | Populations, distributions, paired comparisons, runs and numerical ownership (SD09) | [Statistics scope](STATISTICS.md) |

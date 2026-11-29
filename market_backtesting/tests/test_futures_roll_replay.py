@@ -28,15 +28,15 @@ from futures_roll_fixtures import (
     resolution_for,
     simple_input,
 )
+from market_algorithms.futures import (
+    ContractMetadata,
+    DailySlotResolution,
+    DailyUniverseEvidence,
+)
 from market_backtesting.cases.futures_roll_long import (
     FuturesRollInput,
     FuturesRollReplay,
     replay_futures_roll,
-)
-from market_research.descriptive.cases.futures_basis import (
-    ContractMetadata,
-    DailySlotResolution,
-    DailyUniverseEvidence,
 )
 
 PROFILES = ("expiry_to_M1_v1", "expiry_to_Q1_v1")

@@ -129,7 +129,7 @@ The worker executes the accepted public path:
 validated semantic request
   → public input preparation (Calendar / Futures / Index)
   → complete input validation + canonical fingerprint
-  → price-free W2 Policy targets (authorized W1 Slots on entry/roll only)
+  → price-free W2 Policy targets (public Slot Resolution on entry/roll only)
   → Core Replay: Transition → Accounting → Recorder on every session
   → W2 Performance Analyzer: Core consumption + benchmark / excess / drawdown
   → immutable BacktestResult + evidence summary + V2 views

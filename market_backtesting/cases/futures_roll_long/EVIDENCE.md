@@ -57,7 +57,9 @@ public inputs, recomputes and checks the fingerprint, rebuilds the existing pure
 input, invokes the existing Replay and Analyzer and rebuilds the Result. It compares
 the complete reconstructed replay, performance, result and package metadata, including
 all StateEvents and their state-chain reconstruction. Decode also performs this
-verification before accepting portable evidence. The deterministic outcome carries
+verification before accepting portable evidence. The result includes the current
+repository-relative Slot authority path. Rebuild development evidence created with
+a superseded path from retained inputs. The deterministic outcome carries
 `status=verified`, fingerprint, rebuilt result and checked daily/event counts.
 Failures raise safe typed case errors without repair or upstream I/O.
 

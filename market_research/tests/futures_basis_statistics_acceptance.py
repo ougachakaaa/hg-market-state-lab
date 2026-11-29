@@ -15,8 +15,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from futures_basis_live_acceptance import REQUEST, isolated_storage, public
+from market_algorithms.futures import SLOTS
 from market_research.descriptive.cases.futures_basis import (
-    SLOTS,
     ComparisonRequest,
     DistributionRequest,
     analyze_distribution,

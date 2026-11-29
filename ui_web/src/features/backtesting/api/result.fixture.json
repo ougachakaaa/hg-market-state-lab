@@ -255,7 +255,7 @@
         "export_schema_version": 1
       }
     ],
-    "slot_resolution_authority": "market_research/descriptive/cases/futures_basis/SLOT_RESOLUTION.md",
+    "slot_resolution_authority": "market_algorithms/futures/SLOT_RESOLUTION.md",
     "definition_version": "futures_roll_long_definition_v1",
     "result_profile": "futures_roll_long_result_v1",
     "limitations": [

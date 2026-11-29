@@ -7,7 +7,7 @@ DataLake owns the input facts; Statistics owns numerical statistics, not these m
 ## Products and ordered pairs
 
 Products are the canonical IF, IH, IC and IM. Resolve each day's real M0/M1/Q1/Q2
-identities through the existing [Slot Resolution contract](../futures_basis/SLOT_RESOLUTION.md).
+identities through the existing [Slot Resolution contract](../../../../market_algorithms/futures/SLOT_RESOLUTION.md).
 Public pair order is:
 
 ```text

@@ -12,7 +12,7 @@
 | Case identity、request、strategy profile、scope/status | [Futures Roll Long case](cases/futures_roll_long/ARCHITECTURE.md) |
 | Real-contract position、entry/hold/roll/exit、contract vs slot、failure matrix | [Strategy](cases/futures_roll_long/STRATEGY.md) |
 | Initial notional、benchmark、drawdown、case performance | [Performance](cases/futures_roll_long/PERFORMANCE.md) |
-| DataLake public bindings、completeness、W1 slot 复用、fingerprint/readiness | [Inputs](cases/futures_roll_long/INPUTS.md) |
+| DataLake public bindings、completeness、公共 Slot 复用、fingerprint/readiness | [Inputs](cases/futures_roll_long/INPUTS.md) |
 | BacktestResult、evidence、limitations、V2 projection | [Result](cases/futures_roll_long/RESULT.md) |
 | Portable evidence package、encoding、pure offline reproduction | [Evidence](cases/futures_roll_long/EVIDENCE.md) |
 | Online request、run lifecycle、store、concurrency、HTTP/Web ownership | [Online application](cases/futures_roll_long/ONLINE_APPLICATION.md) |
@@ -27,9 +27,8 @@
   strategy scaffold；允许 [Core V1](core/ARCHITECTURE.md) 明确授权的策略无关日频回放。
 - Strategy/accounting/input/result/online 语义分别只属于上述 narrowest authority。
   修改行为前先更新对应 authority；下层只能 specialize 或 constrain 上层 invariant。
-- 不修改 W1 Research 的代码、公式或 public contract。只允许通过 case Inputs 明确列出的
-  pure Slot resolution symbols 复用；不得复制第二份 Slot Resolution 算法，也不得消费
-  Research Observation / Report / Statistics / Publication / Online run。
+- 仅 case 层可使用 Inputs 授权的 Market Algorithms 公开 Slot API。
+  Backtesting 禁止依赖两个 Research namespace，Core 不依赖 Market Algorithms。
 - 只通过 DataLake public Application Service 获取市场事实；不得访问 Dataset SQLite、
   private Repository、Source adapter、provider client 或建立第二套行情缓存/Provider。
 - 不得静默跳日、补价、猜测到期日、替换合约、reuse W1 basis/annualized basis，或在

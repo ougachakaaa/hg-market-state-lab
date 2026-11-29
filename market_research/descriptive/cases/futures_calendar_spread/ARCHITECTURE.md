@@ -52,13 +52,11 @@ Presentation, and Demo captures only formal HTTP Results.
 The public Python facade for WP1/WP2/WP4 is
 `market_research.descriptive.cases.futures_calendar_spread`. It consumes only
 the standard library for WP1; WP2 consumes Calendar/Futures public Exports and
-the existing [public pure Slot resolver](../futures_basis/SLOT_RESOLUTION.md)
-through the public Futures Basis facade. Daily additionally consumes public SSE Calendar/Index
+[Futures Slot Resolution](../../../../market_algorithms/futures/SLOT_RESOLUTION.md) through `market_algorithms.futures`. Daily additionally consumes public SSE Calendar/Index
 Exports and conditional Ensure under Daily Index Reference. WP4 consumes the root Statistics facade
 for numerical methods. No sibling case private module is authorized.
-The resolver remains owned by its current contract; this case does not copy or
-move it, change `futures_basis_v1`, or consume Basis financial calculations,
-Observations, statistics adapters, online application or storage.
+Calendar Spread owns its observations, pair metrics and queries. The upstream
+resolver owns the single-day Slot roles.
 
 This case is not admitted to scalar Observation/Converter, ResearchPlan, Job/Batch,
 capability dispatch, Publication or Research Explorer. It creates no generic engine,

@@ -32,7 +32,7 @@ ASSUMPTIONS = (
     "Validated complete public exports; CFFEX sessions define the replay clock.",
     "SSE calendar is an independently retained Index prerequisite.",
     "Public metadata/active sets are assumed available at historical decision time.",
-    "Pure W1 Slot resolution; entry M1, expiry-driven profile target, terminal Flat.",
+    "Pure Futures Slot resolution; entry M1, expiry-driven profile target, terminal Flat.",
     "Ideal session Close valuation/execution; Core single-position accounting.",
     "Fixed initial index-equivalent capital; gross simple strategy returns.",
 )

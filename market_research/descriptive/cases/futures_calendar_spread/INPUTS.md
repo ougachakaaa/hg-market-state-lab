@@ -89,7 +89,7 @@ A complete product-day with no records proves an empty active universe. Otherwis
 its complete rows supply that day's active metadata and quotes. Construct the
 published `ContractMetadata` and `DailyUniverseEvidence` carriers only after
 validation, retaining their exact association to the final Export; invoke
-`resolve_daily_slots` through the public Futures Basis facade. Never union catalog
+`resolve_daily_slots` through `market_algorithms.futures`. Never union catalog
 metadata across days, use price availability to change mapping or set complete=True
 without producer proof. Irregular active sets fail explicitly.
 

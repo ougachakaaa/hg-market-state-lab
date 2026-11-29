@@ -110,15 +110,10 @@ re-read Dataset persistence. The published complete export is the active-set pro
 W2 must not treat arbitrary quote availability, volume, open interest or a missing row
 as proof of an empty active set.
 
-## Authorized W1 Slot resolution reuse
+## Public Slot Resolution
 
-W2 reuses the existing public pure Slot resolution boundary of the W1 Futures Basis
-case rather than implementing a second algorithm. The semantic owner remains
-[W1 Slot resolution](../../../market_research/descriptive/cases/futures_basis/SLOT_RESOLUTION.md);
-W2 does not change its formulas, carriers, code or behavior.
-
-The only permitted import symbols from
-`market_research.descriptive.cases.futures_basis` are:
+W2 consumes [Futures Slot Resolution](../../../market_algorithms/futures/SLOT_RESOLUTION.md) from the public
+`market_algorithms.futures` facade. The case may import these symbols:
 
 ```text
 resolve_daily_slots
@@ -127,6 +122,7 @@ DailyUniverseEvidence
 DailySlotResolution
 SlotMapping
 SlotResolutionError
+Slot
 SLOTS
 ```
 
@@ -140,11 +136,8 @@ The following use is required:
 - map a `SlotResolutionError` or an `not_applicable` target to a strategy input
   failure; never repair, substitute or infer a target.
 
-The following are not authorized and must not be imported or called: transition
-detection, Observations, observation construction, Sample Conversion, Statistics
-adaptation, Report, Evidence, Publication, Preflight, or the W1 online application.
-A W1 Slot transition is a descriptive mapping change, not an execution; W2 must not
-turn it into a roll.
+Only the case strategy decides executions. Changes in a Slot's mapped contract
+do not trigger a roll by themselves.
 
 This is a symbol-level consumer grant in the repository and module authority, not a
 general permission to consume Research. If the W1 public facade cannot provide the
@@ -236,7 +229,7 @@ The following fail input preparation and produce no successful result:
   ambiguous underlying;
 - missing CFFEX-session Index Close, non-positive/invalid price or inconsistent
   index identity;
-- W1 Slot resolution failure or a missing/illegal entry/roll target.
+- Slot resolution failure or a missing/illegal entry/roll target.
 
 A failure may retain safe diagnostics and public evidence obtained so far. It must not
 publish a successful input fingerprint, a partial BacktestResult, a filled price, a
@@ -276,7 +269,7 @@ The synthetic adapter computes the first price-free target once to obtain the en
 multiplier for capital derivation. Its callable returns that same immutable target to
 Replay on the first session; subsequent decisions invoke MechanicalRollPolicy using
 Replay's actual previous Portfolio. This does not perform an execution or introduce
-a second clock; W1 Slot resolution still occurs once per entry/roll decision date.
+a second clock; Slot resolution still occurs once per entry/roll decision date.
 
 ## WP3 public Python application boundary
 

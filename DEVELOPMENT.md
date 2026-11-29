@@ -289,7 +289,7 @@ An unsupported diagnostic is NOT VERIFIED; it does not stop ordinary development
 Explicit diagnostic collection/execution, from repository root:
 
 ```powershell
-poetry run pytest --diagnostics -m diagnostic data_lake data_snapshot/tests market_research/tests market_backtesting/tests market_statistics/tests ui_http/tests ui_web/tests/deploy
+poetry run pytest --diagnostics -m diagnostic data_lake data_snapshot/tests market_research/tests market_backtesting/tests market_algorithms/tests market_statistics/tests ui_http/tests ui_web/tests/deploy
 ```
 
 From ui_web: `npm run test:diagnostics`. To list without running, use

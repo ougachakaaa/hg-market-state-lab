@@ -3,6 +3,8 @@
 from datetime import date
 from typing import cast
 
+from market_algorithms.futures import Slot
+
 from ...core import (
     CloseAssumptions,
     CloseQuote,
@@ -25,7 +27,6 @@ from .models import (
     FuturesRollReplay,
     RollEvent,
     SelectionSlot,
-    Slot,
 )
 from .policy import MechanicalRollPolicy
 from .validation import _fail, _validate_inputs

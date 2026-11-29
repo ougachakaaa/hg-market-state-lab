@@ -17,7 +17,9 @@
 
 V1 只接受对应 family 的 CFFEX 普通月度股指期货合约。`contract_month` 是合约交割年、月的 maturity fact；从 `delist_date` 所在年、月确定，并要求与合约 identity 表达的年月一致，不符时失败而非猜测。`list_date`、`delist_date`、合约代码及月份均须存在、格式有效且自洽。一个合约在实际交易日 `T` active 当且仅当 `list_date <= T <= delist_date`。同一日期保留全部 active contracts；`volume`、`oi`、主力标记、流动性或研究偏好均不参与筛选或排序。
 
-每个有效观测日必须有恰好四个不同合约月份，且每月恰好一个合约。按合约月份升序排列：前两个月份连续，依次为 `M0`、`M1`；后两个月份是严格晚于 `M1` 的前两个季月（3、6、9、12 月），依次为 `Q1`、`Q2`。`M0` 是当日最前端有效月度位置，交割后随 active universe 自然前移；slot 不是固定剩余天数桶。月份缺失、重复、序列不符或无法唯一映射时，产品不得删行、猜测或 fallback。
+每个有效观测日必须有恰好四个不同合约月份，且每月恰好一个合约。Preparation 按实际月份排序，
+调用 `market_algorithms.futures.expected_slot_months` 校验 [公共期限结构](../../../../market_algorithms/futures/SLOT_RESOLUTION.md#shared-expiry-month-sequence)，
+并用其 `SLOTS` 保证顺序。月份缺失、重复、序列不符或无法唯一映射时，产品判定为不完整数据。
 
 ## 日历距离与合约级基差
 

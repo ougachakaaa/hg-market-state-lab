@@ -176,7 +176,7 @@ Required Policy/Core/integration coverage:
 - expiry-day inclusion, roll at the expiry close, next-session new contract;
 - final session equal to expiry: close only, no new position;
 - no roll when expiry falls after the final session;
-- W1 Slot mapping change while holding a different real contract: no trade;
+- Slot mapping change while holding a different real contract: no trade;
 - missing/irregular decision metadata, duplicate identity/month, metadata conflict;
 - held contract expiry without roll, target equal to old, target already expired;
 - missing contract row/price, non-positive or non-finite Close;

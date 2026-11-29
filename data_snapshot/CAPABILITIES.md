@@ -19,7 +19,7 @@
 | Capability | 负责内容 | Authority |
 | --- | --- | --- |
 | Source adapters / Capture facts | 共享 Source endpoint、Capture 身份、公共字段与 minimal normalization；不拥有产品 Source scope | [Capture authority](src/data_snapshot/capture/ARCHITECTURE.md) |
-| CFFEX equity-index basis semantics | 两个真实 Product 共用的 family 事实、合约生命周期、四槽、日历距离、基差公式与规范顺序 | [Shared authority](src/data_snapshot/cffex_equity_index_basis/ARCHITECTURE.md) |
+| CFFEX equity-index basis semantics | 两个真实 Product 共用的 family 事实、合约生命周期、期限结构接入、日历距离、基差公式与规范顺序 | [Shared authority](src/data_snapshot/cffex_equity_index_basis/ARCHITECTURE.md) |
 
 ## 路由规则
 

@@ -3,10 +3,10 @@
 from dataclasses import dataclass
 from typing import Any
 
+from market_algorithms.futures import SLOTS
 from market_statistics import IntervalCountSpec, QuantileSpec, validate_spec
 
 from .inputs import FuturesBasisRequest
-from .models import SLOTS
 from .observations import FuturesBasisResult
 from .statistics import (
     METRICS,

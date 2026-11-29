@@ -6,9 +6,10 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
-from market_research.descriptive.cases.futures_basis import (
+from market_algorithms.futures import (
     ContractMetadata,
     DailyUniverseEvidence,
+    Slot,
 )
 
 from ...core import InstrumentReference, ReplayResult
@@ -19,9 +20,6 @@ PRODUCT_CODES: tuple[ProductCode, ...] = ("IF", "IH", "IC", "IM")
 StrategyProfile = Literal["expiry_to_M1_v1", "expiry_to_Q1_v1"]
 STRATEGY_PROFILES: tuple[StrategyProfile, ...] = ("expiry_to_M1_v1", "expiry_to_Q1_v1")
 
-# Public Slot vocabulary used only for typed output/evidence. The W1 public facade
-# remains the owner of Slot resolution; this alias does not implement it.
-Slot = Literal["M0", "M1", "Q1", "Q2"]
 SelectionSlot = Literal["M1", "Q1"]
 
 Side = Literal["BUY", "SELL"]

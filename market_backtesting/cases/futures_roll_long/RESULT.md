@@ -185,7 +185,7 @@ Rules:
   `study_end_close`; there is no subsequent BUY.
 - A final session that is also the old contract's expiry produces a SELL only, not an
   `expiry_open` and not a roll.
-- No execution is created by a W1 Slot mapping change, a daily Slot re-resolution or a
+- No execution is created by a Slot mapping change, a daily Slot re-resolution or a
   contract metadata refresh.
 - `selection_slot` is present only for opens; close legs use null. The roll event carries
   the old session slot and the profile target slot.
@@ -239,8 +239,9 @@ limitations
 - `public_requests` records the exact Calendar/Futures/Index semantic requests used.
 - `coverage` records final target counts and completeness; it is evidence, not a
   substitute for retained inputs.
-- `sources` identifies the DataLake public dataset/view/schema and the W1 pure Slot
-  authority; it contains no paths, credentials, SQL or provider responses.
+- `sources` identifies the DataLake public dataset, view and schema.
+- `slot_resolution_authority` identifies the active [Futures Slot Resolution](../../../market_algorithms/futures/SLOT_RESOLUTION.md)
+  contract by its repository-relative path.
 - `limitations` is an ordered, fixed list owned by the producer. It must state the
   gross idealized close execution, absence of fees/slippage/margin/funding/dividends,
   one-lot/no-compounding normalization, index-price benchmark nature, and the fact

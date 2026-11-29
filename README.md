@@ -19,6 +19,7 @@ Demo 已实现为匿名、只读的 GitHub Pages 站点：复用正式 React Pre
 | --- | --- | --- |
 | Data | 四个 Tushare Dataset（日历、指数、股指期货、期权）的 SQLite 缓存与 Coverage；MO Option Chain、Premium Plane 等确定性 Snapshot 产品。 | [Dataset 目录](data_lake/DATASETS.md)、[Snapshot 目录](data_snapshot/CAPABILITIES.md) |
 | Market Research V1 | 暂停主动演进，继续提供 Futures Basis 六节报告及在线执行、Calendar Spread 日常数据与历史相对价值、Trailing Return Observation / Batch / Publication、Price Segmentation Python case。 | [模块边界](market_research/ARCHITECTURE.md)、[使用入口](market_research/USAGE.md) |
+| Market Algorithms | 公共金融算法，当前提供股指期货 Slot Resolution。 | [公共契约](market_algorithms/ARCHITECTURE.md) |
 | Statistics | 独立 Python 数值 API：Quantile、IntervalCount、Mean、EmpiricalPercentile。 | [公共 API 与示例](market_statistics/README.md)、[方法契约](market_statistics/ARCHITECTURE.md) |
 | Backtesting | Position-Driven Core 与 Futures Roll Long；M1/Q1 策略、PnL / Benchmark / Drawdown、Trades / Rolls 与 Evidence。 | [Core 与 case](market_backtesting/ARCHITECTURE.md)、[交付状态与限制](market_backtesting/cases/futures_roll_long/ROADMAP.md) |
 | Delivery | FastAPI、OpenAPI / generated TypeScript、账户审批与认证；Web 页面；独立 SQLite Run / Publication Store；共享 Presentation 的静态只读组合。 | [HTTP 目录](ui_http/HTTP_PRODUCTS.md)、[Web 导航](ui_web/workspace.md)、[存储验收范围](market_research/PUBLICATION_STORAGE.md#platform-verification-boundary) |
@@ -36,7 +37,9 @@ flowchart LR
     SN --> R
     ST[Statistical numerical API] --> R
     DL --> B[Position-Driven Backtesting]
-    R -->|Public Slot resolution| B
+    ALG[Futures Slot Resolution] --> B
+    ALG --> R
+    ALG -->|Expiry-month sequence| SN
     R --> P[Publication / SQLite]
     SN --> API[FastAPI / OpenAPI / Auth]
     R --> API

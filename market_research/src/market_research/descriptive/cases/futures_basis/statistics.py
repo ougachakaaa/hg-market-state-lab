@@ -6,8 +6,9 @@ from itertools import combinations
 from typing import Literal
 
 import market_statistics as stats
+from market_algorithms.futures import SLOTS, Slot
 
-from .models import SLOTS, ContractTransition, Slot
+from .models import ContractTransition
 from .observations import FuturesBasisResult, SlotDayObservation
 
 type AnalysisMetric = Literal[

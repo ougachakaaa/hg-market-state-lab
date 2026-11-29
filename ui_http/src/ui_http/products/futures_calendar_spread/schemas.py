@@ -5,8 +5,9 @@ from typing import Annotated, Literal, Self, cast
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
+from market_algorithms.futures import SLOTS, Slot
+
 Product = Literal["IF", "IH", "IC", "IM"]
-Slot = Literal["M0", "M1", "Q1", "Q2"]
 Stage = Literal["0_7", "8_21", "22_plus"]
 Metric = Literal["signed_spread", "annualized_point_spread", "annualized_spread_ratio"]
 Unit = Literal["index_points", "index_points_per_365_natural_days", "decimal_ratio"]
@@ -240,10 +241,10 @@ class DailyResponse(Wire):
             if "underlying_index" not in self.model_fields_set:
                 raise ValueError("Missing comparison reference")
             items = self.futures_spot_comparisons
-            expected_slots = ("M0", "M1", "Q1", "Q2") if self.day.status == "open" else ()
+            expected_slots = SLOTS if self.day.status == "open" else ()
             if tuple(item.slot for item in items) != expected_slots:
                 raise ValueError("Invalid comparison population")
-            contracts = {}
+            contracts: dict[Slot, Contract | None] = {}
             for pair in self.day.observations:
                 for slot, contract in ((pair.near_slot, pair.near), (pair.far_slot, pair.far)):
                     if slot in contracts and contracts[slot] != contract:

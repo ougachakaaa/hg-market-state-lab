@@ -5,7 +5,7 @@ from datetime import date
 from typing import Literal
 
 from data_lake.datasets.tushare_equity_index_futures import FuturesDailyRow
-from market_research.descriptive.cases.futures_basis import (
+from market_algorithms.futures import (
     DailySlotResolution,
     DailyUniverseEvidence,
     Slot,
