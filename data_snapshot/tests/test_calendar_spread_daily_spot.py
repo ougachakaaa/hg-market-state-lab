@@ -8,8 +8,8 @@ import pytest
 
 from calendar_spread_fixtures import DAY, coverage
 from data_lake.datasets.tushare_trade_calendar import TradeCalendarRecord
-from market_research.descriptive.cases import futures_calendar_spread as case
-from market_research.descriptive.cases.futures_calendar_spread.daily_spot import (
+from data_snapshot.products import futures_calendar_spread as case
+from data_snapshot.products.futures_calendar_spread.daily_spot import (
     construct_daily_spot_comparisons,
 )
 from test_calendar_spread_daily_index import ReferenceServices
@@ -18,7 +18,7 @@ from test_calendar_spread_daily_index import ReferenceServices
 def test_four_spot_results_reuse_rows_reference_and_do_not_change_pairs():
     services = ReferenceServices()
     result = services.run()
-    original = case.construct_observations(result.prepared_inputs)
+    original = case.construct_spread_days(result.prepared_inputs)
     assert result.observation_set == original
     assert len(result.day.observations) == 6
     assert [item.slot for item in result.futures_spot_comparisons] == ["M0", "M1", "Q1", "Q2"]
@@ -70,7 +70,7 @@ def test_sign_zero_nonpositive_and_expiry(spot):
 def test_unavailable_index_keeps_all_original_pairs():
     services = ReferenceServices(cold=("index",))
     result = services.run()
-    assert result.day == case.construct_observations(result.prepared_inputs).days[0]
+    assert result.day == case.construct_spread_days(result.prepared_inputs).days[0]
     assert all(
         i.reason == "index_reference_unavailable" and i.signed_spread is None
         for i in result.futures_spot_comparisons
@@ -109,7 +109,7 @@ def test_nonpositive_futures_retains_quote_and_original_pair_outcomes():
     item = result.futures_spot_comparisons[0]
     assert item.outcome == "excluded" and item.futures.close == 0
     assert item.signed_spread is None
-    assert result.day == case.construct_observations(result.prepared_inputs).days[0]
+    assert result.day == case.construct_spread_days(result.prepared_inputs).days[0]
 
 
 @pytest.mark.parametrize("spot", [1e308, 5e-324])

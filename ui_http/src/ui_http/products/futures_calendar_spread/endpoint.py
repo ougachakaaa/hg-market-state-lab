@@ -6,7 +6,8 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Response
 from starlette.concurrency import run_in_threadpool
 
-from market_research.descriptive.cases.futures_calendar_spread import (
+from data_snapshot.products.futures_calendar_spread import (
+    CalendarSpreadQueryError,
     DailySpreadsResult,
     execute_daily_spreads,
     query_daily_spreads,
@@ -44,6 +45,7 @@ async def daily(
     return await run_in_threadpool(
         execute,
         lambda: project_daily(query(params.product_code, params.trade_date)),
+        CalendarSpreadQueryError,
     )
 
 
@@ -60,12 +62,13 @@ async def daily_execution(
     return await run_in_threadpool(
         execute,
         lambda: project_daily(operation(body.product_code, body.trade_date)),
+        CalendarSpreadQueryError,
     )
 
 
 def project_daily(result: DailySpreadsResult) -> DailyResponse:
     reference = result.underlying_index
-    # Explicit fields only: evidence and original provider failures stay in Research.
+    # Evidence and original provider failures stay in the owning Product.
     dto = DailyResponse.model_validate({
         "case": result.case,
         "definition_version": result.definition_version,

@@ -2,7 +2,6 @@
 
 from dataclasses import fields, replace
 from datetime import date, timedelta
-from types import SimpleNamespace
 from typing import Any
 
 from data_lake import CoverageResult
@@ -12,12 +11,14 @@ from data_lake.datasets.tushare_equity_index_futures import (
     FuturesDailyRow,
     FuturesDailyScope,
 )
+from data_lake.datasets.tushare_equity_index_futures._models import DailyWindow
 from data_lake.datasets.tushare_trade_calendar import (
     TradeCalendarExport,
     TradeCalendarRange,
     TradeCalendarRecord,
 )
-from market_research.descriptive.cases.futures_calendar_spread import prepare_inputs
+from data_lake.datasets.tushare_trade_calendar._models import CalendarWindow, TradeCalendarScope
+from data_snapshot.products.futures_calendar_spread import prepare_inputs
 
 DAY = date(2024, 10, 18)
 AFTER = date(2024, 10, 21)
@@ -31,7 +32,7 @@ def coverage(n: int, missing: int = 0) -> CoverageResult:
 
 
 def future(day: date, month: str, close: float = 110.0, product: str = "IM") -> FuturesDailyRow:
-    values = {field.name: 1.0 for field in fields(FuturesDailyRow)}
+    values: dict[str, Any] = {field.name: 1.0 for field in fields(FuturesDailyRow)}
     expiry = date(int(month[:4]), int(month[4:]), 18)
     values.update(
         contract_code=product + month[2:] + ".CFX",
@@ -62,13 +63,12 @@ class Services:
         self.reference_calls: list[Any] = []
         self.errors: dict[str, Exception] = {}
         dates = tuple(start + timedelta(days=i) for i in range((end - start).days + 1))
-        window = SimpleNamespace(start_date=start, end_date=end)
         self.calendar = TradeCalendarExport(
             "tushare_trade_calendar",
             "calendar",
             1,
-            SimpleNamespace(exchange="CFFEX"),
-            window,
+            TradeCalendarScope("CFFEX"),
+            CalendarWindow(start, end),
             coverage(len(dates)),
             tuple(TradeCalendarRecord("CFFEX", day, int(day.weekday() < 5), None) for day in dates),
         )
@@ -77,7 +77,7 @@ class Services:
             "futures_daily",
             2,
             FuturesDailyScope((product,)),
-            window,
+            DailyWindow(start, end),
             coverage(sum(r.is_open for r in self.calendar.records)),
             tuple(
                 sorted(
@@ -101,8 +101,8 @@ class Services:
             self.reference_calls.append(("sse_calendar", request))
             # Existing core fixtures explicitly prove independent SSE closure.
             return replace(
-                self.calendar, scope=SimpleNamespace(exchange="SSE"),
-                window=SimpleNamespace(start_date=request.start_date, end_date=request.end_date),
+                self.calendar, scope=TradeCalendarScope("SSE"),
+                window=CalendarWindow(request.start_date, request.end_date),
                 coverage=coverage(1),
                 records=(TradeCalendarRecord("SSE", request.start_date, 0, None),),
             )

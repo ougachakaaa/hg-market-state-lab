@@ -1,10 +1,23 @@
-"""Independent synchronous business queries sharing one WP2 observation collection."""
+"""Historical relative value queries and statistical association."""
 
 from collections.abc import Sequence
-from dataclasses import replace
 from datetime import date
 from typing import Literal, cast
 
+from data_snapshot.products.futures_calendar_spread import (
+    EXECUTION_SOURCE_CONTEXT,
+    PAIRS,
+    CalendarService,
+    CalendarSpreadRequest,
+    ExecutionCalendarService,
+    ExecutionFuturesService,
+    FuturesService,
+    InputPreparationError,
+    PublicInputError,
+    prepare_inputs,
+    prepare_inputs_for_execution,
+    validate_request,
+)
 from market_algorithms.futures import Slot
 from market_statistics import (
     EmpiricalPercentileResult,
@@ -19,30 +32,15 @@ from market_statistics import (
 )
 
 from .construction import construct_observations
-from .daily_index import ExecutionIndexService, IndexService, prepare_daily_index
-from .daily_spot import construct_daily_spot_comparisons
-from .inputs import CalendarSpreadRequest, InputPreparationError
 from .observations import (
-    PAIRS,
     CalendarSpreadObservationSet,
     ObservationConstructionError,
     OutcomeAccounting,
     PairDayObservation,
 )
-from .preparation import (
-    CalendarService,
-    ExecutionCalendarService,
-    ExecutionFuturesService,
-    FuturesService,
-    prepare_inputs,
-    prepare_inputs_for_execution,
-)
 from .query_models import (
-    EXECUTION_SOURCE_CONTEXT,
     CalendarSpreadQueryError,
     CurrentAssessment,
-    DailySpreadsRequest,
-    DailySpreadsResult,
     DistributionStage,
     HistogramAnalysis,
     HistoricalDistribution,
@@ -57,7 +55,6 @@ from .query_models import (
     SourceContext,
 )
 from .query_statistics import compute_associated
-from .validation import PublicInputError, require, validate_request
 
 UNITS = {
     "signed_spread": "index_points",
@@ -124,78 +121,6 @@ def _collect(
             prepared_inputs=prepared,
             attempts=prepared.attempts,
         ) from exc
-
-
-def query_daily_spreads(
-    product_code: str,
-    trade_date: date,
-    *,
-    calendar_service: CalendarService | None = None,
-    futures_service: FuturesService | None = None,
-    index_service: IndexService | None = None,
-) -> DailySpreadsResult:
-    return _daily_spreads(
-        product_code,
-        trade_date,
-        calendar_service=calendar_service,
-        futures_service=futures_service,
-        index_service=index_service,
-        execution=False,
-    )
-
-
-def execute_daily_spreads(
-    product_code: str,
-    trade_date: date,
-    *,
-    calendar_service: ExecutionCalendarService | None = None,
-    futures_service: ExecutionFuturesService | None = None,
-    index_service: ExecutionIndexService | None = None,
-) -> DailySpreadsResult:
-    return _daily_spreads(
-        product_code,
-        trade_date,
-        calendar_service=calendar_service,
-        futures_service=futures_service,
-        index_service=index_service,
-        execution=True,
-    )
-
-
-def _daily_spreads(
-    product_code: str,
-    trade_date: date,
-    *,
-    calendar_service: CalendarService | None = None,
-    futures_service: FuturesService | None = None,
-    index_service: IndexService | None = None,
-    execution: bool,
-) -> DailySpreadsResult:
-    _validate(product_code, trade_date, trade_date)
-    collection = _collect(
-        product_code, trade_date, trade_date, calendar_service, futures_service, execution=execution
-    )
-    reference, evidence = prepare_daily_index(
-        product_code, trade_date, calendar_service=calendar_service,
-        index_service=index_service, execution=execution,
-    )
-    source = EXECUTION_SOURCE_CONTEXT if execution else SourceContext()
-    source = replace(source, limitations=(*source.limitations,
-        "Daily SSE Calendar and Index exports are independent snapshots; the same-day "
-        "index Close supplies independent Daily futures–spot comparisons, never "
-        "calendar-spread or historical calculations. "
-        "Reference preparation follows the selected read-only or explicit execution permission.",
-    ))
-    return DailySpreadsResult(
-        DailySpreadsRequest(product_code, trade_date),
-        collection,
-        reference,
-        evidence,
-        construct_daily_spot_comparisons(
-            collection.days[0], collection.prepared_inputs, reference, evidence
-        ),
-        source,
-    )
 
 
 def _account(observations: tuple[PairDayObservation, ...]) -> OutcomeAccounting:
@@ -344,8 +269,10 @@ def _historical_relative_value(
     _validate(product_code, history_start, evaluation_date)
     histogram_spec = None
     try:
-        require(history_start < evaluation_date, "History must start before evaluation date")
-        require(type(metric) is str and metric in UNITS, "Unknown metric")
+        if history_start >= evaluation_date:
+            raise PublicInputError("History must start before evaluation date")
+        if type(metric) is not str or metric not in UNITS:
+            raise PublicInputError("Unknown metric")
         unit = UNITS[metric]
         if histogram_edges is not None:
             histogram_spec = IntervalCountSpec(histogram_edges, unit)

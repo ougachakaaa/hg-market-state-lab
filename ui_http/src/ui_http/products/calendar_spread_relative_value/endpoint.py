@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Response
 from starlette.concurrency import run_in_threadpool
 
 from market_research.descriptive.cases.futures_calendar_spread import (
+    CalendarSpreadQueryError,
     HistoricalRelativeValueResult,
     execute_historical_relative_value,
 )
@@ -57,4 +58,5 @@ async def historical(
                 ),
             )
         ),
+        CalendarSpreadQueryError,
     )

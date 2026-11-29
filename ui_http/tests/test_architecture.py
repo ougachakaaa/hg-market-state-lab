@@ -84,6 +84,7 @@ def test_repository_poetry_config_requires_a_root_local_environment() -> None:
 
 def test_backend_uses_only_public_product_service_boundaries() -> None:
     allowed = {
+        "data_snapshot.products.futures_calendar_spread",
         "data_snapshot.products.mo_option_chain",
         "data_snapshot.products.mo_option_chain.service",
         "data_snapshot.products.mo_option_premium",
@@ -97,6 +98,29 @@ def test_backend_uses_only_public_product_service_boundaries() -> None:
     ]
 
     assert not violations, "non-public data_snapshot imports:\n" + "\n".join(violations)
+
+
+def test_daily_calendar_spread_has_no_research_dependency() -> None:
+    roots = (
+        MARKET_SOURCE / "products/futures_calendar_spread",
+        BACKEND_SOURCE / "products/futures_calendar_spread",
+    )
+    forbidden = {"market_research", "market_research_v2", "calendar_spread_relative_value"}
+    for root in roots:
+        for source in root.rglob("*.py"):
+            for name in imported_modules(source):
+                assert forbidden.isdisjoint(name.split(".")), (source, name)
+
+
+def test_historical_calendar_spread_only_consumes_public_shared_boundaries() -> None:
+    case = REPOSITORY_ROOT / (
+        "market_research/src/market_research/descriptive/cases/futures_calendar_spread"
+    )
+    allowed = {"data_snapshot.products.futures_calendar_spread", "market_algorithms.futures"}
+    for source in case.rglob("*.py"):
+        for name in imported_modules(source):
+            if name.startswith(("data_snapshot", "market_algorithms", "data_lake")):
+                assert name in allowed, (source, name)
 
 
 def test_market_snapshot_has_no_reverse_backend_dependency() -> None:

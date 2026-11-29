@@ -3,16 +3,16 @@
 from dataclasses import dataclass
 from datetime import date
 from math import isfinite, log
-from typing import Literal
+from typing import Literal, cast
 
 from data_lake.datasets.tushare_equity_index_futures import FuturesDailyRow
 from market_algorithms.futures import SLOTS, DailyUniverseEvidence, Slot
 
 from .daily_index import DailyUnderlyingIndexEvidence, DailyUnderlyingIndexReference
 from .inputs import PreparedCalendarSpreadInputs
-from .observations import CalendarSpreadDay, ExpiryStage
+from .pair_days import CalendarSpreadDay, ExpiryStage
 
-SPOT_DEFINITION = "daily_futures_spot_definition_v1"
+SPOT_DEFINITION: Literal["daily_futures_spot_definition_v1"] = "daily_futures_spot_definition_v1"
 SpotOutcome = Literal["valid", "not_applicable", "excluded", "error"]
 SpotReason = Literal[
     "no_active_contract",
@@ -48,7 +48,7 @@ def _price(value: object) -> float:
     if type(value) not in (int, float):
         raise ValueError("Expected finite binary64 Close")
     try:
-        number = float(value)
+        number = float(cast(int | float, value))
     except OverflowError as exc:
         raise ValueError("Expected finite binary64 Close") from exc
     if not isfinite(number):

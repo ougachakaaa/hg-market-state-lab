@@ -10,8 +10,7 @@ current assessment and association with public Statistics results. Its public
 facade remains `market_research.descriptive.cases.futures_calendar_spread`.
 The [DataSnapshot Product](../../../../data_snapshot/src/data_snapshot/products/futures_calendar_spread/ARCHITECTURE.md) owns Daily and the
 shared core preparation and construction. [Market Algorithms](../../../../market_algorithms/futures/CALENDAR_SPREAD.md)
-owns the financial calculation. See the [WP2 cutover](../../../../data_snapshot/src/data_snapshot/products/futures_calendar_spread/WP2.md)
-for the transition from the existing V1-hosted implementation.
+owns the financial calculation.
 
 | Concern | Authority |
 | --- | --- |

@@ -1,4 +1,4 @@
-"""WP3: actual HTTP/Research/DataLake services and SQLite, controlled Source only.
+"""WP3: actual HTTP/Product/Research/DataLake services and SQLite, controlled Source only.
 
 Dataset-private composition seams are test facilities, never consumer APIs.
 """
@@ -16,8 +16,8 @@ from data_lake.datasets.tushare_equity_index_futures._service import (
 from data_lake.datasets.tushare_equity_index_futures._source import DailySource
 from data_lake.datasets.tushare_trade_calendar._service import _create_service as calendar_create
 from data_lake.datasets.tushare_trade_calendar._source import TradeCalSource
+from data_snapshot.products.futures_calendar_spread import daily_index, preparation
 from http_support.auth import authenticated_client
-from market_research.descriptive.cases.futures_calendar_spread import daily_index, preparation
 from ui_http.app import create_app
 from ui_http.products.calendar_spread_relative_value.schemas import HistoricalResponse
 from ui_http.products.futures_calendar_spread.schemas import DailyResponse

@@ -21,8 +21,8 @@ SLOT_API = {
 }
 
 
-def test_slot_package_has_no_io_or_business_dependencies() -> None:
-    allowed = {"dataclasses", "datetime", "typing"}
+def test_futures_algorithms_have_no_io_or_business_dependencies() -> None:
+    allowed = {"dataclasses", "datetime", "math", "typing"}
     for path in SOURCE.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Import):
@@ -48,6 +48,22 @@ def test_single_day_api_is_owned_by_the_public_algorithm_boundary() -> None:
         if isinstance(node, ast.FunctionDef) and node.name == "resolve_daily_slots"
     ]
     assert implementations == ["market_algorithms/src/market_algorithms/futures/slots.py"]
+
+
+def test_calendar_spread_has_one_public_algorithm_implementation() -> None:
+    assert futures.compute_calendar_spread.__module__ == "market_algorithms.futures.calendar_spread"
+    consumers = (
+        "market_algorithms", "data_snapshot", "market_research", "market_research_v2",
+        "market_backtesting", "ui_http",
+    )
+    implementations = [
+        path.relative_to(ROOT).as_posix()
+        for source in consumers
+        for path in (ROOT / source / "src").rglob("*.py")
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.FunctionDef) and node.name == "compute_calendar_spread"
+    ]
+    assert implementations == ["market_algorithms/src/market_algorithms/futures/calendar_spread.py"]
 
 
 def test_root_toolchain_registers_market_algorithms() -> None:

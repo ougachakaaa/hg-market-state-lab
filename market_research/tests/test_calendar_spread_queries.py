@@ -12,9 +12,10 @@ import pytest
 
 from calendar_spread_fixtures import AFTER, DAY, Services, coverage, future
 from data_lake import OperationError
+from data_snapshot.products import futures_calendar_spread as daily_product
+from data_snapshot.products.futures_calendar_spread import PAIRS, daily_index
 from market_research.descriptive.cases import futures_calendar_spread as case
 from market_research.descriptive.cases.futures_calendar_spread import queries, query_statistics
-from market_research.descriptive.cases.futures_calendar_spread.observations import PAIRS
 from market_statistics import (
     CalculationFailure,
     EmpiricalPercentileSpec,
@@ -31,7 +32,7 @@ METRICS = (
 
 
 def daily(services, day=None):
-    return case.query_daily_spreads(
+    return daily_product.query_daily_spreads(
         services.product, day or services.end, calendar_service=services, futures_service=services
     )
 
@@ -72,13 +73,13 @@ def rich_services(start=date(2024, 9, 2), end=date(2024, 10, 21), product="IM"):
 def test_daily_full_contract_zero_and_source_resolution():
     services = Services()
     result = daily(services)
-    assert isinstance(result, case.DailySpreadsResult)
-    assert result.request == case.DailySpreadsRequest("IM", DAY)
+    assert isinstance(result, daily_product.DailySpreadsResult)
+    assert result.request == daily_product.DailySpreadsRequest("IM", DAY)
     assert result.case == "futures_calendar_spread_v1"
     assert result.definition_version == "futures_calendar_spread_definition_v1"
     assert result.day.status == "open" and result.day.reason is None
     assert tuple((o.near_slot, o.far_slot) for o in result.day.observations) == PAIRS
-    assert result.accounting == case.OutcomeAccounting(6, 6, 0, 0)
+    assert result.accounting == daily_product.OutcomeAccounting(6, 6, 0, 0)
     assert result.day.observations[2].metrics.signed_spread.value == 0
     for o in result.day.observations:
         assert o.metrics is not None
@@ -156,7 +157,7 @@ def test_daily_and_historical_share_exact_current_observation():
     current = daily(Services(AFTER, AFTER))
     assert history.current_day == current.day
     assert history.current_day.observations == current.day.observations
-    assert current.accounting == case.OutcomeAccounting(6, 6, 0, 0)
+    assert current.accounting == daily_product.OutcomeAccounting(6, 6, 0, 0)
 
 
 def test_one_preparation_one_construction_and_public_statistics_dispatch(monkeypatch):
@@ -418,14 +419,16 @@ def test_invalid_historical_request_before_io(kwargs, monkeypatch):
     ],
 )
 def test_invalid_daily_before_io(product, day, monkeypatch):
-    monkeypatch.setattr(queries, "prepare_inputs", lambda *a, **k: pytest.fail("unexpected I/O"))
-    with pytest.raises(case.CalendarSpreadQueryError) as caught:
-        case.query_daily_spreads(product, day)
+    monkeypatch.setattr(
+        daily_product.queries, "prepare_inputs", lambda *a, **k: pytest.fail("unexpected I/O")
+    )
+    with pytest.raises(daily_product.CalendarSpreadQueryError) as caught:
+        daily_product.query_daily_spreads(product, day)
     assert caught.value.category == "invalid_request"
 
 
 def test_shanghai_today_validation_at_utc_boundary(monkeypatch):
-    from market_research.descriptive.cases.futures_calendar_spread import validation
+    from data_snapshot.products.futures_calendar_spread import validation
 
     class Clock:
         @staticmethod
@@ -491,7 +494,8 @@ def test_classified_dependency_failures_retain_safe_context(query, failure):
             for r in services.futures.records
         )
         expected = "calculation_failure"
-    with pytest.raises(case.CalendarSpreadQueryError) as caught:
+    owner = daily_product if query == "daily" else case
+    with pytest.raises(owner.CalendarSpreadQueryError) as caught:
         (daily if query == "daily" else historical)(services)
     error = caught.value
     assert error.category == expected and error.dependency
@@ -635,7 +639,8 @@ def test_no_io_after_exports_no_ensure_and_immutable_result(monkeypatch):
 
     def visit(value: Any):
         if is_dataclass(value):
-            assert value.__dataclass_params__.frozen
+            params = getattr(value, "__dataclass_params__", None)
+            assert params is not None and params.frozen
             for field in fields(value):
                 visit(getattr(value, field.name))
         elif isinstance(value, tuple):
@@ -648,12 +653,12 @@ def test_no_io_after_exports_no_ensure_and_immutable_result(monkeypatch):
 
 
 def test_public_facade_and_determinism():
+    for name in ("query_daily_spreads", "DailySpreadsRequest", "DailySpreadsResult",
+                 "SourceContext", "CalendarSpreadQueryError"):
+        assert getattr(daily_product, name) is not None
     for name in (
-        "query_daily_spreads",
         "query_historical_relative_value",
-        "DailySpreadsRequest",
         "HistoricalRelativeValueRequest",
-        "DailySpreadsResult",
         "HistoricalRelativeValueResult",
         "HistoricalSamplePoint",
         "HistoricalDistribution",
@@ -677,12 +682,12 @@ def test_historical_exclusions_retain_stage_coverage_and_no_numeric_sample(monke
         for r in services.futures.records
     )
     result = historical(services)
-    assert result.historical_accounting == case.OutcomeAccounting(6, 3, 0, 3)
+    assert result.historical_accounting == daily_product.OutcomeAccounting(6, 3, 0, 3)
     for pair in result.pairs[:3]:
         all_ = pair.distributions[-1]
         own_stage = pair.distributions[0]
         for dist in (all_, own_stage):
-            assert dist.accounting == case.OutcomeAccounting(1, 0, 0, 1)
+            assert dist.accounting == daily_product.OutcomeAccounting(1, 0, 0, 1)
             assert dist.candidate_dates == (DAY,)
             assert dist.samples == () and dist.quantile is dist.numeric_sample is None
             assert dist.status == "empty_sample"
@@ -699,6 +704,17 @@ def test_historical_exclusions_retain_stage_coverage_and_no_numeric_sample(monke
     monkeypatch.setattr(queries, "NumericSample", forbidden)
     monkeypatch.setattr(query_statistics, "compute", forbidden)
     empty = historical(closed)
-    assert empty.historical_accounting == case.OutcomeAccounting(0, 0, 0, 0)
+    assert empty.historical_accounting == daily_product.OutcomeAccounting(0, 0, 0, 0)
     assert all(d.histogram_status == "not_requested" for p in empty.pairs for d in p.distributions)
     assert all(p.all_stages.status == "not_applicable" for p in empty.pairs)
+
+
+def test_historical_never_reaches_reference_factories(monkeypatch):
+    monkeypatch.setattr(daily_index, "create_index_service", lambda: pytest.fail("index factory"))
+    monkeypatch.setattr(daily_index, "create_calendar_service", lambda: pytest.fail("SSE factory"))
+    for entry in (case.query_historical_relative_value, case.execute_historical_relative_value):
+        fake = Services(DAY, AFTER)
+        result = entry("IM", DAY, AFTER, calendar_service=fake, futures_service=fake)
+        assert not fake.reference_calls and len(fake.calls) == 2
+        assert not hasattr(result, "underlying_index")
+        assert len(result.pairs) == 6 and len(result.current_day.observations) == 6

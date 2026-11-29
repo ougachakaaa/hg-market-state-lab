@@ -1,4 +1,4 @@
-"""Explicit synthetic Web fixture generation using actual public Research + HTTP DTOs.
+"""Generate synthetic Web fixtures from public Product and Research results and HTTP DTOs.
 
 Run from repository root with .venv/bin/python. Does not touch real caches or Demo.
 """
@@ -9,8 +9,9 @@ from datetime import timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "market_research/tests"))
+sys.path.insert(0, str(ROOT / "data_snapshot/tests"))
 from calendar_spread_fixtures import AFTER, DAY, Services  # noqa: E402
+from data_snapshot.products import futures_calendar_spread as daily_product  # noqa: E402
 from market_research.descriptive.cases import futures_calendar_spread as case  # noqa: E402
 from ui_http.products.calendar_spread_relative_value.projection import (  # noqa: E402
     historical_response,
@@ -36,7 +37,7 @@ def generate():
                     for row in s.futures.records
                 ]
             )
-        r = case.query_daily_spreads(s.product, day, calendar_service=s, futures_service=s)
+        r = daily_product.query_daily_spreads(s.product, day, calendar_service=s, futures_service=s)
         save(
             "futures_calendar_spread",
             name,

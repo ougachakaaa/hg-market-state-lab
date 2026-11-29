@@ -8,9 +8,7 @@ research, strategy decisions, persistence and delivery. Business-independent num
 statistics belong to [Market Statistics](../market_statistics/ARCHITECTURE.md).
 
 The root Python project installs this module's source root. Consumers use the public
-facade authorized by their own module authority. The Calendar Spread contract
-is authoritative. Its Python export moves from the V1 case in the
-[DataSnapshot cutover](../data_snapshot/src/data_snapshot/products/futures_calendar_spread/ARCHITECTURE.md).
+facade authorized by their own module authority.
 
 | Capability | Public Python boundary | Contract |
 | --- | --- | --- |

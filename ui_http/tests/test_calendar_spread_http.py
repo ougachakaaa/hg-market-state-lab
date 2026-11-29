@@ -13,6 +13,7 @@ from unittest.mock import Mock
 import pytest
 from fastapi.testclient import TestClient
 
+from data_snapshot.products import futures_calendar_spread as daily_product
 from http_support.auth import ORIGIN, authenticated_client
 from market_research.descriptive.cases import futures_calendar_spread as case
 from ui_http.app import create_app
@@ -24,7 +25,7 @@ from ui_http.products.futures_calendar_spread import transport
 from ui_http.products.futures_calendar_spread.endpoint import get_daily_execution, get_daily_query
 from ui_http.products.futures_calendar_spread.schemas import DailyResponse
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "market_research" / "tests"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "data_snapshot" / "tests"))
 from calendar_spread_fixtures import AFTER, DAY, Services, future  # noqa: E402
 
 DAILY = "/data/futures-calendar-spread"
@@ -57,7 +58,7 @@ def historical(services, **kwargs):
 
 
 def daily(services):
-    return case.query_daily_spreads(
+    return daily_product.query_daily_spreads(
         services.product,
         services.end,
         calendar_service=services,
@@ -476,7 +477,8 @@ def test_research_availability_and_nulls(product, mode):
 def test_classified_errors_safe_and_no_renewal(product, path, category, status):
     _, client, dq, hq = product
     query = dq if path != HISTORY else hq
-    query.side_effect = case.CalendarSpreadQueryError(
+    owner = case if path == HISTORY else daily_product
+    query.side_effect = owner.CalendarSpreadQueryError(
         category,
         "/private/db.sqlite",
         "secret",
@@ -657,9 +659,9 @@ def test_workers_hold_capacity_through_serialization_and_free_after_failure(prod
 @pytest.mark.parametrize("path", [DAILY, EXECUTION, HISTORY])
 def test_lossless_finite_projection_and_only_auth_storage(product, path, tmp_path):
     app, client, dq, hq = product
-    assert get_daily_query() is case.query_daily_spreads
+    assert get_daily_query() is daily_product.query_daily_spreads
     assert get_historical_query() is case.execute_historical_relative_value
-    assert get_daily_execution() is case.execute_daily_spreads
+    assert get_daily_execution() is daily_product.execute_daily_spreads
     business = daily(Services()) if path != HISTORY else historical(Services(DAY, AFTER))
     original_day = business.day if path != HISTORY else business.current_day
     original = original_day.observations[0]
@@ -696,6 +698,8 @@ def test_lossless_finite_projection_and_only_auth_storage(product, path, tmp_pat
 
         patch.setattr(queries, "prepare_inputs", forbidden)
         patch.setattr(queries, "construct_observations", forbidden)
+        patch.setattr(daily_product.queries, "prepare_inputs", forbidden)
+        patch.setattr(daily_product.queries, "construct_spread_days", forbidden)
         patch.setattr(api, "compute", forbidden)
         response = request_path(client, path)
     assert response.status_code == 200, response.text
@@ -776,7 +780,8 @@ def test_incomplete_business_projection_cannot_return_200(product, path):
 def test_reason_projection(product, path, reason, kind, status):
     _, client, dq, hq = product
     query = hq if path == HISTORY else dq
-    query.side_effect = case.CalendarSpreadQueryError(
+    owner = case if path == HISTORY else daily_product
+    query.side_effect = owner.CalendarSpreadQueryError(
         kind, "input_preparation", "secret", "/private/db.sqlite secret", reason_code=reason,
     )
     response = request_path(client, path)
@@ -791,7 +796,7 @@ def test_reason_projection(product, path, reason, kind, status):
 ])
 def test_unknown_failure_contract_is_internal(product, kind, reason):
     _, client, dq, _ = product
-    dq.side_effect = case.CalendarSpreadQueryError(
+    dq.side_effect = daily_product.CalendarSpreadQueryError(
         kind, "secret", "secret", "/private/db.sqlite secret", reason_code=reason,
     )
     response = client.post(EXECUTION, json=DAILY_BODY)
@@ -815,7 +820,7 @@ def test_daily_execution_strict_body(product, body):
 
 def test_daily_read_and_execution_dependencies_are_independent(product):
     app, client, dq, _ = product
-    result = case.execute_daily_spreads(
+    result = daily_product.execute_daily_spreads(
         "IM", DAY, calendar_service=Services(), futures_service=Services(),
     )
     execution = Mock(return_value=result)
@@ -933,11 +938,11 @@ def test_daily_reference_projection_all_states(
 ):
     _, client, query, _ = product
     original = daily(Services())
-    reference = case.DailyUnderlyingIndexReference(
+    reference = daily_product.DailyUnderlyingIndexReference(
         "000852.SH", DAY, close, availability, reason, category,
     )
     query.side_effect = None
-    from market_research.descriptive.cases.futures_calendar_spread.daily_spot import (
+    from data_snapshot.products.futures_calendar_spread.daily_spot import (
         construct_daily_spot_comparisons,
     )
 

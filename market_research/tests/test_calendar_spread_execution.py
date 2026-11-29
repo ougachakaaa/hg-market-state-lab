@@ -16,14 +16,19 @@ from data_lake import (
     UnitFailure,
 )
 from data_lake.datasets.tushare_trade_calendar import TradeCalendarRange
-from market_research.descriptive.cases.futures_calendar_spread import (
+from data_snapshot.products.futures_calendar_spread import (
     CalendarSpreadQueryError,
     InputPreparationError,
     execute_daily_spreads,
-    execute_historical_relative_value,
     preparation,
     prepare_inputs_for_execution,
     query_daily_spreads,
+)
+from market_research.descriptive.cases.futures_calendar_spread import (
+    CalendarSpreadQueryError as HistoricalQueryError,
+)
+from market_research.descriptive.cases.futures_calendar_spread import (
+    execute_historical_relative_value,
     query_historical_relative_value,
 )
 
@@ -307,7 +312,7 @@ def test_full_historical_validation_before_factories(kwargs, monkeypatch):
 
     monkeypatch.setattr(preparation, "create_calendar_service", forbidden)
     monkeypatch.setattr(preparation, "create_futures_service", forbidden)
-    with pytest.raises(CalendarSpreadQueryError) as caught:
+    with pytest.raises(HistoricalQueryError) as caught:
         execute_historical_relative_value("IM", DAY, AFTER, **kwargs)
     assert caught.value.category == "invalid_request"
 
@@ -319,7 +324,12 @@ def test_full_historical_validation_before_factories(kwargs, monkeypatch):
 def test_invalid_product_before_factories(entry, monkeypatch):
     monkeypatch.setattr(preparation, "create_calendar_service", lambda: pytest.fail("factory"))
     args = ("bad", DAY) if entry is execute_daily_spreads else ("bad", DAY, AFTER)
-    with pytest.raises((InputPreparationError, CalendarSpreadQueryError)) as caught:
+    error_type = {
+        prepare_inputs_for_execution: InputPreparationError,
+        execute_daily_spreads: CalendarSpreadQueryError,
+        execute_historical_relative_value: HistoricalQueryError,
+    }[entry]
+    with pytest.raises(error_type) as caught:
         entry(*args)
     assert caught.value.category == "invalid_request"
 
@@ -436,7 +446,7 @@ def test_partial_preliminary_and_failure_diagnostics_are_owned(succeed):
 
 @pytest.mark.parametrize("dep", ["calendar", "futures"])
 def test_read_only_incomplete_retains_old_category_and_new_reason(dep):
-    from market_research.descriptive.cases.futures_calendar_spread import prepare_inputs
+    from data_snapshot.products.futures_calendar_spread import prepare_inputs
 
     fake = ExecutionServices(cold=(dep,))
     with pytest.raises(InputPreparationError) as caught:

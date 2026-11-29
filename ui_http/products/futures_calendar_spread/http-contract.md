@@ -2,8 +2,7 @@
 
 Specializes [HTTP ownership](../../ARCHITECTURE.md). Business semantics and
 classified failures belong to the [DataSnapshot Product](../../../data_snapshot/src/data_snapshot/products/futures_calendar_spread/ARCHITECTURE.md).
-The wire contract is already implemented. The runtime still delegates to
-Research V1 until the Product application cutover.
+Both operations delegate to the Product's public Python application.
 
 ## Operation and request
 

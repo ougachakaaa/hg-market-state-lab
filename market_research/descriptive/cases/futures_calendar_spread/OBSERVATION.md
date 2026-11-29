@@ -7,9 +7,10 @@ candidate accounting. The samples and current-day separation follow
 [Relative Value](RELATIVE_VALUE.md).
 
 The V1 facade retains `construct_observations(prepared_inputs)` and its
-immutable `CalendarSpreadObservationSet`, `CalendarSpreadDay`,
-`PairDayObservation` and accounting contract. Construction delegates to the
-published DataSnapshot operation and adapts its values and failures. Every
+immutable `CalendarSpreadObservationSet` and accounting contract. Construction
+delegates to the published DataSnapshot operation and adapts its collection and
+failures. It reuses the Product's immutable `CalendarSpreadDay`, `OutcomeAccounting`
+and `PairDayResult` values. The V1 facade exposes the latter as `PairDayObservation`. Every
 observation retains its original contract rows, upstream pair outcomes, metrics,
 expiry stage, universe evidence, identity and definition. The collection retains
 the original prepared inputs. Its flattened `observations` preserve date and

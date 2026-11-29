@@ -12,8 +12,6 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from pydantic import ValidationError
 
-from market_research.descriptive.cases.futures_calendar_spread import CalendarSpreadQueryError
-
 from .schemas import DailyErrorResponse, ErrorBody, ErrorKind, Param, ReasonCode, Wire
 
 MAX_BODY_BYTES = 16 * 1024
@@ -189,7 +187,9 @@ class CalendarSpreadRoute(APIRoute):
         return bounded
 
 
-def execute(query_and_project: Callable[[], Wire]) -> Response:
+def execute(
+    query_and_project: Callable[[], Wire], query_error: type[Exception]
+) -> Response:
     """Worker owns capacity through complete encoding, even after cancellation."""
     if not _CAPACITY.acquire(blocking=False):
         return error_response("transport_busy")
@@ -213,10 +213,11 @@ def execute(query_and_project: Callable[[], Wire]) -> Response:
                 media_type="application/json",
                 headers={"Cache-Control": "no-store"},
             )
-        except CalendarSpreadQueryError as error:
+        except query_error as error:
             from typing import cast
 
-            kind, reason = error.category, error.reason_code
+            kind = getattr(error, "category", None)
+            reason = getattr(error, "reason_code", None)
             if (
                 type(kind) is not str or kind not in BUSINESS_KINDS
                 or (reason is not None and (

@@ -10,16 +10,15 @@ from types import SimpleNamespace
 import pytest
 
 from calendar_spread_fixtures import AFTER, DAY, Services, coverage, future
-from market_algorithms.futures import SlotResolutionError
-from market_research.descriptive.cases.futures_calendar_spread import (
-    CalendarSpreadObservationSet,
-    ObservationConstructionError,
-    compute_calendar_spread,
-    construct_observations,
+from data_snapshot.products.futures_calendar_spread import (
+    CalendarSpreadDays,
+    SpreadDayConstructionError,
+    construct_spread_days,
     construction,
     preparation,
     validation,
 )
+from market_algorithms.futures import SlotResolutionError, compute_calendar_spread
 
 PAIR_ORDER = (("M0", "M1"), ("M0", "Q1"), ("M0", "Q2"), ("M1", "Q1"), ("M1", "Q2"), ("Q1", "Q2"))
 
@@ -49,8 +48,8 @@ def assert_accounting(result):
 
 def test_single_day_six_pairs_signs_units_full_rows_and_evidence():
     prepared = Services().prepare()
-    result = construct_observations(prepared)
-    assert isinstance(result, CalendarSpreadObservationSet)
+    result = construct_spread_days(prepared)
+    assert isinstance(result, CalendarSpreadDays)
     assert result.prepared_inputs is prepared
     assert_accounting(result)
     assert result.accounting.valid_count == 6
@@ -74,7 +73,7 @@ def test_single_day_six_pairs_signs_units_full_rows_and_evidence():
         assert p.metrics == compute_calendar_spread(
             p.near.close, p.far.close, p.near.delist_date, p.far.delist_date
         )
-    assert result == construct_observations(prepared)
+    assert result == construct_spread_days(prepared)
     with pytest.raises(FrozenInstanceError):
         result.days = ()
     with pytest.raises(FrozenInstanceError):
@@ -85,7 +84,7 @@ def test_single_day_six_pairs_signs_units_full_rows_and_evidence():
 
 def test_multi_day_order_expiry_inclusion_and_next_open_transition():
     services = Services(DAY, AFTER)
-    result = construct_observations(services.prepare())
+    result = construct_spread_days(services.prepare())
     assert_accounting(result)
     assert [day.trade_date for day in result.days] == [DAY + timedelta(days=i) for i in range(4)]
     assert result.accounting.valid_count == 12
@@ -112,7 +111,7 @@ def test_dte_stage_boundaries(dte, stage):
         for row in services.futures.records
     )
     services.set_rows(rows)
-    result = construct_observations(services.prepare())
+    result = construct_spread_days(services.prepare())
     pair = result.observations[0]
     assert pair.near_dte_days == dte
     assert pair.expiry_stage == stage
@@ -130,7 +129,7 @@ def test_dte_stage_boundaries(dte, stage):
 def test_month_quarter_and_cross_year_mapping(day, months):
     services = Services(day, day)
     services.set_rows(future(day, month) for month in months)
-    result = construct_observations(services.prepare())
+    result = construct_spread_days(services.prepare())
     assert tuple(m.contract.delivery_month for m in result.days[0].resolution.mappings) == months
     assert_accounting(result)
 
@@ -153,7 +152,7 @@ def test_cross_year_multi_day_transition():
                 item = replace(item, delist_date=first)
             rows.append(item)
     services.set_rows(rows)
-    result = construct_observations(services.prepare())
+    result = construct_spread_days(services.prepare())
     assert result.days[0].observations[0].near.contract_code == "IM2312.CFX"
     assert result.days[-1].observations[0].near.contract_code == "IM2401.CFX"
     assert_accounting(result)
@@ -165,7 +164,7 @@ def test_cross_year_multi_day_transition():
 )
 def test_closed_date_and_all_closed_window(start, end):
     services = Services(start, end)
-    result = construct_observations(services.prepare())
+    result = construct_spread_days(services.prepare())
     assert result.observations == ()
     assert all(day.reason == "non_trading_day" for day in result.days)
     assert all(day.resolution is None for day in result.days)
@@ -179,7 +178,7 @@ def test_complete_empty_open_day_is_six_not_applicable_pairs():
     services.set_rows(())
     prepared = services.prepare()
     assert prepared.futures_export.coverage.successful_units == 1
-    result = construct_observations(prepared)
+    result = construct_spread_days(prepared)
     assert result.days[0].status == "open"
     assert result.days[0].reason is None
     assert result.accounting.not_applicable_count == 6
@@ -202,7 +201,7 @@ def test_complete_empty_open_day_is_six_not_applicable_pairs():
 def test_mixed_valid_empty_and_closed_days_accounting():
     services = Services(DAY, AFTER)
     services.set_rows(row for row in services.futures.records if row.trade_date == DAY)
-    result = construct_observations(services.prepare())
+    result = construct_spread_days(services.prepare())
     assert result.accounting.valid_count == 6
     assert result.accounting.not_applicable_count == 6
     assert_accounting(result)
@@ -215,7 +214,7 @@ def test_nonpositive_close_excludes_affected_pairs_without_fabricated_metrics(cl
         replace(row, close=close) if row.delivery_month == "202410" else row
         for row in services.futures.records
     )
-    result = construct_observations(services.prepare())
+    result = construct_spread_days(services.prepare())
     assert result.accounting.valid_count == 3
     assert result.accounting.excluded_count == 3
     assert_accounting(result)
@@ -260,8 +259,8 @@ def test_construction_failures_never_downgraded(mode):
         expected = "calculation_failure"
     services.set_rows(rows)
     prepared = services.prepare()
-    with pytest.raises(ObservationConstructionError) as error:
-        construct_observations(prepared)
+    with pytest.raises(SpreadDayConstructionError) as error:
+        construct_spread_days(prepared)
     assert error.value.category == expected
     assert error.value.trade_date == DAY
     assert error.value.prepared_inputs is prepared
@@ -315,8 +314,8 @@ def test_revalidate_prepared_association_and_integrity(kind):
                 prepared.futures_export, records=list(prepared.futures_export.records)
             ),
         )
-    with pytest.raises(ObservationConstructionError) as error:
-        construct_observations(prepared)
+    with pytest.raises(SpreadDayConstructionError) as error:
+        construct_spread_days(prepared)
     assert error.value.category == "input_contract_error"
 
 
@@ -336,7 +335,7 @@ def test_delegates_to_public_resolver_and_wp1_exactly_per_day_pair(monkeypatch):
 
     monkeypatch.setattr(construction, "compute_calendar_spread", finance)
     monkeypatch.setattr(construction, "resolve_daily_slots", slots)
-    result = construct_observations(prepared)
+    result = construct_spread_days(prepared)
     assert len(financial_calls) == 12 and len(slot_calls) == 2
     for p, (args, metrics) in zip(result.observations, financial_calls, strict=True):
         assert args == (p.near.close, p.far.close, p.near.delist_date, p.far.delist_date)
@@ -352,8 +351,8 @@ def test_public_slot_failure_context_and_programming_errors_propagate(monkeypatc
         raise failure
 
     monkeypatch.setattr(construction, "resolve_daily_slots", reject)
-    with pytest.raises(ObservationConstructionError) as error:
-        construct_observations(prepared)
+    with pytest.raises(SpreadDayConstructionError) as error:
+        construct_spread_days(prepared)
     assert error.value.category == "slot_resolution_error"
     assert error.value.__cause__ is failure
 
@@ -362,14 +361,14 @@ def test_public_slot_failure_context_and_programming_errors_propagate(monkeypatc
 
     monkeypatch.setattr(construction, "resolve_daily_slots", bug)
     with pytest.raises(RuntimeError):
-        construct_observations(prepared)
+        construct_spread_days(prepared)
 
 
 def test_construction_no_network_files_services_or_clock(monkeypatch):
     services = Services()
     prepared = services.prepare()
     before = prepared
-    expected = construct_observations(prepared)
+    expected = construct_spread_days(prepared)
 
     def forbidden(*args, **kwargs):
         pytest.fail("pure construction performed I/O, service or clock access")
@@ -377,15 +376,16 @@ def test_construction_no_network_files_services_or_clock(monkeypatch):
     class NoClock:
         now = forbidden
 
-    monkeypatch.setattr(builtins, "open", forbidden)
-    monkeypatch.setattr(os, "open", forbidden)
-    monkeypatch.setattr(socket, "socket", forbidden)
-    monkeypatch.setattr(socket, "create_connection", forbidden)
-    monkeypatch.setattr(services, "export", forbidden)
-    monkeypatch.setattr(preparation, "create_calendar_service", forbidden)
-    monkeypatch.setattr(preparation, "create_futures_service", forbidden)
-    monkeypatch.setattr(validation, "datetime", NoClock)
-    result = construct_observations(prepared)
+    with monkeypatch.context() as patch:
+        patch.setattr(builtins, "open", forbidden)
+        patch.setattr(os, "open", forbidden)
+        patch.setattr(socket, "socket", forbidden)
+        patch.setattr(socket, "create_connection", forbidden)
+        patch.setattr(services, "export", forbidden)
+        patch.setattr(preparation, "create_calendar_service", forbidden)
+        patch.setattr(preparation, "create_futures_service", forbidden)
+        patch.setattr(validation, "datetime", NoClock)
+        result = construct_spread_days(prepared)
     assert result == expected
     assert prepared == before
     assert len(services.calls) == 2

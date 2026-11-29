@@ -1,4 +1,4 @@
-"""Deterministic acceptance of the public WP1 financial boundary."""
+"""Deterministic acceptance of the public calendar spread algorithm."""
 
 import math
 import socket
@@ -7,10 +7,11 @@ from dataclasses import FrozenInstanceError, fields
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from fractions import Fraction
+from typing import Any
 
 import pytest
 
-from market_research.descriptive.cases.futures_calendar_spread import (
+from market_algorithms.futures import (
     CalendarSpreadCalculationError,
     CalendarSpreadMetric,
     CalendarSpreadResult,
@@ -166,7 +167,7 @@ class DateSubclass(date):
     ],
 )
 def test_reject_illegal_prices(field: str, bad: object) -> None:
-    inputs = dict(
+    inputs: dict[str, Any] = dict(
         near_close=110, far_close=100, near_last_trade_date=NEAR_DATE, far_last_trade_date=FAR_DATE
     )
     inputs[field] = bad
@@ -180,7 +181,7 @@ def test_reject_illegal_prices(field: str, bad: object) -> None:
     [datetime(2026, 11, 20), "2026-11-20", None, 20261120, DateSubclass(2026, 11, 20)],
 )
 def test_reject_non_date_only_values(field: str, bad: object) -> None:
-    inputs = dict(
+    inputs: dict[str, Any] = dict(
         near_close=110, far_close=100, near_last_trade_date=NEAR_DATE, far_last_trade_date=FAR_DATE
     )
     inputs[field] = bad

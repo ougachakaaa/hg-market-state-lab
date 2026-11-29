@@ -1,5 +1,10 @@
-"""Public CFFEX equity-index futures Slot Resolution API."""
+"""Public futures financial algorithms."""
 
+from .calendar_spread import CalendarSpreadCalculationError as CalendarSpreadCalculationError
+from .calendar_spread import CalendarSpreadMetric as CalendarSpreadMetric
+from .calendar_spread import CalendarSpreadResult as CalendarSpreadResult
+from .calendar_spread import CalendarSpreadValidationError as CalendarSpreadValidationError
+from .calendar_spread import compute_calendar_spread as compute_calendar_spread
 from .slots import SLOTS as SLOTS
 from .slots import ContractMetadata as ContractMetadata
 from .slots import DailySlotResolution as DailySlotResolution

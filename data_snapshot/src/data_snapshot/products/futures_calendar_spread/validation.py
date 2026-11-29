@@ -1,4 +1,4 @@
-"""Case-local validation and lossless immutable copies of the two public exports."""
+"""Product validation and lossless immutable copies of public exports."""
 
 import re
 from collections.abc import Sequence
@@ -39,7 +39,11 @@ class _CalendarScope:
     exchange: str
 
 
-def validate_request(request: CalendarSpreadRequest, *, check_today: bool = True) -> None:
+def validate_request(request: CalendarSpreadRequest) -> None:
+    _validate_request(request, check_today=True)
+
+
+def _validate_request(request: CalendarSpreadRequest, *, check_today: bool) -> None:
     require(type(request) is CalendarSpreadRequest, "Expected CalendarSpreadRequest")
     require(type(request.case) is str and request.case == CASE, "Wrong case identity")
     require(
@@ -245,7 +249,7 @@ def validate_prepared(prepared: Any) -> None:
     from .inputs import PreparedCalendarSpreadInputs
 
     require(type(prepared) is PreparedCalendarSpreadInputs, "Expected PreparedCalendarSpreadInputs")
-    validate_request(prepared.request, check_today=False)
+    _validate_request(prepared.request, check_today=False)
     request = prepared.request
     require(prepared.definition_version == DEFINITION_VERSION, "Wrong definition version")
     cal_request, fut_request = prepared.calendar_request, prepared.futures_request

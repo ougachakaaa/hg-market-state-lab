@@ -4,7 +4,17 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
-from market_algorithms.futures import Slot
+from data_snapshot.products.futures_calendar_spread import (
+    CASE,
+    DEFINITION_VERSION,
+    InputEvidence,
+    InputPreparationAttempt,
+    PreparedCalendarSpreadInputs,
+)
+from data_snapshot.products.futures_calendar_spread import (
+    SourceContext as SourceContext,
+)
+from market_algorithms.futures import CalendarSpreadMetric, Slot
 from market_statistics import (
     EmpiricalPercentileResult,
     EmpiricalPercentileSpec,
@@ -15,16 +25,6 @@ from market_statistics import (
     QuantileSpec,
 )
 
-from .daily_index import DailyUnderlyingIndexEvidence, DailyUnderlyingIndexReference
-from .daily_spot import DailyFuturesSpotComparison
-from .financial import CalendarSpreadMetric
-from .inputs import (
-    CASE,
-    DEFINITION_VERSION,
-    InputEvidence,
-    InputPreparationAttempt,
-    PreparedCalendarSpreadInputs,
-)
 from .observations import (
     CalendarSpreadDay,
     CalendarSpreadObservationSet,
@@ -38,42 +38,6 @@ SampleStatus = Literal["empty_sample", "small_sample", "available"]
 
 
 @dataclass(frozen=True, slots=True)
-class SourceContext:
-    provider: str = "tushare"
-    exchange: str = "CFFEX"
-    price_field: str = "close"
-    limitations: tuple[str, ...] = (
-        "Calendar and Futures exports are independent snapshots with no common "
-        "acquisition time or freshness guarantee.",
-        "Retained futures metadata is not guaranteed to have been known on the "
-        "historical trade date.",
-        "Read-only queries require separately prepared complete caches; "
-        "they never ensure or repair missing data.",
-        "Close relationships are descriptive, not executable roll quotes, "
-        "forecasts or investment recommendations.",
-        "Fees, slippage, margin, financing, dividends, future changes and "
-        "waiting value are excluded.",
-    )
-
-
-EXECUTION_SOURCE_CONTEXT = SourceContext(
-    limitations=(
-        *SourceContext().limitations[:2],
-        "Explicit execution may prepare incomplete caches through DataLake public services; "
-        "analysis uses validated complete final exports.",
-        *SourceContext().limitations[3:],
-    )
-)
-
-
-@dataclass(frozen=True, slots=True)
-class DailySpreadsRequest:
-    product_code: str
-    trade_date: date
-    operation: Literal["query_daily_spreads"] = "query_daily_spreads"
-
-
-@dataclass(frozen=True, slots=True)
 class HistoricalRelativeValueRequest:
     product_code: str
     history_start: date
@@ -81,30 +45,6 @@ class HistoricalRelativeValueRequest:
     metric: Metric
     histogram_edges: tuple[float, ...] | None
     operation: Literal["query_historical_relative_value"] = "query_historical_relative_value"
-
-
-@dataclass(frozen=True, slots=True)
-class DailySpreadsResult:
-    request: DailySpreadsRequest
-    observation_set: CalendarSpreadObservationSet
-    underlying_index: DailyUnderlyingIndexReference
-    underlying_index_evidence: DailyUnderlyingIndexEvidence
-    futures_spot_comparisons: tuple[DailyFuturesSpotComparison, ...]
-    source_context: SourceContext = SourceContext()
-    case: str = CASE
-    definition_version: str = DEFINITION_VERSION
-
-    @property
-    def prepared_inputs(self) -> PreparedCalendarSpreadInputs:
-        return self.observation_set.prepared_inputs
-
-    @property
-    def day(self) -> CalendarSpreadDay:
-        return self.observation_set.days[0]
-
-    @property
-    def accounting(self) -> OutcomeAccounting:
-        return self.observation_set.accounting
 
 
 @dataclass(frozen=True, slots=True)

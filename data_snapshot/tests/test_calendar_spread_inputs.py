@@ -9,7 +9,7 @@ import pytest
 
 from calendar_spread_fixtures import AFTER, DAY, Services, coverage
 from data_lake import InvalidRequestError, OperationError
-from market_research.descriptive.cases.futures_calendar_spread import (
+from data_snapshot.products.futures_calendar_spread import (
     InputPreparationError,
     PreparedCalendarSpreadInputs,
     preparation,

@@ -83,6 +83,7 @@ pythonpath = [
     "market_statistics/src",
     "ui_http/src",
     "market_algorithms/tests",
+    "data_snapshot/tests",
 ]
 
 [tool.ruff]

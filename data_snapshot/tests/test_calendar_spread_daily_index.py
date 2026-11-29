@@ -17,8 +17,8 @@ from data_lake import (
 )
 from data_lake.datasets.tushare_index_daily import IndexDailyExport, IndexDailyRange, IndexDailyRow
 from data_lake.datasets.tushare_trade_calendar import TradeCalendarRange, TradeCalendarRecord
-from market_research.descriptive.cases import futures_calendar_spread as case
-from market_research.descriptive.cases.futures_calendar_spread import daily_index
+from data_snapshot.products import futures_calendar_spread as case
+from data_snapshot.products.futures_calendar_spread import daily_index
 
 
 class ReferenceServices(Services):
@@ -307,17 +307,6 @@ def test_core_failure_and_invalid_request_never_start_reference(entry, monkeypat
     with pytest.raises(case.CalendarSpreadQueryError):
         entry("IM", DAY, calendar_service=fake, futures_service=fake, index_service=fake)
     assert fake.events == [("core_calendar", "export"), ("core_futures", "export")]
-
-
-def test_historical_never_reaches_reference_factories(monkeypatch):
-    monkeypatch.setattr(daily_index, "create_index_service", lambda: pytest.fail("index factory"))
-    monkeypatch.setattr(daily_index, "create_calendar_service", lambda: pytest.fail("SSE factory"))
-    for entry in (case.query_historical_relative_value, case.execute_historical_relative_value):
-        fake = Services(DAY, AFTER)
-        result = entry("IM", DAY, AFTER, calendar_service=fake, futures_service=fake)
-        assert not fake.reference_calls and len(fake.calls) == 2
-        assert not hasattr(result, "underlying_index")
-        assert len(result.pairs) == 6 and len(result.current_day.observations) == 6
 
 
 def test_validated_evidence_owns_mutable_sequences():

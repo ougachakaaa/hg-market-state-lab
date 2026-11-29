@@ -108,6 +108,8 @@ The two dependency exports are independent snapshots; they promise neither commo
 acquisition time nor provider-current freshness. Futures metadata is the producer's
 retained successful basis and is not guaranteed to be metadata known on trade_date.
 Disclose these limits without fetching a replacement catalog.
+The facade also publishes the shared `SourceContext` and
+`EXECUTION_SOURCE_CONTEXT` for callers of this CFFEX preparation boundary.
 
 ## Python preparation boundary
 

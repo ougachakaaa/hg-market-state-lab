@@ -26,12 +26,12 @@ the contracts independently expose what was accepted.
 
 | Delivery | Commit | Current evidence |
 | --- | --- | --- |
-| Pure financial calculation | [cb9f778](https://github.com/ougachakaaa/hg-market-state-lab/commit/cb9f778ae72cb5a331ea890b61bda99c8d8777d8) | [financial.py](../market_research/src/market_research/descriptive/cases/futures_calendar_spread/financial.py) |
+| Pure financial calculation | [cb9f778](https://github.com/ougachakaaa/hg-market-state-lab/commit/cb9f778ae72cb5a331ea890b61bda99c8d8777d8) | [Market Algorithms implementation](../market_algorithms/src/market_algorithms/futures/calendar_spread.py) |
 | Research queries and numerical association | [6e20f1e](https://github.com/ougachakaaa/hg-market-state-lab/commit/6e20f1e4fcf6976069adaf70f46675b0250f3767) | [queries.py](../market_research/src/market_research/descriptive/cases/futures_calendar_spread/queries.py), [Statistics percentile contract](../market_statistics/EMPIRICAL_PERCENTILE.md) |
 | Authenticated HTTP and generated-contract Web | [e18c52c](https://github.com/ougachakaaa/hg-market-state-lab/commit/e18c52c3dc4a494c0163665bd3c371561f2b7b1a), [29736db](https://github.com/ougachakaaa/hg-market-state-lab/commit/29736db8402c29c69ea740c4048ecb5cfa7a4954) | [HTTP contract](../ui_http/products/calendar_spread_relative_value/http-contract.md), [shared Presentation](../ui_web/src/features/calendar_spread_relative_value/components/RelativeValuePresentation.tsx) |
 | Formal HTTP capture and offline consumption | [10a2743](https://github.com/ougachakaaa/hg-market-state-lab/commit/10a2743119d20a60e7ea143e49abbc96670bb58d) | [Demo integration](../ui_web/demo/CALENDAR_SPREAD.md), [static composition](../ui_web/demo/runtime/StaticWorkspace.tsx) |
 
-**Verification.** Current [financial tests](../market_research/tests/test_futures_calendar_spread_financial.py)
+**Verification.** Current [financial tests](../market_algorithms/tests/test_futures_calendar_spread_financial.py)
 check sign, units, logarithmic annualization and date spacing;
 [query tests](../market_research/tests/test_calendar_spread_queries.py) check no-lookahead,
 small samples and result association. [HTTP tests](../ui_http/tests/test_calendar_spread_http.py),
@@ -59,7 +59,7 @@ can take longer; classified failures remain visible and no unconditional retry i
 
 **Codex implementation.** [98b6458](https://github.com/ougachakaaa/hg-market-state-lab/commit/98b6458ed11ca66f100008fff2b1730ee129d637)
 changed authority first; [e465a05](https://github.com/ougachakaaa/hg-market-state-lab/commit/e465a050fd57e92cf7f05695db8e76c08198bc88)
-implemented [preparation.py](../market_research/src/market_research/descriptive/cases/futures_calendar_spread/preparation.py):
+implemented the sequence now owned by [DataSnapshot preparation](../data_snapshot/src/data_snapshot/products/futures_calendar_spread/preparation.py):
 validate Export → at most one Ensure per incomplete dependency → validate final Export.
 [010815f](https://github.com/ougachakaaa/hg-market-state-lab/commit/010815fedb689b04c0e673765675afd6699647d5)
 connected explicit HTTP/Web submission and safe reason-specific feedback while preserving

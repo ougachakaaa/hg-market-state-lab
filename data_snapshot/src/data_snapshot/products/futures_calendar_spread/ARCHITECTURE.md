@@ -23,5 +23,6 @@ dependency.
 | Daily result and immutable evidence carriers | [Query results](QUERY_RESULTS.md) |
 | Pure calendar-spread computation and Slot mapping | [Calendar Spread](../../../../../market_algorithms/futures/CALENDAR_SPREAD.md) and [Slot Resolution](../../../../../market_algorithms/futures/SLOT_RESOLUTION.md) |
 
-The ownership above is authoritative. The running Python and HTTP adapters still
-delegate through the V1 case until the [WP2 cutover](WP2.md).
+The Product is implemented through its public Python boundary and Daily HTTP
+router. The Daily router can execute with the existing Auth independently of the
+full application's Research routes.
