@@ -1,3 +1,5 @@
+import AnnualizedBasisPage from '../features/annualized_basis_distribution/page/AnnualizedBasisPage'
+import ResearchV2Landing from './ResearchV2Landing'
 import DailyCalendarSpreadPage from '../features/futures_calendar_spread/page/DailyPage'
 import RelativeValuePage from '../features/calendar_spread_relative_value/page/RelativeValuePage'
 import { LogoutOutlined, ReloadOutlined } from '@ant-design/icons'
@@ -19,7 +21,7 @@ import { useAuthentication } from './auth/useAuthentication'
 import { useWorkspaceRoute } from './routes'
 import { useRunNavigation } from './useRunNavigation'
 import map from 'virtual:strategy-research-map'
-import type { WorkspaceDestination, WorkspacePath } from './routeInventory'
+import { annualizedBasisPath, futuresBasisStudyPath, researchV2Path, type WorkspaceDestination, type WorkspacePath } from './routeInventory'
 import { createStrategyRoutes } from './strategyRoutes'
 
 const strategies = createStrategyRoutes(map.nodes)
@@ -35,6 +37,8 @@ function OnlineWorkspace({ header, path, navigate: navigateRoute }: {
   if (active && !visited) setVisited(true)
   return <ApplicationShell strategies={strategies} path={path} navigate={navigate} href={path => path} header={header}>
     {strategy ? <StrategyResearchMap key={strategy.id} map={map} strategyId={strategy.id} navigate={navigate} href={path => path} />
+      : path === annualizedBasisPath ? <AnnualizedBasisPage />
+      : path === researchV2Path || path === futuresBasisStudyPath ? <ResearchV2Landing study={path === futuresBasisStudyPath} navigate={navigate} />
       : path === '/research' ? <ResearchWorkspacePage openExplorer={() => navigate('/research/publications')} openFuturesBasis={() => navigate('/research/futures-basis')} openCalendarSpread={() => navigate('/research/calendar-spread-relative-value')} />
       : path === '/research/calendar-spread-relative-value' ? <RelativeValuePage />
       : path === '/data/futures-calendar-spread' ? <DailyCalendarSpreadPage />

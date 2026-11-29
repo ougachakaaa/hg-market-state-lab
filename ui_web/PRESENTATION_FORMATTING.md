@@ -78,6 +78,11 @@ Futures Basis Histogram 的分箱边界文本、对应边界 hover 和 X-axis ti
 V2 行为，已由 WP3 实现；入口见
 [Distribution presentation](src/features/futures_basis_research/DISTRIBUTION.md)。
 
+[Annualized Basis Distribution](src/features/annualized_basis_distribution/ARCHITECTURE.md)
+的 Histogram 分箱区间文本及对应 hover 也适用边界精度例外。使用能区分相邻边界的最少百分数小数位，
+至少保留一位。当前基于分箱区间的 X 轴标签使用同一规则。Enhancement 的 Histogram 和 KDE 数值 X 轴按当前刻度间距选择能区分相邻显示值的百分数精度。
+零点固定标为 `0%`，标签重叠时优先保留零点。格式化只改变文本，原始坐标、边界与分箱身份保持完整。
+
 以下内容不使用显示格式化，继续保留原始值或原始文本：
 
 - Raw JSON、Raw HTTP Response Inspector、Context JSON；

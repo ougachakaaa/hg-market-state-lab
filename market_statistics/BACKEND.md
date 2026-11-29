@@ -2,9 +2,13 @@
 
 This contract specializes the [module authority](ARCHITECTURE.md) and inherits the
 [public contract](CONTRACT.md). It owns numerical library selection, conformance,
-failure adaptation and upgrade policy. Method meaning belongs only to
+failure adaptation and upgrade policy. Method meaning belongs to the method
+contracts, including
 [Quantile](QUANTILE.md) and [IntervalCount](INTERVAL_COUNT.md) and [Mean](MEAN.md).
 [Empirical Percentile](EMPIRICAL_PERCENTILE.md) owns its implemented midrank meaning.
+[Population Variance](POPULATION_VARIANCE.md) owns its estimator, preferred
+public backend path and method fixtures. [Gaussian KDE](GAUSSIAN_KDE.md) owns the
+absolute-bandwidth estimator. The conformance and error rules below apply.
 
 ## Selection and runtime boundary
 
@@ -100,3 +104,13 @@ midrank fractions must be finite and in [0,1]. All execution uses the existing s
 warning/error boundary. Malformed outputs fail without repair. No dependency or
 consumer algorithm is added. Directed failure injection and fixtures are in
 `tests/test_empirical_percentile.py`.
+
+## Gaussian KDE backend
+
+Use NumPy public float64 array operations for distance, exponential kernel and
+accumulation on the supplied grid and sample. Accumulate across blocks so temporary
+sample-by-grid arrays have at most 65,536 entries each. Keep the finite-result checks
+and scoped numerical failure handling above, allowing kernel underflow to zero.
+Verify the returned grid, bandwidth, count and sample unit match the accepted request,
+and the density vector has exactly one finite nonnegative value per grid point.
+Use no library default that infers bandwidth from covariance or sample variance.

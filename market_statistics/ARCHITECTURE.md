@@ -6,7 +6,7 @@
 statistics bounded module under the [repository architecture](../ARCHITECTURE.md).
 It owns statistical sample legality, method parameters, computation contracts, typed
 results, numerical failure semantics and validation of statistical backend results.
-The current methods are Quantile, IntervalCount, Mean and EmpiricalPercentile.
+The current methods are Quantile, IntervalCount, Mean, EmpiricalPercentile, PopulationVariance and Gaussian KDE.
 Module identity follows STAT-01; the former authority namespace is retired without a compatibility alias.
 
 The [public numerical contract](CONTRACT.md) is the canonical owner of `NumericSample`,
@@ -16,6 +16,8 @@ an HTTP service or a separately deployed application. Method contracts specializ
 [Quantile](QUANTILE.md) (STAT-05), [IntervalCount](INTERVAL_COUNT.md) (STAT-06)
 and [Mean](MEAN.md) (STAT-09), plus
 [Empirical Percentile](EMPIRICAL_PERCENTILE.md) (Calendar Spread WP3).
+[Population Variance](POPULATION_VARIANCE.md) owns the population variance and standard deviation shipped for Annualized Basis
+Distribution. [Gaussian KDE](GAUSSIAN_KDE.md) owns the implemented absolute-bandwidth density method.
 [Backend policy](BACKEND.md) owns library selection, conformance and upgrades (STAT-04);
 libraries supply numerical implementations, never public semantic authority.
 
@@ -55,9 +57,9 @@ quantile-based or established histogram estimators are possible future strategie
 separately generated data-driven edges do not support direct cross-sample comparison
 unless the actual final edges are shared. There is no implicit `auto` binning.
 
-Extend methods before sample shapes. Future Variance, StandardDeviation, ECDF,
-ThresholdFrequency or TailStatistics requires its own semantics/ownership, typed Spec
-and Result, explicit backend policy and deterministic acceptance tests. Mean is extended under STAT-09; other methods remain deferred.
+Extend methods before sample shapes. Future ECDF, ThresholdFrequency or TailStatistics
+requires its own semantics/ownership, typed Spec and Result, explicit backend policy and
+deterministic acceptance tests.
 Paired, temporal, grouped or weighted samples require a method with a demonstrated
 different mathematical input structure; no such types or scaffold are introduced.
 Input ordering alone is not an equally spaced temporal axis. Do not infer independence
@@ -72,9 +74,9 @@ method recommendation is authorized.
 
 STAT-IMP-01 and subsequent method extensions publish the `market_statistics` Python facade
 under `src/market_statistics/`, with immutable NumericSample, typed specs/results,
-standalone validation, the two original V1 methods, Mean, EmpiricalPercentile and
-stable statistical failures. NumPy is an explicit root dependency; method-local adapters and deterministic tests enforce the
-published contracts. Public usage and verification entry points are in [README](README.md).
+standalone validation, the published method catalog and stable statistical failures.
+NumPy is an explicit root dependency. Method-local adapters and deterministic tests
+enforce the published contracts. Public usage and verification entry points are in [README](README.md).
 
 The [repository runtime invariant](../ARCHITECTURE.md#3-python-runtime-与-module-boundary)
 continues to apply: one root Python project, dependency graph and worktree-local `.venv`.

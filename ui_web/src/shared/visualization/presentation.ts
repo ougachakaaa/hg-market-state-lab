@@ -12,6 +12,11 @@ export interface RenderOptions {
   dateEventsDisclosure?: { description: string }
   ordinalDates?: readonly string[]
   axisGrid?: Record<string, { tick0: number; dtick: number; gridcolor: string; griddash: 'dash' | 'dot' }>
+  axisTitles?: ReadonlyMap<string, string>
+  barSeries?: ReadonlyMap<string, { name: string; color: string; opacity: number }>
+  fixedLegend?: boolean
+  categoryTickLimit?: number
+  barGap?: number
   categoryLabels?: Record<string, ReadonlyMap<string, string>>
   pointDetails?: (mark: DateMark, unit: string) => Detail[]
 }

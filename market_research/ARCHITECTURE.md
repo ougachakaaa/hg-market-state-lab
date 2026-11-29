@@ -1,4 +1,7 @@
-# Market Research architecture authority
+# Market Research V1 architecture authority
+
+`market_research/` 暂停主动演进，继续拥有现有运行能力、发布契约与消费者边界。
+新增金融研究由独立的 [Market Research V2](../market_research_v2/ARCHITECTURE.md) 拥有。
 
 ## Portable storage navigation
 
@@ -14,11 +17,11 @@ observations and interpreted research evidence. It is the active business organi
 consuming authorized data contracts and the independent numerical capability of
 `market_statistics` under the [repository architecture](../ARCHITECTURE.md).
 
-This authority formally supersedes the previous V1 Component / durable Observation /
-Study framework, Shared Component classification and lifecycle, publishing conventions,
-`shared.distribution` semantics, Condition-first V2 architecture and roadmap, and the
-requirement for V1/V2 coexistence. Their implementations and compatibility contracts
-are retired; Git history is the historical reference. No legacy interface survives.
+The retired Component, durable Observation and Study framework, Shared Component
+lifecycle, publishing conventions, `shared.distribution` semantics and historical
+Condition-first design and coexistence plan remain in Git history with their retired
+interfaces. The currently published V1 contracts and independent Market Research V2
+follow the [repository architecture](../ARCHITECTURE.md).
 
 ## Functional flow and responsibility boundaries
 

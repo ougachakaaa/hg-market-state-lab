@@ -7,6 +7,7 @@
 | MO Option Chain | `data_snapshot` | [HTTP contract](products/mo_option_chain/http-contract.md) |
 | Descriptive Research | `market_research` | [HTTP contract](products/research/http-contract.md) |
 | Online Futures Basis Research | `market_research` | [HTTP contract](products/futures_basis_research/http-contract.md) |
+| Annualized Basis Distribution | `market_research_v2` | [HTTP contract](products/annualized_basis_distribution/http-contract.md) |
 | Futures Roll Backtesting | `market_backtesting` | [HTTP contract](products/backtesting/http-contract.md) |
 | Research Publication | `market_research` | [HTTP contract](products/research_publication/http-contract.md) |
 | Daily Data — Futures Calendar Spread | `market_research` | [HTTP contract](products/futures_calendar_spread/http-contract.md) |

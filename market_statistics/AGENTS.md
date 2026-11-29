@@ -10,6 +10,8 @@ dependencies, not an alternate source of public statistical meaning.
 
 Read [Empirical Percentile](EMPIRICAL_PERCENTILE.md) for midrank/ties work.
 Calendar Spread WP3 implements it through the existing public numerical facade.
+Read [Population Variance](POPULATION_VARIANCE.md) for variance and standard
+deviation. Read [Gaussian KDE](GAUSSIAN_KDE.md) for the absolute-bandwidth density method.
 
 Update the narrowest canonical authority before implementation. Resolve pending method
 decisions explicitly; do not infer defaults from statistical convention, old code or user

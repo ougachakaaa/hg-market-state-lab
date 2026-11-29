@@ -13,7 +13,7 @@ Repository-level Python runtime invariant 见 [ARCHITECTURE.md](ARCHITECTURE.md)
 ## Progressive Disclosure
 
 1. 先读根 [ARCHITECTURE.md](ARCHITECTURE.md)，只确定 owning module、顶层边界与 repository-level Python runtime/CLI ownership；CLI 使用与示例进入 [lab usage guide](ui_cli/README.md)（usage-only，不是 authority），CLI semantics 与 delegation 进入 [lab authority](ui_cli/ARCHITECTURE.md)，当前根开发环境与 runtime 状态再读 [DEVELOPMENT.md](DEVELOPMENT.md)。
-2. 进入 owning module，读取其 local `AGENTS.md` 与 `ARCHITECTURE.md`：当前入口为 [data_lake/AGENTS.md](data_lake/AGENTS.md)、[data_snapshot/AGENTS.md](data_snapshot/AGENTS.md)、[market_research/AGENTS.md](market_research/AGENTS.md)、[market_backtesting/AGENTS.md](market_backtesting/AGENTS.md)、[market_statistics/AGENTS.md](market_statistics/AGENTS.md)、[ui_http/AGENTS.md](ui_http/AGENTS.md) 与 [ui_web/AGENTS.md](ui_web/AGENTS.md)。`market_statistics` 已有独立 Python numerical runtime；`market_backtesting` 拥有 Position-Driven Core V1 与 W2 Policy；当前交付状态、剩余工作及实现差异从其 module authority 进入；`market_modeling` 尚无 local policy 或 module authority，不得预先创建内部设计。
+2. 进入 owning module，读取其 local `AGENTS.md` 与 `ARCHITECTURE.md`：当前入口为 [data_lake/AGENTS.md](data_lake/AGENTS.md)、[data_snapshot/AGENTS.md](data_snapshot/AGENTS.md)、[Market Research V2](market_research_v2/AGENTS.md)、[market_backtesting/AGENTS.md](market_backtesting/AGENTS.md)、[market_statistics/AGENTS.md](market_statistics/AGENTS.md)、[ui_http/AGENTS.md](ui_http/AGENTS.md) 与 [ui_web/AGENTS.md](ui_web/AGENTS.md)。新增金融研究默认进入 V2。[Market Research V1](market_research/AGENTS.md) 已暂停主动演进，仅在用户明确指定 V1 维护、修复、迁移或审查时进入。V2 开发不得读取 V1 内部 authority、源码、测试、历史设计或研究计划。`market_statistics` 已有独立 Python numerical runtime；`market_backtesting` 拥有 Position-Driven Core V1 与 W2 Policy；当前交付状态、剩余工作及实现差异从其 module authority 进入；`market_modeling` 尚无 local policy 或 module authority，不得预先创建内部设计。
 3. 按 local catalog 或 architecture 进入相关 bounded-context entry。
 4. 只读取当前任务需要的 specialized authority；不默认加载 sibling product 或其他模块文档。
 
@@ -92,7 +92,7 @@ This is guidance, not an additional mandatory workflow.
 
 未知版本和存储损坏分别诊断。当前版本存储损坏必须失败关闭，禁止用版本递增绕过校验。
 默认保留不撤销上文已授权的定向开发期清理。正式投产后的保留与升级政策另行审查。
-Futures Basis 的具体路径与可执行约束见 [Online Storage](market_research/descriptive/cases/futures_basis/ONLINE_STORAGE.md)。
+Market Research V1 Futures Basis 的具体路径与可执行约束见 [Online Storage](market_research/descriptive/cases/futures_basis/ONLINE_STORAGE.md)。
 
 ## Repository-wide Rules
 
