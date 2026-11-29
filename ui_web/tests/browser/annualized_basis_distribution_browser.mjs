@@ -131,7 +131,8 @@ async function run(name, { button, timeout = 180_000 } = {}) {
   }
   const prepTotal = backend.find(entry => entry.label === 'Data preparation total')
   if (prepTotal) {
-    const marketIo = backend.filter(entry => /^(Futures|Index) Daily (ensure|export)$/.test(entry.label))
+    const marketIo = backend.filter(entry => Number.isFinite(entry.ms)
+      && /^(Futures|Index) Daily (ensure|export)$/.test(entry.label))
       .reduce((sum, entry) => sum + entry.ms, 0)
     record.observationPreparationMs = Math.max(0, prepTotal.ms - marketIo)
   }
