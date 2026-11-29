@@ -1,7 +1,7 @@
 # Population Variance
 
 Specializes the [public contract](CONTRACT.md). Backend conformance follows
-[BACKEND.md](BACKEND.md). Authority defined. Runtime implementation is pending.
+[BACKEND.md](BACKEND.md). Implemented through the public Python facade.
 
 `PopulationVarianceSpec()` has only the `method=population_variance` tag. Every legal
 nonempty NumericSample is compatible. `PopulationVarianceResult` carries the method,

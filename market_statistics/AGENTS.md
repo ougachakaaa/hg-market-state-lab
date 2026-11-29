@@ -10,7 +10,7 @@ dependencies, not an alternate source of public statistical meaning.
 
 Read [Empirical Percentile](EMPIRICAL_PERCENTILE.md) for midrank/ties work.
 Calendar Spread WP3 implements it through the existing public numerical facade.
-Read [Population Variance](POPULATION_VARIANCE.md) for the pending variance and standard
+Read [Population Variance](POPULATION_VARIANCE.md) for variance and standard
 deviation extension.
 
 Update the narrowest canonical authority before implementation. Resolve pending method

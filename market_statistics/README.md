@@ -30,6 +30,11 @@ assert [bin_.frequency for bin_ in result.bins] == [1 / 6, 3 / 6]
 assert result.underflow_frequency == result.overflow_frequency == 1 / 6
 ```
 
+Population variance and standard deviation use `PopulationVarianceSpec()` with the
+same facade. For `NumericSample([1, 1, 4], "points")`, the result has variance 2
+(in points squared) and standard deviation √2 (in points). See the
+[method contract](POPULATION_VARIANCE.md).
+
 These examples also run independently as
 `poetry run pytest market_statistics/tests/test_public_api.py::test_quantile_example -q`
 and

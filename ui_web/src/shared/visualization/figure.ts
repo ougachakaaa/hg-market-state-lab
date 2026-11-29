@@ -33,15 +33,30 @@ export function chartViewToPlotly(input: unknown, options: RenderOptions = {}): 
   const view = input
   const ids = new Map<string, string>()
   const layout: Record<string, unknown> = { title: { text: view.layout.title }, showlegend: view.presentation.show_legend, autosize: true, barmode: 'overlay' }
+  if (options.barGap !== undefined) layout.bargap = options.barGap
+  if (options.fixedLegend) layout.legend = { itemclick: false, itemdoubleclick: false }
   const counts = { x: 0, y: 0 }
   for (const axis of view.axes) {
     const direction = axis.orientation; const n = ++counts[direction]; const suffix = n === 1 ? '' : String(n)
     ids.set(axis.id, `${direction}${suffix}`)
     const config: Record<string, unknown> = { type: axis.coordinate.kind === 'number' ? 'linear' : axis.coordinate.kind }
-    if (axis.coordinate.kind === 'category') { config.categoryorder = 'array'; config.categoryarray = categories(view, axis) }
+    if (axis.coordinate.kind === 'category') {
+      const domain = categories(view, axis)
+      Object.assign(config, { categoryorder: 'array', categoryarray: domain })
+      const labels = options.categoryLabels?.[axis.id]
+      if (labels) {
+        const limit = options.categoryTickLimit
+        const ticks = limit && limit >= 2 && domain.length > limit
+          ? Array.from({ length: limit }, (_, index) => domain[Math.round(index * (domain.length - 1) / (limit - 1))])
+          : domain
+        Object.assign(config, {
+          tickmode: 'array', tickvals: ticks, ticktext: ticks.map(c => literalText(labels.get(c) ?? c)),
+        })
+      }
+    }
     if (axis.coordinate.kind === 'number') Object.assign(config, plotlyAxisFormat(axis.coordinate.unit))
-    const labels = options.categoryLabels?.[axis.id]
-    if (labels && axis.coordinate.kind === 'category') Object.assign(config, { tickmode: 'array', tickvals: categories(view, axis), ticktext: categories(view, axis).map(c => literalText(labels.get(c) ?? c)) })
+    const title = options.axisTitles?.get(axis.id)
+    if (title) config.title = { text: literalText(title) }
     if (n > 1) { config.overlaying = direction; config.side = direction === 'x' ? 'top' : 'right' }
     layout[`${direction}axis${suffix}`] = config
   }
@@ -50,7 +65,13 @@ export function chartViewToPlotly(input: unknown, options: RenderOptions = {}): 
     if (layer.type === 'bar' && layer.x.kind !== 'category') throw new UnsupportedLayerError(`binding ${id}: only categorical bar rendering is supported`)
     const display = (value: string | number, direction: 'x' | 'y') => typeof value === 'number' ? formatUnit(value, layer[direction].unit) : options.categoryLabels?.[direction === 'x' ? x_axis : y_axis]?.get(value) ?? value
     const common = { text: layer.data.map(m => `${literalText(String(display(m.x, 'x')))}<br>${literalText(String(display(m.y, 'y')))}`), hovertemplate: '%{text}<extra></extra>', name: id, xaxis: ids.get(x_axis), yaxis: ids.get(y_axis), x: layer.data.map((m) => m.x), y: layer.data.map((m) => m.y) }
-    return (layer.type === 'bar' ? { ...common, type: 'bar' } : { ...common, type: 'scatter', mode: layer.type === 'line' ? 'lines' : 'markers', connectgaps: false }) as Data
+    if (layer.type === 'bar') {
+      const series = options.barSeries?.get(id)
+      return { ...common, type: 'bar', ...(series && {
+        uid: id, name: literalText(series.name), opacity: series.opacity, marker: { color: series.color },
+      }) } as Data
+    }
+    return { ...common, type: 'scatter', mode: layer.type === 'line' ? 'lines' : 'markers', connectgaps: false } as Data
   })
   return { data, layout: layout as Partial<Layout> }
 }

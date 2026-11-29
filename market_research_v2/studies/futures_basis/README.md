@@ -9,7 +9,7 @@
 
 ## Case
 
-- [Annualized Basis Distribution](annualized_basis_distribution/ARCHITECTURE.md) 比较单一股指期货品种在多个日期和 DTE 窗口下的年化基差分布。Authority 已定义，运行时待实现。
+- [Annualized Basis Distribution](annualized_basis_distribution/ARCHITECTURE.md) 比较单一股指期货品种在多个日期和 DTE 窗口下的年化基差分布。已提供同步执行及 Online Workspace 入口。
 
 ## 初始研究方向
 

@@ -5,7 +5,7 @@ sample (STAT-03), operation, method/result unions and failures (STAT-02). Indepe
 readable method contracts are [Quantile](QUANTILE.md),
 [IntervalCount](INTERVAL_COUNT.md), [Mean](MEAN.md) and
 [Empirical Percentile](EMPIRICAL_PERCENTILE.md). [Population Variance](POPULATION_VARIANCE.md)
-defines the pending fifth typed method.
+defines the fifth typed method.
 STAT-IMP-01 and subsequent method extensions implement these contracts through the
 public `market_statistics` facade.
 
@@ -14,8 +14,8 @@ public `market_statistics` facade.
 ```text
 compute(sample: NumericSample, spec: StatisticalSpec) -> StatisticalResult
 validate_spec(spec: StatisticalSpec) -> None
-StatisticalSpec = QuantileSpec | IntervalCountSpec | MeanSpec | EmpiricalPercentileSpec
-StatisticalResult = QuantileResult | IntervalCountResult | MeanResult | EmpiricalPercentileResult
+StatisticalSpec = QuantileSpec | IntervalCountSpec | MeanSpec | EmpiricalPercentileSpec | PopulationVarianceSpec
+StatisticalResult = QuantileResult | IntervalCountResult | MeanResult | EmpiricalPercentileResult | PopulationVarianceResult
 ```
 
 The public Python semantic operation is synchronous, pure computation: no I/O,
@@ -24,19 +24,13 @@ raise Statistics-owned errors, never fabricated successful results. Python class
 and internal file organization are implementation choices; named fields and typed
 variants below are public obligations, not an unconstrained dictionary protocol.
 The `method` tag discriminates specs/results:
-`quantile`, `interval_count`, `mean` or `empirical_percentile`. Unknown tags are invalid specs.
+`quantile`, `interval_count`, `mean`, `empirical_percentile` or `population_variance`. Unknown tags are invalid specs.
 
 The public facade is `market_statistics`: consumers must be able to import
-NumericSample, all four Spec variants, all four Result variants,
+NumericSample, all five Spec variants, all five Result variants,
 EmpiricalPercentileQueryResult, the StatisticalSpec/StatisticalResult unions, compute,
 validate_spec and the three public error categories from it. The package
 is registered in the repository root project; no separate environment is required.
-
-Population Variance implementation extends these unions with `PopulationVarianceSpec`
-and `PopulationVarianceResult`, and adds the `population_variance` discriminator to
-validation and compute dispatch. Both new types are public facade imports when the
-method ships. The operation signatures, sample requirements and failure family apply
-to the extension.
 
 ```python
 from market_statistics import (
@@ -46,6 +40,8 @@ from market_statistics import (
     EmpiricalPercentileQueryResult,
     MeanSpec,
     MeanResult,
+    PopulationVarianceSpec,
+    PopulationVarianceResult,
     QuantileSpec,
     IntervalCountSpec,
     QuantileResult,
@@ -132,7 +128,7 @@ units; unknown-tag preflight; compute-time revalidation and validation precedenc
 Verify sample-free validate_spec returning None, compatibility failure only at compute
 when a standalone spec is legal, all four typed dispatch/result variants, derived count,
 unchanged unit and stable failure categories, including invalid public object variants.
-Population Variance implementation adds the fifth typed variant to those facade checks.
+Population Variance uses the same facade checks.
 Method fixtures belong to the linked method contracts. Facade re-exports use
 explicit aliases (`from pkg.module import Name as Name`); verify expected attributes
 directly without introducing `__all__`. Executable evidence is in `tests/`; current

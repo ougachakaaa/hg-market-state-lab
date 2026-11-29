@@ -1,6 +1,6 @@
 # Annualized Basis Distribution
 
-本 Case 属于 [Futures Basis Study](../README.md)，继承 [Market Research V2](../../../ARCHITECTURE.md)。状态为 Authority 已定义，运行时待实现。
+本 Case 属于 [Futures Basis Study](../README.md)，继承 [Market Research V2](../../../ARCHITECTURE.md)。已实现同步 Python 执行、HTTP 与 Online Workspace 交付。
 
 ## 研究问题与金融口径
 

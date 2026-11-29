@@ -42,6 +42,8 @@ def test_complete_facade_exports() -> None:
         "NumericSample",
         "MeanSpec",
         "MeanResult",
+        "PopulationVarianceSpec",
+        "PopulationVarianceResult",
         "QuantileSpec",
         "IntervalCountSpec",
         "QuantileResult",
@@ -78,6 +80,7 @@ def test_public_result_tree_contains_only_immutable_python_values() -> None:
     for spec in (
         statistics.EmpiricalPercentileSpec([3, 1, 3], "u"),
         statistics.MeanSpec(),
+        statistics.PopulationVarianceSpec(),
         statistics.QuantileSpec([0, 0.25, 0.75, 1]),
         statistics.IntervalCountSpec([0, 2, 4], "u"),
     ):

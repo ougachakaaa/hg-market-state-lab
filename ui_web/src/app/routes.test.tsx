@@ -1,19 +1,19 @@
 import { strategyRoutesFixture as strategies } from '../../tests/static/strategyRoutesFixture'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { workspaceRoutes, isFixedWorkspacePath, isStaticWorkspacePath } from './routeInventory'
+import { annualizedBasisPath, futuresBasisStudyPath, researchV2Path, workspaceRoutes, isFixedWorkspacePath, isStaticWorkspacePath } from './routeInventory'
 import { useWorkspaceRoute } from './routes'
 import { hashWorkspacePath, staticHref, useHashRoute } from '../../demo/runtime/hashRoutes'
 
 afterEach(() => { cleanup(); window.history.replaceState(null, '', '/') })
 
 describe('canonical routes and runtime adapters', () => {
-  it('declares ten fixed Production and Static pages once', () => {
+  it('declares the fixed routes and excludes V2 from the Static runtime', () => {
     expect(workspaceRoutes.map(route => route.path)).toEqual([
-      '/research', '/research/futures-basis', '/research/calendar-spread-relative-value', '/research/publications', '/data',
+      '/research', '/research/futures-basis', '/research/calendar-spread-relative-value', researchV2Path, futuresBasisStudyPath, annualizedBasisPath, '/research/publications', '/data',
       '/data/mo-option-chain', '/data/mo-premium-plane', '/data/futures-calendar-spread', '/backtesting', '/backtesting/futures-roll-long',
     ])
-    expect(new Set(workspaceRoutes.map(route => route.path)).size).toBe(10)
+    expect(new Set(workspaceRoutes.map(route => route.path)).size).toBe(13)
     for (const route of workspaceRoutes) {
       expect(isFixedWorkspacePath(route.path)).toBe(true)
       expect(hashWorkspacePath(staticHref(route.path), strategies)).toBe(isStaticWorkspacePath(route.path) ? route.path : strategies.defaultPath)
@@ -21,7 +21,7 @@ describe('canonical routes and runtime adapters', () => {
     expect(workspaceRoutes.filter(route => isStaticWorkspacePath(route.path))).toHaveLength(10)
     expect(isFixedWorkspacePath('/unknown')).toBe(false)
     expect(workspaceRoutes.filter(route => route.area === '/research' && route.sidebarVisible).map(route => route.path))
-      .toEqual(['/research', '/research/futures-basis', '/research/calendar-spread-relative-value'])
+      .toEqual(['/research', '/research/futures-basis', '/research/calendar-spread-relative-value', researchV2Path, futuresBasisStudyPath, annualizedBasisPath])
   })
 
   it.each(['/research/futures-basis', '/backtesting/futures-roll-long'] as const)('preserves %s run identity on mount, same-page navigation and history', path => {
@@ -88,7 +88,7 @@ it('normalizes legacy Run deep links on mount and history without losing identit
 })
 
 it('uses one overview icon and one instance icon across every visible route', () => {
-  const overviews = ['/data', '/research', '/backtesting']
+  const overviews = ['/data', '/research', '/backtesting', researchV2Path, futuresBasisStudyPath]
   for (const route of workspaceRoutes.filter(route => route.sidebarVisible)) {
     expect(route.icon).toBe(overviews.includes(route.path) ? 'overview' : 'instance')
   }

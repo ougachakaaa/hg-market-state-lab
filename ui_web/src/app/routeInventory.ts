@@ -16,10 +16,17 @@ export function strategyIdFromPath(path: string): string | undefined {
   return /^\/roadmap\/(strategy-[a-z][a-z0-9]*(?:-[a-z0-9]+)*)$/.exec(path)?.[1]
 }
 
+export const researchV2Path = '/research/v2'
+export const futuresBasisStudyPath = '/research/v2/futures-basis'
+export const annualizedBasisPath = '/research/v2/futures-basis/annualized-basis-distribution'
+
 export const workspaceRoutes = [
   { path: '/research', title: '研究总览', area: '/research', icon: 'overview', sidebarVisible: true },
   { path: '/research/futures-basis', title: '历史基差研究', area: '/research', icon: 'instance', sidebarVisible: true },
   { path: '/research/calendar-spread-relative-value', title: '历史跨期相对价值研究', area: '/research', icon: 'instance', sidebarVisible: true },
+  { path: researchV2Path, title: 'Market Research V2', area: '/research', icon: 'overview', sidebarVisible: true, productionOnly: true },
+  { path: futuresBasisStudyPath, title: 'Futures Basis', area: '/research', icon: 'overview', sidebarVisible: true, productionOnly: true },
+  { path: annualizedBasisPath, title: 'Annualized Basis Distribution', area: '/research', icon: 'instance', sidebarVisible: true, productionOnly: true },
   { path: '/research/publications', title: 'Research Explorer', area: '/research', icon: 'explorer', sidebarVisible: false },
   { path: '/data', title: '数据总览', area: '/data', icon: 'overview', sidebarVisible: true },
   { path: '/data/mo-option-chain', title: 'MO Option Chain', area: '/data', icon: 'instance', sidebarVisible: true },

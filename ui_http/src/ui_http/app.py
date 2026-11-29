@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse
 
 from ui_http.auth._http import install_auth
 
+from .products.annualized_basis_distribution.endpoint import router as annualized_basis_router
 from .products.backtesting.endpoint import install_contract as install_backtesting_contract
 from .products.backtesting.endpoint import router as backtesting_router
 from .products.backtesting.runtime import initialize as initialize_backtesting
@@ -240,6 +241,7 @@ def create_app() -> FastAPI:
         )
 
     install_auth(application, auth_routes=True)
+    application.include_router(annualized_basis_router)
     application.include_router(spread_router)
     application.include_router(relative_value_router)
     application.include_router(chain_router)

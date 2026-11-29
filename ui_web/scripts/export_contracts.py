@@ -135,7 +135,13 @@ def create_calendar_spread_relative_value_app() -> FastAPI:
     return create_projection({"/research/calendar-spread-relative-value/query"})
 
 
+def create_annualized_basis_distribution_app() -> FastAPI:
+    return create_projection({"/research/v2/futures-basis/annualized-basis-distribution"})
+
+
 CONTRACTS: tuple[tuple[str, Callable[[], FastAPI], Path], ...] = (
+    ("Annualized Basis Distribution", create_annualized_basis_distribution_app,
+     WEB_UI_ROOT / "src/features/annualized_basis_distribution/api/annualizedBasis.openapi.json"),
     ("Futures Calendar Spread", create_calendar_spread_daily_app,
      WEB_UI_ROOT / "src/features/futures_calendar_spread/api/calendarSpread.openapi.json"),
     ("Calendar Spread Relative Value", create_calendar_spread_relative_value_app,

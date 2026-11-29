@@ -11,7 +11,7 @@
 | Research Explorer | 已实现；浏览已发布的 Research scope、结果与可视化，不执行研究 | [research_explorer/ARCHITECTURE.md](src/features/research_explorer/ARCHITECTURE.md) |
 | Research Catalog & Workspace | WP3 已实现；只读发现在线 Capability、本地 Case 与离线报告流程 | [research_catalog/ARCHITECTURE.md](src/features/research_catalog/ARCHITECTURE.md) |
 | Futures Basis Research | 已实现 Web Consumer、在线执行与共享报告 Reader；Provider / Cache readiness 独立验证 | [futures_basis_research/ARCHITECTURE.md](src/features/futures_basis_research/ARCHITECTURE.md) |
-| Annualized Basis Distribution | Authority 已定义；Online Workspace Consumer 待实现 | [Presentation](src/features/annualized_basis_distribution/ARCHITECTURE.md) |
+| Annualized Basis Distribution | Online Workspace Consumer | [Presentation](src/features/annualized_basis_distribution/ARCHITECTURE.md) |
 
 ## Calendar Spread WP6 consumers
 

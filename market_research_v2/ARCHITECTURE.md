@@ -23,11 +23,11 @@ Case 是最小的独立金融研究业务单元，可以独立执行。每个 Ca
 ## 公共依赖
 
 - [DataLake](../data_lake/ARCHITECTURE.md) 提供原始市场事实。Case 仅消费已发布的 Dataset 公共接口及其允许的操作，禁止直接访问内部 Repository、SQLite 或 Provider。
-- [Statistics](../market_statistics/ARCHITECTURE.md) 提供业务无关的公共数值 API，现有方法为 Quantile、IntervalCount、Mean 和 EmpiricalPercentile。Case 构造合法数值样本并保留其金融上下文。Statistics 拥有数值计算契约，独立于 Research V1、V2、DataLake 与 UI。
+- [Statistics](../market_statistics/ARCHITECTURE.md) 提供业务无关的公共数值 API，现有方法为 Quantile、IntervalCount、Mean、EmpiricalPercentile 和 PopulationVariance。Case 构造合法数值样本并保留其金融上下文。Statistics 拥有数值计算契约，独立于 Research V1、V2、DataLake 与 UI。
 
 ## 专题与延期范围
 
 - [Execution](execution/ARCHITECTURE.md) 拥有业务无关的参数化执行边界。具体接口由首个真实 Case 驱动。
-- [Futures Basis](studies/futures_basis/README.md) 是首个 Study 的目标与方向入口。
+- [Futures Basis](studies/futures_basis/README.md) 是首个 Study 的目标与方向入口。首个 [Annualized Basis Distribution Case](studies/futures_basis/annualized_basis_distribution/ARCHITECTURE.md) 提供同步 Python 执行，通过正式 HTTP 与 Online Workspace 交付。
 
 Observation、样本转换和结果组合可作为 Case 内部业务职责。V2 禁止建设通用 Observation、Conversion、Association、SampleBinding 框架、通用 Research Engine、Research DSL、Case Registry 或插件框架。共享目录与抽象须有实际复用需求。Publication、持久化 Research Run、通用成果存储、调度及并行执行暂缓设计。

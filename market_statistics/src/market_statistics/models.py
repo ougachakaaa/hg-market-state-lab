@@ -89,6 +89,25 @@ class MeanResult:
     estimator: Literal["arithmetic_binary64_v1"] = "arithmetic_binary64_v1"
 
 
+@dataclass(frozen=True, slots=True)
+class PopulationVarianceSpec:
+    method: Literal["population_variance"] = "population_variance"
+
+    def _validate(self) -> None:
+        if type(self.method) is not str or self.method != "population_variance":
+            raise InvalidStatisticalSpec("Unknown PopulationVariance method tag")
+
+
+@dataclass(frozen=True, slots=True)
+class PopulationVarianceResult:
+    variance: float
+    standard_deviation: float
+    sample_count: int
+    unit: str
+    method: Literal["population_variance"] = "population_variance"
+    estimator: Literal["population_centered_binary64_v1"] = "population_centered_binary64_v1"
+
+
 @dataclass(frozen=True, slots=True, init=False)
 class EmpiricalPercentileSpec:
     queries: tuple[float, ...]
@@ -130,7 +149,9 @@ class EmpiricalPercentileResult:
     estimator: Literal["midrank_v1"] = "midrank_v1"
 
 
-type StatisticalSpec = QuantileSpec | IntervalCountSpec | MeanSpec | EmpiricalPercentileSpec
+type StatisticalSpec = (
+    QuantileSpec | IntervalCountSpec | MeanSpec | EmpiricalPercentileSpec | PopulationVarianceSpec
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,4 +188,5 @@ class IntervalCountResult:
 
 type StatisticalResult = (
     QuantileResult | IntervalCountResult | MeanResult | EmpiricalPercentileResult
+    | PopulationVarianceResult
 )

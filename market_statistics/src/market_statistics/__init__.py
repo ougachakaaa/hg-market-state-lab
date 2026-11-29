@@ -14,6 +14,8 @@ from .models import IntervalCountSpec as IntervalCountSpec
 from .models import MeanResult as MeanResult
 from .models import MeanSpec as MeanSpec
 from .models import NumericSample as NumericSample
+from .models import PopulationVarianceResult as PopulationVarianceResult
+from .models import PopulationVarianceSpec as PopulationVarianceSpec
 from .models import QuantileResult as QuantileResult
 from .models import QuantileSpec as QuantileSpec
 from .models import StatisticalResult as StatisticalResult

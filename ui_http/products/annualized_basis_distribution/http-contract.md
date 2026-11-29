@@ -1,6 +1,6 @@
 # Annualized Basis Distribution HTTP contract
 
-Status: authority defined by WP1. The HTTP route and generated contract are pending.
+Status: the composed HTTP route and generated contract are published.
 This product projects the [Research V2 Case](../../../market_research_v2/studies/futures_basis/annualized_basis_distribution/ARCHITECTURE.md)
 through the [HTTP composition root](../../ARCHITECTURE.md).
 
@@ -51,7 +51,6 @@ and statuses in OpenAPI. AccessGate failures retain their existing Auth schemas.
 | 503 | `upstream_unavailable` | A required DataLake operation or result is unavailable |
 | 500 | `internal_error` | Unexpected service or transport failure |
 
-Return `Cache-Control: no-store` on product responses. Publish both the strict request
-shape and the typed success/error projection through the normal offline OpenAPI
-export when the endpoint ships. Web generation follows the existing
-[feedback loop](../../../ui_web/contracts.md).
+Return `Cache-Control: no-store` on product responses. The offline OpenAPI export
+includes the strict request shape and the typed success and error projections.
+Web generation follows the existing [feedback loop](../../../ui_web/contracts.md).

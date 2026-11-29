@@ -1,6 +1,6 @@
 # Annualized Basis Distribution Web feature
 
-Status: authority defined by WP1. Online Workspace implementation is pending.
+Status: delivered in the Online Workspace.
 Inherit the [frontend architecture](../../../ARCHITECTURE.md),
 [Workspace navigation](../../../workspace.md) and
 [formatting policy](../../../PRESENTATION_FORMATTING.md).
@@ -35,9 +35,9 @@ states without fake bars. Plot the successful visible combinations on the same a
 Display one statistics comparison table for the visible combinations. Match chart
 names, colors and IDs. Use the supplied Count, Mean, Variance, Standard Deviation,
 Min, Max and P5/P10/P25/P50/P75/P90/P95. Display Count as integer, ratio quantities
-using the shared percentage policy, and Variance in ratio squared without percentage
-conversion. Distinct names are unnecessary for comparing two rows because each
-resolves to its stable ID. Interval text may use additional precision under the
+using the shared percentage policy, and Variance in ratio squared, labeled as such,
+with six significant digits and scientific notation for small values. Rows with duplicate
+names retain their stable IDs. Interval text may use additional precision under the
 formatting authority. Presentation never re-bins or recalculates the result.
 
 ## Delivery acceptance
@@ -47,5 +47,6 @@ typing dates, DTE bounds and widths. Exercise overlapping real-data combinations
 and verify the chart and table change after execution. Verify display switches
 affect both regions without submitting a request. Verify that a width-only edit
 changes bins while preserving descriptive statistics. Exercise the distinct empty,
-statistics-failure, pending, retry and coverage feedback paths. Generated contract
-and UI acceptance belong to implementation.
+statistics-failure, pending, retry and coverage feedback paths. Run the real-data
+browser acceptance from the repository root with
+`node ui_web/tests/browser/annualized_basis_distribution_browser.mjs`.

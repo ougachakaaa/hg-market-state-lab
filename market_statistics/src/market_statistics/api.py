@@ -13,10 +13,12 @@ from .models import (
     IntervalCountSpec,
     MeanSpec,
     NumericSample,
+    PopulationVarianceSpec,
     QuantileSpec,
     StatisticalResult,
     StatisticalSpec,
 )
+from .population_variance import population_variance
 from .quantile import quantile
 from .validation import validate_spec
 
@@ -44,6 +46,8 @@ def compute(sample: NumericSample, spec: StatisticalSpec) -> StatisticalResult:
                 return mean(sample, spec)
             if isinstance(spec, EmpiricalPercentileSpec):
                 return empirical_percentile(sample, spec)
+            if isinstance(spec, PopulationVarianceSpec):
+                return population_variance(sample, spec)
             return interval_count(sample, spec)
     except CalculationFailure:
         raise

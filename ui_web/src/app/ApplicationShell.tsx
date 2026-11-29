@@ -1,8 +1,12 @@
 import { GithubOutlined, AppstoreOutlined, DatabaseOutlined, ExperimentOutlined, HistoryOutlined, FileTextOutlined, MenuFoldOutlined, MenuUnfoldOutlined, ReadOutlined, ApartmentOutlined } from '@ant-design/icons'
-import { Breadcrumb, Button, Flex, Layout, Menu, Typography, theme } from 'antd'
+import { Breadcrumb, Button, Flex, Layout, Menu, Typography, theme, type MenuProps } from 'antd'
 import { useState, type ReactNode } from 'react'
-import { isFixedWorkspacePath, workspaceRoutes, workspaceAreas, type WorkspacePath, type NavigationIcon, type RouteMetadata } from './routeInventory'
+import { annualizedBasisPath, futuresBasisStudyPath, isFixedWorkspacePath, researchV2Path, workspaceRoutes, workspaceAreas, type WorkspacePath, type NavigationIcon, type RouteMetadata } from './routeInventory'
 import type { StrategyRoutes } from './strategyRoutes'
+
+const researchV2Group = 'area:research-v2'
+const futuresBasisGroup = 'area:research-v2-futures-basis'
+const researchV2Parents = [researchV2Path, futuresBasisStudyPath, annualizedBasisPath]
 
 const strategyGroup = { key: 'area:strategy', title: '策略' }
 
@@ -28,28 +32,50 @@ export default function ApplicationShell({ path, navigate, href, header, childre
   const route = workspaceRoutes.find(route => route.path === path)
   const area = route?.area
   const group = strategy ? strategyGroup.key : `area:${area}`
-  const [openKeys, setOpenKeys] = useState<string[]>([group])
+  const v2Depth = researchV2Parents.findIndex(candidate => candidate === path)
+  const groups = [group, ...(v2Depth >= 0 ? [researchV2Group] : []), ...(v2Depth >= 1 ? [futuresBasisGroup] : [])]
+  const [openKeys, setOpenKeys] = useState<string[]>(groups)
+  const openGroups = (keys: string[]) => [...new Set([...keys, ...groups])]
   const [popupKeys, setPopupKeys] = useState<string[]>([])
   const [menuPath, setMenuPath] = useState(path)
   // Reconcile navigation before rendering children, including browser history changes.
   if (menuPath !== path) {
     setMenuPath(path)
-    setOpenKeys(keys => keys.includes(group) ? keys : [...keys, group])
+    setOpenKeys(openGroups)
     setPopupKeys([])
   }
   const toggleSidebar = () => {
     setCollapsed(value => !value)
     setPopupKeys([])
-    setOpenKeys(keys => keys.includes(group) ? keys : [...keys, group])
+    setOpenKeys(openGroups)
   }
-  const leaf = (route: { path: WorkspacePath; title: string; icon: NavigationIcon }) => ({
+  const leaf = (route: { path: WorkspacePath; title: string; icon: NavigationIcon }, tooltip?: string) => ({
     key: route.path, icon: icons[route.icon],
-    label: <a href={href(route.path)} onClick={event => event.preventDefault()}>{route.title}</a>,
+    label: <a href={href(route.path)} title={tooltip} onClick={event => event.preventDefault()}>{route.title}</a>,
   })
-  const groupedArea = (area: keyof typeof workspaceAreas) => ({
-    key: `area:${area}`, label: workspaceAreas[area].title, icon: icons[workspaceAreas[area].icon],
-    children: workspaceRoutes.filter((route: RouteMetadata) => route.area === area && route.sidebarVisible && (mode === 'production' || !route.productionOnly)).map(leaf),
-  })
+  const v2Leaf = (routePath: typeof researchV2Parents[number], title?: string) => {
+    const entry = workspaceRoutes.find(candidate => candidate.path === routePath)!
+    return leaf({ ...entry, title: title ?? entry.title }, entry.title)
+  }
+  const groupedArea = (area: keyof typeof workspaceAreas) => {
+    const children: NonNullable<MenuProps['items']> = workspaceRoutes
+      .filter((route: RouteMetadata) => route.area === area && route.sidebarVisible && (mode === 'production' || !route.productionOnly))
+      .filter(route => !researchV2Parents.some(path => path === route.path))
+      .map(route => leaf(route))
+    if (area === '/research' && mode === 'production') {
+      children.push({
+        key: researchV2Group, icon: icons.research, label: <span title="Market Research V2">Market Research V2</span>,
+        children: [v2Leaf(researchV2Path, 'V2 导览'), {
+          key: futuresBasisGroup, icon: icons.overview, label: <span title="Futures Basis">Futures Basis</span>,
+          children: [v2Leaf(futuresBasisStudyPath, 'Study 导览'), v2Leaf(annualizedBasisPath)],
+        }],
+      })
+    }
+    return { key: `area:${area}`, label: workspaceAreas[area].title, icon: icons[workspaceAreas[area].icon], children }
+  }
+  const breadcrumbLink = (to: WorkspacePath, title: string) => (
+    <a href={href(to)} onClick={event => { event.preventDefault(); navigate(to) }}>{title}</a>
+  )
   return <Layout style={{ height: CSS.supports?.('height', '100dvh') ? '100dvh' : '100vh', minHeight: 0,
     overflow: 'hidden', background: token.colorBgLayout }}>
     <Layout.Sider collapsed={collapsed} collapsedWidth={64} width={232} breakpoint="xl"
@@ -87,6 +113,8 @@ export default function ApplicationShell({ path, navigate, href, header, childre
               onClick={toggleSidebar}>{collapsed ? '展开' : '折叠'}</Button>
             <Breadcrumb style={{ minWidth: 0, overflowWrap: 'anywhere' }} items={[
               ...(strategy ? [{ title: strategyGroup.title }] : area ? [{ title: path === area ? workspaceAreas[area].title : <a href={href(area)} onClick={(event) => { event.preventDefault(); navigate(area) }}>{workspaceAreas[area].title}</a> }] : []),
+              ...(v2Depth > 0 ? [{ title: breadcrumbLink(researchV2Path, 'Market Research V2') }] : []),
+              ...(v2Depth > 1 ? [{ title: breadcrumbLink(futuresBasisStudyPath, 'Futures Basis') }] : []),
               { title: strategy?.title ?? route?.title },
             ]} />
           </Flex>

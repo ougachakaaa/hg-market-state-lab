@@ -6,7 +6,7 @@
 statistics bounded module under the [repository architecture](../ARCHITECTURE.md).
 It owns statistical sample legality, method parameters, computation contracts, typed
 results, numerical failure semantics and validation of statistical backend results.
-The current methods are Quantile, IntervalCount, Mean and EmpiricalPercentile.
+The current methods are Quantile, IntervalCount, Mean, EmpiricalPercentile and PopulationVariance.
 Module identity follows STAT-01; the former authority namespace is retired without a compatibility alias.
 
 The [public numerical contract](CONTRACT.md) is the canonical owner of `NumericSample`,
@@ -16,8 +16,8 @@ an HTTP service or a separately deployed application. Method contracts specializ
 [Quantile](QUANTILE.md) (STAT-05), [IntervalCount](INTERVAL_COUNT.md) (STAT-06)
 and [Mean](MEAN.md) (STAT-09), plus
 [Empirical Percentile](EMPIRICAL_PERCENTILE.md) (Calendar Spread WP3).
-[Population Variance](POPULATION_VARIANCE.md) defines the pending numerical extension
-required by Annualized Basis Distribution, including the corresponding standard deviation.
+[Population Variance](POPULATION_VARIANCE.md) owns the population variance and standard deviation shipped for Annualized Basis
+Distribution.
 [Backend policy](BACKEND.md) owns library selection, conformance and upgrades (STAT-04);
 libraries supply numerical implementations, never public semantic authority.
 
@@ -74,9 +74,9 @@ method recommendation is authorized.
 
 STAT-IMP-01 and subsequent method extensions publish the `market_statistics` Python facade
 under `src/market_statistics/`, with immutable NumericSample, typed specs/results,
-standalone validation, the two original V1 methods, Mean, EmpiricalPercentile and
-stable statistical failures. NumPy is an explicit root dependency; method-local adapters and deterministic tests enforce the
-published contracts. Public usage and verification entry points are in [README](README.md).
+standalone validation, the published method catalog and stable statistical failures.
+NumPy is an explicit root dependency. Method-local adapters and deterministic tests
+enforce the published contracts. Public usage and verification entry points are in [README](README.md).
 
 The [repository runtime invariant](../ARCHITECTURE.md#3-python-runtime-与-module-boundary)
 continues to apply: one root Python project, dependency graph and worktree-local `.venv`.
