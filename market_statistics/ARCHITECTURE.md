@@ -17,7 +17,8 @@ an HTTP service or a separately deployed application. Method contracts specializ
 and [Mean](MEAN.md) (STAT-09), plus
 [Empirical Percentile](EMPIRICAL_PERCENTILE.md) (Calendar Spread WP3).
 [Population Variance](POPULATION_VARIANCE.md) owns the population variance and standard deviation shipped for Annualized Basis
-Distribution.
+Distribution. [Gaussian KDE](GAUSSIAN_KDE.md) owns the density method defined for
+Enhancement WP2.
 [Backend policy](BACKEND.md) owns library selection, conformance and upgrades (STAT-04);
 libraries supply numerical implementations, never public semantic authority.
 

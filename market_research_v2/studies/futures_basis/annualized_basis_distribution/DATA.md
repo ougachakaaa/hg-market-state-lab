@@ -12,7 +12,14 @@
 | IH、IC | 2015-04-16 | [证监会](https://www.csrc.gov.cn/csrc/c100028/c1001971/content.shtml) |
 | IM | 2022-07-22 | [证监会](https://www.csrc.gov.cn/csrc/c100028/c4576490/content.shtml) |
 
-一次执行使用同一个上海自然日基准。Start Date 留空取上市日，End Date 留空取昨日。显式日期允许至当日。取请求日期与上市日至当日的交集，保留提交界与实际执行界。实际日期窗口为空的组合无需访问 DataLake。合并其余组合重叠或相邻的实际日期窗口；不补齐窗口之间未选中的日期。
+每次 Metadata 查询或 Execute 各自采集一次 `Asia/Shanghai` 自然日。缺省开始日为品种上市日。缺省结束日为严格早于该自然日的最近 CFFEX 开市日。显式日期允许至当日，非交易日可作边界。上市前、未来、或解析后开始日晚于结束日均为参数错误。执行返回提交界与解析后的 inclusive 窗口。合并重叠或相邻的实际窗口，窗口之间未选中的日期不补齐。
+
+## 默认结束日与 Calendar 权限
+
+- 使用 [Trade Calendar 公共服务](../../../../data_lake/datasets/tushare_trade_calendar/SERVICE.md) 对 `CFFEX` 导出从执行日往前数 31 个自然日至昨日的闭区间。验证 Calendar export 的 dataset、view、版本、exchange、窗口、记录身份与覆盖一致性。取最近一条 `is_open = 1` 的记录。只有从该记录至昨日的每个自然日都有已验证事实，才认定它为默认结束日。更早的缺口不影响已证明的结果。星期、节假日表、期货日线以及单独的 `pretrade_date` 均不能作为覆盖证明。
+- `get_metadata()` 只调用只读 `export`。缺失缓存时不创建或写入缓存，不访问 Source。返回品种、上市日期、价格类型、参数默认值和静态约束，以及 `beijing_current_date`、`previous_cffex_trading_day` 和 `calendar_status`。状态为 `available`、`coverage_insufficient` 或 `upstream_unavailable`。后两种状态下上一交易日为 null，静态元数据仍可用。31 日内无开市记录时无法证明默认日，报覆盖不足。
+- Execute 先完成可独立验证的请求校验。仅当至少一组需缺省结束日且读取显示覆盖不足时，允许对上述范围执行一次 Calendar `ensure` 后重新 `export`。补齐后仍无法证明则返回覆盖不足。Calendar 公共操作失败，包括损坏或不兼容缓存，按上游不可用处理。全部显式结束日时跳过此默认日期解析，行情数据的既有日历前置条件仍适用。
+- 解析动态日期后验证实际窗口，再准备 Futures 和 Index 行情。跨上海午夜时 Metadata 与 Execute 可采集不同日期，Execute 本身始终使用其起始日期基准。
 
 ## Public Service 使用
 

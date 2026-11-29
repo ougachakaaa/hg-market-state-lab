@@ -5,17 +5,18 @@ sample (STAT-03), operation, method/result unions and failures (STAT-02). Indepe
 readable method contracts are [Quantile](QUANTILE.md),
 [IntervalCount](INTERVAL_COUNT.md), [Mean](MEAN.md) and
 [Empirical Percentile](EMPIRICAL_PERCENTILE.md). [Population Variance](POPULATION_VARIANCE.md)
-defines the fifth typed method.
-STAT-IMP-01 and subsequent method extensions implement these contracts through the
-public `market_statistics` facade.
+defines the fifth typed method. [Gaussian KDE](GAUSSIAN_KDE.md) defines the typed
+density method for Enhancement WP2.
+The existing methods are available through the public `market_statistics` facade.
+Enhancement WP2 adds Gaussian KDE to that facade.
 
 ## Public API and validation
 
 ```text
 compute(sample: NumericSample, spec: StatisticalSpec) -> StatisticalResult
 validate_spec(spec: StatisticalSpec) -> None
-StatisticalSpec = QuantileSpec | IntervalCountSpec | MeanSpec | EmpiricalPercentileSpec | PopulationVarianceSpec
-StatisticalResult = QuantileResult | IntervalCountResult | MeanResult | EmpiricalPercentileResult | PopulationVarianceResult
+StatisticalSpec = QuantileSpec | IntervalCountSpec | MeanSpec | EmpiricalPercentileSpec | PopulationVarianceSpec | GaussianKDESpec
+StatisticalResult = QuantileResult | IntervalCountResult | MeanResult | EmpiricalPercentileResult | PopulationVarianceResult | GaussianKDEResult
 ```
 
 The public Python semantic operation is synchronous, pure computation: no I/O,
@@ -24,10 +25,10 @@ raise Statistics-owned errors, never fabricated successful results. Python class
 and internal file organization are implementation choices; named fields and typed
 variants below are public obligations, not an unconstrained dictionary protocol.
 The `method` tag discriminates specs/results:
-`quantile`, `interval_count`, `mean`, `empirical_percentile` or `population_variance`. Unknown tags are invalid specs.
+`quantile`, `interval_count`, `mean`, `empirical_percentile`, `population_variance` or `gaussian_kde`. Unknown tags are invalid specs.
 
 The public facade is `market_statistics`: consumers must be able to import
-NumericSample, all five Spec variants, all five Result variants,
+NumericSample, all listed Spec and Result variants,
 EmpiricalPercentileQueryResult, the StatisticalSpec/StatisticalResult unions, compute,
 validate_spec and the three public error categories from it. The package
 is registered in the repository root project; no separate environment is required.
@@ -38,6 +39,8 @@ from market_statistics import (
     EmpiricalPercentileSpec,
     EmpiricalPercentileResult,
     EmpiricalPercentileQueryResult,
+    GaussianKDESpec,
+    GaussianKDEResult,
     MeanSpec,
     MeanResult,
     PopulationVarianceSpec,
@@ -126,9 +129,8 @@ Test invalid types/shapes, bool, empty sample/unit, NaN and both infinities; fin
 representation conversion and overflow; duplicates; input immutability; unchanged opaque
 units; unknown-tag preflight; compute-time revalidation and validation precedence.
 Verify sample-free validate_spec returning None, compatibility failure only at compute
-when a standalone spec is legal, all four typed dispatch/result variants, derived count,
+when a standalone spec is legal, all typed dispatch/result variants, derived count,
 unchanged unit and stable failure categories, including invalid public object variants.
-Population Variance uses the same facade checks.
 Method fixtures belong to the linked method contracts. Facade re-exports use
 explicit aliases (`from pkg.module import Name as Name`); verify expected attributes
 directly without introducing `__all__`. Executable evidence is in `tests/`; current
