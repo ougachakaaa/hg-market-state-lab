@@ -1,4 +1,7 @@
-# market_research Agent Rules
+# Market Research V1 Agent Rules
+
+`market_research/` 暂停主动演进。仅在用户明确指定 V1 维护、修复、迁移或审查时进入本模块。
+新增金融研究从 [Market Research V2 Agent 入口](../market_research_v2/AGENTS.md) 开始。
 
 继承根 [AGENTS.md](../AGENTS.md)。先读 [repository architecture](../ARCHITECTURE.md)
 与 [module architecture](ARCHITECTURE.md)，再按任务进入最窄 authority：
