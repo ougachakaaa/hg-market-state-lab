@@ -7,12 +7,28 @@ Basis Data Check 用于调查 Annualized Basis Distribution 中的可疑样本�
 ## Agent 操作流程
 
 1. 将用户的自然语言请求整理为明确的 Case 参数和年化基差百分数阈值。
-2. 从仓库根目录调用独立工具。确定性 Pipeline 运行 Case、筛选样本、获取并核对关联行情，完成后更新本地 `output/latest.json`。
+2. 从仓库根目录调用下方命令。工具运行 Case、筛选样本、获取并核对关联行情，完成后更新本地 `output/latest.json`。
 3. 读取本次执行状态与结构化结果，报告样本数量、状态、具体差异和未核验原因。需要时开展独立补充调查。执行失败时依据本次诊断汇报，已有 Artifact 属于上一次完整执行。
 
-## 目标文件布局
+## 从仓库根目录执行
 
-| WP2 路径 | 职责 |
+使用仓库唯一的根 Poetry 项目、锁文件和 `.venv`。可选组仅决定是否将 AKShare 安装到同一个根环境。
+
+```bash
+poetry install --with basis-data-check
+poetry run python -m tools.basis_data_check.main --help
+poetry run python -m tools.basis_data_check.main --product IM --price-type close --start-date 2024-09-02 --end-date 2024-11-01 --min-dte 4 --max-dte 30 --above-pct 30
+```
+
+使用 `--below-pct=-50` 检查严格低于 −50% 的样本。可以只传一侧，或者同时传入 `--below-pct=-50 --above-pct 30` 检查两侧。日期、DTE、品种和价格口径的默认行为沿用 Case。
+
+成功时标准输出给出一行 JSON，包含实际窗口、筛选前样本数、命中数、三态计数与 Artifact 路径。打开 `tools/basis_data_check/output/latest.json` 可查看原始行情、具体字段差异及未核验原因。退出码 `0` 表示完整交付，`1` 表示本次执行失败，`130` 表示中断。失败诊断输出到标准错误。
+
+定向测试从仓库根目录运行 `poetry run python -m pytest -q tools/basis_data_check/tests/test_basis_data_check.py`。
+
+## 文件布局
+
+| 路径 | 职责 |
 | --- | --- |
 | `main.py` | 独立入口、命令行参数、Pipeline 编排与执行摘要 |
 | `models.py` | 工具内部输入、样本、行情与判定结构 |
@@ -28,4 +44,4 @@ Basis Data Check 用于调查 Annualized Basis Distribution 中的可疑样本�
 
 ## 当前状态
 
-WP1 交付 Authority 与导航。脚本、依赖、测试与运行产物属于 WP2，待 GPT Web Authority Review 通过后进入实现。
+工具可通过根环境运行。接口映射、来源实查边界和价格比较规则见 [CONTRACT.md](CONTRACT.md)。

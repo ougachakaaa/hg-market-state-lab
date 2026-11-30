@@ -44,11 +44,19 @@ Adapter 从组合的 `effective_window` 取得实际窗口，按全部 `sample_r
 
 ### 外部 Source Adapter
 
-第一版使用 AKShare 访问外部行情。实际行情来源记录到交易所或数据服务商。优先验证中金所的真实合约日线和东方财富的历史指数日线。公开文档候选为 `futures_hist_daily_cffex` 与 `index_zh_daily_em`，当前仅作为 WP2 调查线索。公开文档见 [期货接口](https://akshare.akfamily.xyz/data/futures/futures.html) 和 [指数接口](https://akshare.akfamily.xyz/data/index/index.html)。
+工具使用根 Poetry 可选组中的 AKShare 1.20.70。外部行情来源和映射如下。请求日期均使用 `YYYYMMDD`。
+
+| 实际行情来源 | AKShare 接口与标的映射 | 响应身份与价格 |
+| --- | --- | --- |
+| 中国金融期货交易所 | `futures_hist_daily_cffex(date=…)`，每交易日请求一次。DataLake 合约代码的 `.CFX` 后缀对应 CFFEX 标识，去掉后匹配原始 `symbol`。 | 精确匹配 `symbol`、`variety` 和 `date`。AKShare 从按日下载的行情文件提取各合约记录，并附上请求日期。读取同名 OHLC 和当日 `settle`，以点报价。 |
+| 东方财富 | `index_zh_daily_em(symbol=…, start_date=…, end_date=…)`。`000300.SH → sh000300`、`000016.SH → sh000016`、`000905.SH → csi000905`。 | 指数由单指数查询标识绑定，返回行按 `date` 精确匹配。读取同名 OHLC，单位为指数点。 |
+| 中证指数有限公司 | `index_hist_csindex(symbol="000852", start_date=…, end_date=…)`，对应 `000852.SH`。东方财富的 `sh000852` 和 `csi000852` 在实查期间未提供所需历史行，采用返回明确指数代码的中证指数接口。 | 逐行精确匹配 `指数代码` 和 `日期`，将 `开盘`、`最高`、`最低`、`收盘` 映射到 OHLC，单位为指数点。 |
+
+来源映射固定。当前一次执行每个指数请求一次覆盖相应目标日的窗口，只保留命中所需的行情记录。接口目录见 [AKShare 期货文档](https://akshare.akfamily.xyz/data/futures/futures.html) 和 [AKShare 指数文档](https://akshare.akfamily.xyz/data/index/index.html)。
 
 Adapter 将合约和指数代码、日期、调用参数、返回身份与字段的映射编码为确定性函数。它负责调用接口、确认响应所代表的标的和交易日、提取相关原始行并记录实际来源、接口、查询参数、获取时间和失败信息。返回行情必须对应指定真实合约或指数及交易日。主力连续合约、其他月份合约或相近日期不得替代。期货 `settle` 必须来自当日日结算价，禁止用收盘价或交割结算价替代。
 
-WP2 首先验证实际安装版本的接口、根 Python 3.13 及依赖兼容性、真实历史合约覆盖、日结算价、指数映射及历史行情，以及所需字段、单位和报价精度。文档示例不证明运行能力。
+实际接口已在根 Python 3.13、Pandas 3.0.6、NumPy 2.5.3 环境验证。中金所历史日线可返回已到期的 IM 合约与独立日结算价。三条东方财富映射和中证 1000 映射均取得过历史 OHLC。具体验证覆盖限于已查询的标的和日期。
 
 ## 标准化与确定性比较
 
@@ -56,7 +64,7 @@ WP2 首先验证实际安装版本的接口、根 Python 3.13 及依赖兼容性
 
 两源比较要求标的身份及交易日精确匹配。需逐字段比较期货 `open`、`high`、`low`、`close`、`settle`，以及指数 `open`、`high`、`low`、`close`。完整字段集适用于全部研究价格口径。成交量、持仓量、成交额、衍生指标或合约生命周期不在核验范围内。工具不复算年化基差、基差或统计结果，也不核验 Histogram、KDE 或金融计算模型。
 
-价格一致性规则必须明确、确定且可解释。容差仅用于已确认的报价精度或数值表示差异，须保留规则、原值、可比值和可计算的差值。WP2 按实际来源证据确定规则。存在实质业务歧义时报告 `HUMAN_DECISION_REQUIRED`。
+价格按原始数值的十进制表示精确比较，等值的不同表示相等。期货报价点和指数点两侧单位一致。实查中金所 IM 期货以一位小数报价，外部指数样本以两位小数返回，部分 DataLake 指数记录有四位小数。保留两侧源精度，无容差、舍入或单位缩放。源精度不同导致的实际数值差也逐字段呈现。记录双方原值、标准化十进制值和可计算的差值（右值减左值）。研究使用价关联和跨源价格比较使用同一规则。
 
 | 状态 | 字段判定 |
 | --- | --- |
@@ -68,11 +76,11 @@ Market Fact 用全部所需跨源价格字段汇总。Sample 用两条 Market Fa
 
 ## 最新 Artifact 与执行结果
 
-唯一持久化产物为本地 `tools/basis_data_check/output/latest.json`，`output/` 由 WP2 加入 Git 忽略规则。
+唯一持久化产物为本地 `tools/basis_data_check/output/latest.json`，`output/` 由 Git 忽略。
 
 | 顶层字段 | 内容 |
 | --- | --- |
-| `parameters` | 本次提交的研究参数、实际生效的日期窗口、DTE 与筛选阈值。 |
+| `parameters` | 本次研究参数、实际生效的日期窗口、DTE、筛选阈值及筛选前 Case 样本数。 |
 | `selected_samples` | 全部命中 Observation、研究价格口径和年化基差、两条 Market Fact 的身份引用。 |
 | `original_data` | 目标 DataLake public export 原始行情、数据来源和取得情况。 |
 | `external_data` | 目标外部原始行情、实际来源、访问接口、查询参数、获取时间、失败或缺失信息。 |
