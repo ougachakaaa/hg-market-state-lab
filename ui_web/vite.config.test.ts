@@ -24,11 +24,11 @@ describe('local development backend routes', () => {
     expect(proxy?.[route]).toMatchObject({ target: backendTarget, changeOrigin: false })
   })
   it('rewrites Research API requests without capturing workspace documents', () => {
-    const proxy = (config as UserConfig).server?.proxy?.['/api/research']
+    const proxy = (config as UserConfig).server?.proxy?.['/api/research/v2']
     expect(proxy).toBeTruthy()
     expect(typeof proxy === 'object' && proxy.target).toBe(backendTarget)
     expect(typeof proxy === 'object' && proxy.changeOrigin).toBe(false)
-    expect(typeof proxy === 'object' && proxy.rewrite?.('/api/research/publications?after=x')).toBe('/research/publications?after=x')
+    expect(typeof proxy === 'object' && proxy.rewrite?.('/api/research/v2/futures-basis/annualized-basis-distribution/metadata')).toBe('/research/v2/futures-basis/annualized-basis-distribution/metadata')
     expect((config as UserConfig).server?.proxy?.['/research']).toBeUndefined()
   })
 })

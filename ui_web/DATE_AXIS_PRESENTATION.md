@@ -16,8 +16,7 @@ Apply this policy when both hold:
 - the owning result (or an explicitly authorized data source) supplies an authoritative
   ordered trading-session domain for the displayed marks and events.
 
-Current applications are the W1 historical basis charts and the W2 cumulative return
-and drawdown charts, and Calendar Spread Historical Relative Value. New applicable charts must be added to §7.
+The Backtesting cumulative return and drawdown charts use this policy. New applicable charts must be added to §7.
 
 Do **not** apply this policy, and never infer a market calendar, when:
 
@@ -55,15 +54,13 @@ changes.
 
 ## 3. Domain ownership and data boundary
 
-The authoritative domain is producer-owned payload data. W1 uses the report's
-`candidate_dates`; W2 uses `BacktestResult.daily[].trade_date` in result order. The
+The authoritative domain is producer-owned payload data. Backtesting uses
+`BacktestResult.daily[].trade_date` in result order. The
 frontend consumes it unchanged and never derives sessions from contract codes, market
 calendars, weekday heuristics, provider calls or another feature.
 
 The domain is ordered, strictly increasing and covers every mark and event of the charts
-it controls. That coverage is guaranteed by the owning result contract (W1 candidate
-dates, W2 [RESULT](../market_backtesting/cases/futures_roll_long/RESULT.md) daily
-series); the frontend never repairs, trims, sorts or extends it. An out-of-domain
+it controls. The [Backtesting result contract](../market_backtesting/cases/futures_roll_long/RESULT.md) guarantees this for the daily series. The frontend consumes the domain as supplied. An out-of-domain
 reference fails explicitly at projection time.
 
 Mode is frontend presentation state only:
@@ -131,13 +128,6 @@ Current coverage lives in owning feature tests; completed execution records rema
 
 | Surface | Domain source | Status |
 | --- | --- | --- |
-| W1 historical basis charts (`basis_value`, `basis_ratio`, `annualized_basis_ratio`) | report `candidate_dates` | conforming; one shared control in `Report` |
 | W2 cumulative return and drawdown | `BacktestResult.daily[].trade_date` | conforming after UI-WP01; one control in `Result` |
-| Calendar Spread Historical Relative Value | ordered open `historical_days` dates plus open `current_day.trade_date` | WP6 conforming; one shared DateAxisControl; [feature contract](src/features/calendar_spread_relative_value/ARCHITECTURE.md) |
-| Research Explorer published-View reader | none for arbitrary publications | exception: no authoritative session domain; keeps natural date spacing, no mode control |
-| W1 histogram charts, W2 trades/rolls tables | category / numeric / tabular | not applicable: no date x-axis |
+| Research V2 distribution charts, Backtesting trades/rolls tables | category / numeric / tabular | not applicable: no date x-axis |
 | MO Option Chain, MO Premium Plane | strike / numeric plane | not applicable: no date x-axis |
-
-Repository-wide review of current date-axis charts: the W1 reader (also used by the
-offline report and static demo) and the W2 result are conforming; the Research Explorer
-exception is recorded because inventing a trading calendar there would violate §1. Calendar Spread WP6 adds its independently owned historical date chart.

@@ -13,7 +13,7 @@ Repository-level Python runtime invariant 见 [ARCHITECTURE.md](ARCHITECTURE.md)
 ## Progressive Disclosure
 
 1. 先读根 [ARCHITECTURE.md](ARCHITECTURE.md)，只确定 owning module、顶层边界与 repository-level Python runtime/CLI ownership；CLI 使用与示例进入 [lab usage guide](ui_cli/README.md)（usage-only，不是 authority），CLI semantics 与 delegation 进入 [lab authority](ui_cli/ARCHITECTURE.md)，当前根开发环境与 runtime 状态再读 [DEVELOPMENT.md](DEVELOPMENT.md)。
-2. 进入 owning module，读取其 local `AGENTS.md` 与 `ARCHITECTURE.md`：当前入口为 [data_lake/AGENTS.md](data_lake/AGENTS.md)、[data_snapshot/AGENTS.md](data_snapshot/AGENTS.md)、[Market Research V2](market_research_v2/AGENTS.md)、[market_backtesting/AGENTS.md](market_backtesting/AGENTS.md)、[market_algorithms/AGENTS.md](market_algorithms/AGENTS.md)、[market_statistics/AGENTS.md](market_statistics/AGENTS.md)、[ui_http/AGENTS.md](ui_http/AGENTS.md) 与 [ui_web/AGENTS.md](ui_web/AGENTS.md)。新增金融研究默认进入 V2。[Market Research V1](market_research/AGENTS.md) 已暂停主动演进，仅在用户明确指定 V1 维护、修复、迁移或审查时进入。V2 开发不得读取 V1 内部 authority、源码、测试、历史设计或研究计划。`market_statistics` 已有独立 Python numerical runtime；`market_backtesting` 拥有 Position-Driven Core V1 与 W2 Policy；当前交付状态、剩余工作及实现差异从其 module authority 进入；`market_modeling` 尚无 local policy 或 module authority，不得预先创建内部设计。
+2. 进入 owning module，读取其 local `AGENTS.md` 与 `ARCHITECTURE.md`：当前入口为 [data_lake/AGENTS.md](data_lake/AGENTS.md)、[data_snapshot/AGENTS.md](data_snapshot/AGENTS.md)、[Market Research V2](market_research_v2/AGENTS.md)、[market_backtesting/AGENTS.md](market_backtesting/AGENTS.md)、[market_algorithms/AGENTS.md](market_algorithms/AGENTS.md)、[market_statistics/AGENTS.md](market_statistics/AGENTS.md)、[ui_http/AGENTS.md](ui_http/AGENTS.md) 与 [ui_web/AGENTS.md](ui_web/AGENTS.md)。金融研究进入 V2。`market_statistics` 已有独立 Python numerical runtime；`market_backtesting` 拥有 Position-Driven Core V1 与 W2 Policy；当前交付状态、剩余工作及实现差异从其 module authority 进入；`market_modeling` 尚无 local policy 或 module authority，不得预先创建内部设计。
 3. 按 local catalog 或 architecture 进入相关 bounded-context entry。
 4. 只读取当前任务需要的 specialized authority；不默认加载 sibling product 或其他模块文档。
 
@@ -85,7 +85,7 @@ This is guidance, not an additional mandatory workflow.
 
 **用户已明确决定：本项目尚未正式投产；只有用户后续明确宣布投产，才进入 Production 数据保留阶段。** 公开 GitHub 仓库、GitHub Pages Demo、`production` 配置模式、CI 通过或阶段验收，均不构成投产宣告。Agent 不得自行推定已经投产。
 
-- 正式投产前，仓库自身开发环境中的 **所有 Publication 与 Run 历史数据均可破坏性清理或重建**。适用范围包括 Research Publication Store（含已发布 Manifest、bundle、Layer/View 与其保留的 source evidence 副本）、Research / Backtesting Run Store，以及其他仓库自有的开发期运行记录和派生执行产物。允许按任务需要直接删除、重置或替换；旧记录**不要求迁移、保留、向后兼容或自动恢复**。不得仅为了保护这些开发期旧数据而引入 legacy storage、兼容层或迁移框架。
+- 正式投产前，仓库自身开发环境中，阻碍升级、更新或退役的旧运行数据和派生产物可定向删除、重置或重建。适用范围包括历史 Run、Publication 和其他仓库自有开发期执行产物。旧记录不要求迁移、保留、向后兼容或自动恢复。不得为保留这类阻塞数据引入兼容存储或迁移框架。
 - 这是一项**开发期数据保留策略及针对性清理授权**，不是允许随意删除所有文件。执行破坏性操作前必须辨认具体 store root、所属环境与清理范围；不得波及源码、Authority、已提交的正式证据、原始/外部市场数据、DataLake 数据集缓存、凭证、其他用户/环境的数据或不明确归属的目录。不得在没有明确业务需求时增加启动即自动清库的行为；实施清理后在任务报告中说明实际删除范围。
 - 此规则只放宽**历史开发数据的保留义务**，不放宽运行中的业务契约、发布身份/引用一致性、权限隔离、完整性验证、安全约束或 Public Demo 真实数据与授权门槛。
 - 用户明确宣布投产后，本项破坏性清理授权立即失效；任何生产数据删除、清库或不兼容存储切换，均须重新制定数据保留/迁移方案并获得明确批准。
@@ -99,8 +99,7 @@ This is guidance, not an additional mandatory workflow.
 确有需要，由独立的可选只读 Reader 显式指定历史版本与 Run ID。
 
 未知版本和存储损坏分别诊断。当前版本存储损坏必须失败关闭，禁止用版本递增绕过校验。
-默认保留不撤销上文已授权的定向开发期清理。正式投产后的保留与升级政策另行审查。
-Market Research V1 Futures Basis 的具体路径与可执行约束见 [Online Storage](market_research/descriptive/cases/futures_basis/ONLINE_STORAGE.md)。
+阻碍升级、更新或退役的开发期旧数据遵循上文的定向清理授权。正式投产后的保留与升级政策另行审查。
 
 ## Repository-wide Rules
 
@@ -110,7 +109,7 @@ Market Research V1 Futures Basis 的具体路径与可执行约束见 [Online St
 - 实现必须遵循当前 authority；发现代码、同级文档或上下层 authority 不一致时，显式 reconciliation，不得静默选择或创建另一套语义。
 - 下层 semantic authority 只能在上层边界内 specialize 或 constrain，不能静默推翻上层 invariant。
 - Python dependency installation、resolution 与 Poetry tooling 必须从 repository root 使用唯一环境；进入 owning module 只切换 semantic authority，不切换 Python project 或虚拟环境。
-- Repository runtime configuration（`TUSHARE_*`、`LAB_AUTH_*`、`LAB_RESEARCH_PUBLICATION_ROOT` 等）只从 process environment 或 repository root `.env` 经 `lab_config` 读取；process environment 优先。不得在模块内建立 `.env`、独立 dotenv 读取或直接 `os.environ` 配置读取；tracked template 是根 `.env.example`。细节与验证见 [config Agent Rules](config/AGENTS.md)。
+- Repository runtime configuration（`TUSHARE_*`、`LAB_AUTH_*` 等）只从 process environment 或 repository root `.env` 经 `lab_config` 读取；process environment 优先。不得在模块内建立 `.env`、独立 dotenv 读取或直接 `os.environ` 配置读取；tracked template 是根 `.env.example`。细节与验证见 [config Agent Rules](config/AGENTS.md)。
 - 根 `.venv` 是 repository 唯一 Python environment；不得保留 module-local `.venv`。共享 dependency graph 或根 `.venv` 不构成 cross-module import permission；跨模块依赖仍必须遵守 public boundary、稳定依赖方向与 architecture tests。
 - 优先采用满足当前 authority 与任务要求的最小实现，不为假设需求引入框架、抽象或业务概念。
 - Verification follows the scoped policy below; review the complete diff before committing.

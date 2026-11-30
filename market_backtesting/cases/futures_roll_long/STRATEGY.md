@@ -15,15 +15,11 @@ is never keyed by a relative Slot. `M0`, `M1`, `Q1` and `Q2` are decision-day ro
 provided by the published pure Slot resolution boundary. The same real contract can
 change relative role while it is held; that does not create a trade.
 
-W1 `ContractTransition` and `AbsenceBoundary` describe changes in descriptive Slot
-mappings. They are not execution events. W2 does not call transition detection and
-does not roll merely because the M1 mapping changed. A roll is triggered only when
-the currently held contract's actual `delist_date` (last trading day, inclusive) is
-the current CFFEX session.
+A roll occurs only when the currently held contract's actual `delist_date`
+(last trading day, inclusive) is the current CFFEX session.
 
 `delist_date` is owned by DataLake Futures metadata. W2 must not infer expiry from a
-delivery month, contract code, third-Friday rule, `last_delivery_date` or the W1
-Observation calendar.
+delivery month, contract code, third-Friday rule or `last_delivery_date`.
 
 ## Session calendar
 

@@ -101,8 +101,7 @@ The producer or an explicitly authorized producer-aware publication boundary map
 results into valid Layer data, selecting coordinates, units and ordering using producer
 semantics. It preserves source identity, coverage and limitations outside the generic
 Layer as appropriate. Visualization only validates and presents those data; it never imports
-or understands Research, Statistics, Study, PIP or financial models. Research's initial
-boundary is [PublishedResearchResult](../market_research/PUBLICATION.md). Statistics stays
+or understands Research, Statistics, Study or financial models. Statistics stays
 numerical and UI-independent. HTTP projects the canonical Layer meaning without introducing
 an alternative schema; OpenAPI generates consumer TypeScript through the
 [feedback loop](contracts.md). Feature-specific presentation stays in the feature;

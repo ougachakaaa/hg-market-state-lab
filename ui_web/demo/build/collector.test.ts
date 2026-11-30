@@ -1,5 +1,4 @@
 import dailyCapture from '../bundles/calendar_spread_daily.json'
-import historicalCapture from '../bundles/calendar_spread_relative_value.json'
 import { it, expect } from 'vitest'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -7,10 +6,7 @@ import { join, resolve } from 'node:path'
 import { spawn } from 'node:child_process'
 import { chain } from '../../src/features/mo_option_chain/testing/chainFixture'
 import { plane } from '../../src/features/mo_option_premium/testing/planeFixture'
-import { readerFixture } from '../../src/features/futures_basis_research/report/reader.fixture'
 import backtest from '../../src/features/backtesting/api/result.fixture.json'
-import { embeddedCatalog } from '../../src/features/research_catalog/testing/catalogFixture'
-import { embeddedPublicationSet } from '../../src/features/research_explorer/testing/publicationFixture'
 import presets from './presets.json'
 import { canonicalBytes, parseStrict } from './json'
 import { CollectorBridge } from './collectorBridge'
@@ -20,9 +16,9 @@ it('reads the existing configuration and rejects mismatched full HTTP Run envelo
   const configuration = await bridge.execute({ op: 'config' }) as { presets: unknown }
   expect(configuration.presets).toEqual(presets)
   const body = { run_id: '00000000000000000000000000000001', status: 'PENDING',
-    request: { ...presets.basis.request, case: 'futures_basis_v1', analysis_profile: 'r01a_standard_v2' },
+    request: { ...presets.expiry_to_M1_v1.request, case: 'futures_roll_long_v1' },
     created_at: '2026-11-15T00:00:00Z' }
-  const command = { op: 'response', route: '/research/futures-basis/runs', method: 'post', status: 202,
+  const command = { op: 'response', route: '/backtesting/futures-roll/runs', method: 'post', status: 202,
     bytes: Buffer.from(JSON.stringify(body)).toString('base64') }
   await expect(bridge.execute({ ...command, expectedRun: 'foreign-run' })).rejects.toThrow('run_mismatch')
   await expect(bridge.execute({ ...command, expectedRequest: { ...body.request, product_code: 'IF' } })).rejects.toThrow('request_mismatch')
@@ -39,12 +35,9 @@ it('preserves Unicode key ordering, decimal identities and stable exact bytes', 
 it('collects controlled HTTP fixtures through independent Preflight and exercises failure/recovery', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'ddb03-controlled-'))
   try {
-    const report = readerFixture()
-    report.request.observation = { ...report.request.observation, ...presets.basis.request }
     const payload = { chain: { ...chain, ...presets.chain.request },
       premium: { ...plane, observation: { kind: 'trade_date', value: presets.premium.request.as_of } },
-      calendar_spread_daily: dailyCapture.result, calendar_spread_relative_value: historicalCapture.result,
-      basis: report, backtest, catalog: embeddedCatalog, publications: embeddedPublicationSet }
+      calendar_spread_daily: dailyCapture.result, backtest }
     const path = join(directory, 'controlled-fixtures.json')
     await writeFile(path, JSON.stringify(payload))
     const python = process.platform === 'win32' ? '../.venv/Scripts/python.exe' : '../.venv/bin/python'
@@ -62,21 +55,18 @@ it('collects controlled HTTP fixtures through independent Preflight and exercise
 }, 180_000)
 
 // Replay captured wire Results only in a temporary directory; never touch active data.
-it.each([
-  ['get', '/data/futures-calendar-spread', dailyCapture],
-  ['post', '/research/calendar-spread-relative-value/query', historicalCapture],
-] as const)('admits exact synchronous %s %s and rejects wire/identity corruption', async (method, route, capture) => {
+it('admits the exact Daily GET and rejects wire or identity corruption', async () => {
+  const method = 'get', route = '/data/futures-calendar-spread', capture = dailyCapture
   const bridge = new CollectorBridge()
   const response = (body: unknown, overrides = {}) => bridge.execute({ op: 'response', method, route, status: 200,
     expectedRequest: capture.request, bytes: Buffer.from(JSON.stringify(body)).toString('base64'), ...overrides })
   const result = await response(capture.result) as { ref: number }
   expect(result.ref).toBe(0)
-  await expect(response(capture.result, { method: method === 'get' ? 'post' : 'get' })).rejects.toThrow('invalid_response')
+  await expect(response(capture.result, { method: 'post' })).rejects.toThrow('invalid_response')
   await expect(response(capture.result, { status: 202 })).rejects.toThrow('invalid_response')
   await expect(response(capture.result, { expectedRequest: { ...capture.request, product_code: 'IF' } })).rejects.toThrow()
   const malformed = structuredClone(capture.result) as any
-  if ('day' in malformed) malformed.day.observations.reverse()
-  else malformed.pairs[0].distributions[3].quantile.result.sample_count += 1
+  malformed.day.observations.reverse()
   await expect(response(malformed)).rejects.toThrow()
   await expect(response({}, { bytes: Buffer.from('{"nested":1e400}').toString('base64') })).rejects.toThrow('unsafe_number')
   const root = await mkdtemp(join(tmpdir(), 'wp7-replay-'))

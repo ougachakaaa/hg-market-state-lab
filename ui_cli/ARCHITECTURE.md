@@ -4,7 +4,7 @@
 
 ## Owning module versus executable identity
 
-The owning directory and Python namespace are `ui_cli`. The executable stays `lab`. The sole installation mechanism is root `[project.scripts] lab = "ui_cli.cli:main"`. Business behavior remains with its owning module. Research execution commands are retired by the Research reset; other commands retain their arguments, exit codes, delegation, delivery and failure semantics.
+The owning directory and Python namespace are `ui_cli`. The executable stays `lab`. The sole installation mechanism is root `[project.scripts] lab = "ui_cli.cli:main"`. Business behavior remains with its owning module.
 
 ## Identity 与 ownership
 
@@ -131,9 +131,3 @@ lab auth disable <user-id>
 | storage/configuration/operational failure | 1 | 安全的执行错误，无 SQL、hash、secret |
 
 G2 同时按 Auth authority 调整 `doctor`：受保护 `/openapi.json` 的预期 401 报告 `running / authentication required`，不使 readiness 失败，不获取凭据、不登录、不添加匿名健康路由。其他 prerequisite 检查、端口诊断与退出码保持原边界。Local 以有效的匿名 OpenAPI 200 报告 `running / healthy`。
-
-## Research retirement
-
-`lab research` and its Study discovery/forwarding interface are removed as a breaking change.
-Research currently publishes no execution capability or replacement CLI. Its semantic
-foundation is owned by [Research authority](../market_research/ARCHITECTURE.md).

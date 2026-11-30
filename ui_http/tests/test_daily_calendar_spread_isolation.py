@@ -19,7 +19,7 @@ def test_daily_calendar_spread_works_without_research(tmp_path: Path) -> None:
 
 
 class _BlockResearch(MetaPathFinder):
-    namespaces = {"market_research", "market_research_v2"}
+    namespaces = {"market_research_v2"}
 
     def __init__(self) -> None:
         self.attempts: list[str] = []

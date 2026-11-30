@@ -1,1 +1,0 @@
-"""Market-independent research algorithms."""

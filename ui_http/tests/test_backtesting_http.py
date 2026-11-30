@@ -336,7 +336,7 @@ def test_preflight_readonly_and_store_unavailable(product, monkeypatch):
     assert response.json()["ready"]
     assert set(response.json()) == {"request", "ready", "calendar_cffex", "futures", "index"}
     assert run_count(root) == 0
-    assert client.get("/research/capabilities").status_code == 200
+    assert client.get("/research/v2/futures-basis/annualized-basis-distribution/metadata").status_code == 200
     assert_error(client.get(RUNS + "/" + "a" * 32), 503, "unavailable")
 
 

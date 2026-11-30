@@ -47,7 +47,7 @@ Capture 的逻辑输出是 Source Facts / Raw Data。Product 可以在内存中�
 - Product 可以依赖真正共享的 Source/Capture、Preparation semantics 和 infrastructure；共享能力不依赖 Product。Product 不读取 sibling Product 的私有 Raw 或最终产物，除非其 authority 明确声明该依赖。
 - Capture 不依赖 Preparation result；Preparation 不调用 Source 或发起 Capture；Application Service 不改写二者的事实与公式。
 - `data_snapshot` 只发布确定性、可分析的数据，不拥有市场状态解释、概率判断、交易建议或 Research finding。
-- `data_snapshot` 拥有自己发布的 Product public contract；`market_research` 拥有所需的数据要求。Research 只通过受支持的 Product request/result/failure/execution surface 消费 Snapshot，不复制其 DTO/result authority，也不依赖 Source client、Capture、私有 Preparation、Raw 或 persistence layout。Snapshot 不依赖任一 Research 版本。Product 仅在自身 authority 授权的范围内使用 DataLake public services 和 Market Algorithms public API。
+- `data_snapshot` 拥有自己发布的 Product public contract。Snapshot 独立于 Research。Product 仅在自身 authority 授权的范围内使用 DataLake public services 和 Market Algorithms public API。
 - `ui_http` 依赖 Product public application boundary 并拥有 HTTP delivery；HTTP DTO 不反向定义 Product semantics。
 
 ## 5. Authority 导航与 implementation layout

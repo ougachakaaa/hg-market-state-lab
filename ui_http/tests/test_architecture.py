@@ -61,7 +61,6 @@ def test_root_project_installs_the_independent_package_namespaces() -> None:
         {"include": "data_lake", "from": "data_lake/datasets/tushare_equity_index_futures/src"},
         {"include": "data_lake", "from": "data_lake/datasets/tushare_equity_index_options/src"},
         {"include": "data_snapshot", "from": "data_snapshot/src"},
-        {"include": "market_research", "from": "market_research/src"},
         {"include": "market_research_v2", "from": "market_research_v2/src"},
         {"include": "market_backtesting", "from": "market_backtesting/src"},
         {"include": "market_algorithms", "from": "market_algorithms/src"},
@@ -105,22 +104,11 @@ def test_daily_calendar_spread_has_no_research_dependency() -> None:
         MARKET_SOURCE / "products/futures_calendar_spread",
         BACKEND_SOURCE / "products/futures_calendar_spread",
     )
-    forbidden = {"market_research", "market_research_v2", "calendar_spread_relative_value"}
+    forbidden = {"market_research_v2"}
     for root in roots:
         for source in root.rglob("*.py"):
             for name in imported_modules(source):
                 assert forbidden.isdisjoint(name.split(".")), (source, name)
-
-
-def test_historical_calendar_spread_only_consumes_public_shared_boundaries() -> None:
-    case = REPOSITORY_ROOT / (
-        "market_research/src/market_research/descriptive/cases/futures_calendar_spread"
-    )
-    allowed = {"data_snapshot.products.futures_calendar_spread", "market_algorithms.futures"}
-    for source in case.rglob("*.py"):
-        for name in imported_modules(source):
-            if name.startswith(("data_snapshot", "market_algorithms", "data_lake")):
-                assert name in allowed, (source, name)
 
 
 def test_market_snapshot_has_no_reverse_backend_dependency() -> None:
@@ -141,18 +129,13 @@ def test_market_snapshot_contains_no_fastapi_runtime_package() -> None:
 
 def test_research_transport_uses_only_admitted_public_boundaries() -> None:
     allowed = {
-        "market_research.descriptive.capabilities", "market_research.descriptive.execution",
-        "market_research.descriptive.association", "market_research.descriptive.observation",
-        "market_research.descriptive.cases.trailing_return", "market_research.publication",
-        "market_statistics", "market_research.descriptive.cases.futures_basis",
-        "market_research.descriptive.cases.futures_calendar_spread",
         "market_research_v2.studies.futures_basis.annualized_basis_distribution",
     }
     violations = [
         f"{source.relative_to(REPOSITORY_ROOT)} -> {name}"
         for source in BACKEND_SOURCE.rglob("*.py")
         for name in imported_modules(source)
-        if (name.startswith(("market_research", "market_statistics", "data_lake")))
+        if (name.startswith(("market_research_v2", "market_statistics", "data_lake")))
         and name not in allowed
     ]
     assert not violations, violations
@@ -177,7 +160,7 @@ def test_research_and_statistics_have_no_reverse_http_dependency() -> None:
     forbidden = ("ui_http", "fastapi", "starlette", "uvicorn")
     violations = [
         f"{source.relative_to(REPOSITORY_ROOT)} -> {name}"
-        for module in ("market_research", "market_statistics")
+        for module in ("market_research_v2", "market_statistics")
         for source in (REPOSITORY_ROOT / module / "src").rglob("*.py")
         for name in imported_modules(source)
         if any(name == prefix or name.startswith(prefix + ".") for prefix in forbidden)

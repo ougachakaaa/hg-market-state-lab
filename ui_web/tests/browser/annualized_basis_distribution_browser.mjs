@@ -24,7 +24,6 @@ const env = {
   ...process.env, LAB_AUTH_MODE: 'loopback-http', LAB_AUTH_ORIGIN: origin,
   LAB_AUTH_JWT_SECRET: randomBytes(32).toString('base64url'), LAB_AUTH_DB_PATH: resolve(temporary, 'auth.sqlite3'),
   LAB_BROWSER_API_ORIGIN: backendOrigin,
-  LAB_FUTURES_BASIS_RUN_ROOT: resolve(temporary, 'previous-research-runs'),
   LAB_BACKTESTING_RUN_ROOT: resolve(temporary, 'backtesting-runs'),
 }
 const harness = onlineHarness(env, root, output)

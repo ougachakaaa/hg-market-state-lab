@@ -18,14 +18,6 @@ def http_auth_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
 
 
 @pytest.fixture(autouse=True)
-def futures_basis_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from ui_http.products.futures_basis_research import runtime
-
-    monkeypatch.setenv("LAB_FUTURES_BASIS_RUN_ROOT", str(tmp_path / "futures-basis-runs"))
-    monkeypatch.setattr(runtime, "_runtime", runtime.OnlineRuntime())
-
-
-@pytest.fixture(autouse=True)
 def backtesting_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from ui_http.products.backtesting import runtime
 

@@ -164,7 +164,7 @@ Feature `charts` 拥有 series identity、reference line、axis meaning、trace 
 
 Feature hooks 可以选择或协调影响 chart projection 的 presentation state，但不拥有 series identity、axis meaning、reference-line semantics 或 feature-specific visual encoding；这些仍属于 feature model / charts。
 
-[Visualization authority](VISUALIZATION.md) 定义明确有限的跨语言 Layer / View contract；Research Explorer 可以消费 producer 已发布的 Layer，feature 仍拥有具体展示语义，shared 只实现 domain-neutral rendering。这个 contract 不授权 arbitrary chart DSL、计算语言或 plugin runtime，也不要求迁移现有 feature charts。
+[Visualization authority](VISUALIZATION.md) 定义明确有限的跨语言 Layer / View contract；各 feature 消费 producer 提供的 Layer，feature 仍拥有具体展示语义，shared 只实现 domain-neutral rendering。这个 contract 不授权 arbitrary chart DSL、计算语言或 plugin runtime，也不要求迁移现有 feature charts。
 
 日期型研究图表的 Trading Days / Calendar Days 展示规范、date domain ownership、多图联动与交互不变量由 [date-axis presentation authority](DATE_AXIS_PRESENTATION.md) 拥有。它是 research surface 的 presentation policy：不改变 ChartView 的 generic 默认坐标，也不成为第二个 Visualization schema owner。
 

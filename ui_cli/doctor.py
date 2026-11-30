@@ -87,7 +87,7 @@ def doctor() -> int:
     for label, path, is_dir in (
         ("data_snapshot", MARKET_SNAPSHOT, True),
         ("market_modeling", ROOT / "market_modeling", True),
-        ("market_research", ROOT / "market_research", True),
+        ("market_research_v2", ROOT / "market_research_v2", True),
         ("ui_http", BACKEND_API, True),
         ("ui_web", FRONTEND, True),
         ("root pyproject", ROOT / "pyproject.toml", False),

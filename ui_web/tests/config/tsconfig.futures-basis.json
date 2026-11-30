@@ -1,7 +1,0 @@
-{
-  "extends": "../../tsconfig.app.json",
-  "include": [
-    "../static/futures_basis_research/main.tsx",
-    "./vite.futures-basis.config.ts"
-  ]
-}

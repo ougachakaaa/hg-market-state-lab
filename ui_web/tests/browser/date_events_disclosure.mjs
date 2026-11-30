@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 export async function verifyDateEvents(page, count) {
  const panels = page.locator('section[aria-label="Date events"]')
+ await panels.nth(count - 1).waitFor()
  assert.equal(await panels.count(), count)
  for (const panel of await panels.all()) {
   const toggle = panel.getByRole('button', { name: '日期事件（Date Events）', exact: true })

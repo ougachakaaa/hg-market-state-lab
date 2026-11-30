@@ -7,7 +7,6 @@ from collections import Counter
 from datetime import date, timedelta
 from time import perf_counter
 
-import pytest
 
 from data_lake.adapters.outbound.sqlite import Repository
 from data_lake.datasets.tushare_equity_index_futures._service import (
@@ -19,7 +18,6 @@ from data_lake.datasets.tushare_trade_calendar._source import TradeCalSource
 from data_snapshot.products.futures_calendar_spread import daily_index, preparation
 from http_support.auth import authenticated_client
 from ui_http.app import create_app
-from ui_http.products.calendar_spread_relative_value.schemas import HistoricalResponse
 from ui_http.products.futures_calendar_spread.schemas import DailyResponse
 
 
@@ -147,15 +145,7 @@ def isolated_services(root, executor):
     return calendar, futures, source
 
 
-@pytest.mark.parametrize(
-    "start,end",
-    [
-        (None, "2024-01-02"),
-        ("2024-01-02", "2024-01-05"),
-        ("2024-01-02", "2024-02-16"),
-    ],
-)
-def test_formal_submission_cold_hot_and_read_only(tmp_path, monkeypatch, start, end):
+def test_formal_submission_cold_hot_and_read_only(tmp_path, monkeypatch):
     root = tmp_path / "lake"
     calendar, futures, source = isolated_services(root, Source())
     monkeypatch.setattr(preparation, "create_calendar_service", lambda: calendar)
@@ -178,18 +168,13 @@ def test_formal_submission_cold_hot_and_read_only(tmp_path, monkeypatch, start, 
 
     monkeypatch.setattr(daily_index, "create_calendar_service", ClosedSSE)
     client = authenticated_client(create_app())
-    body = dict(product_code="IF")
-    if start:
-        body.update(history_start=start, evaluation_date=end, histogram_edges=[-1, 0, 1])
-        path = "/research/calendar-spread-relative-value/query"
-    else:
-        body.update(trade_date=end)
-        path = "/data/futures-calendar-spread/query"
-        # Empty-cache GET must fail without starting acquisition or creating a DB.
-        read = client.get("/data/futures-calendar-spread", params=body)
-        assert read.status_code == 409
-        assert read.json()["error"]["reason_code"] == "cache_incomplete"
-        assert not root.exists() and not source.calls
+    body = {"product_code": "IF", "trade_date": "2024-01-02"}
+    path = "/data/futures-calendar-spread/query"
+    # Empty-cache GET must fail without starting acquisition or creating a DB.
+    read = client.get("/data/futures-calendar-spread", params=body)
+    assert read.status_code == 409
+    assert read.json()["error"]["reason_code"] == "cache_incomplete"
+    assert not root.exists() and not source.calls
 
     measurements = []
     for temperature in ("cold", "hot"):
@@ -199,7 +184,7 @@ def test_formal_submission_cold_hot_and_read_only(tmp_path, monkeypatch, start, 
         elapsed = perf_counter() - tick
         assert response.status_code == 200, response.text
         payload = response.json()
-        (HistoricalResponse if start else DailyResponse).model_validate_json(response.content)
+        DailyResponse.model_validate_json(response.content)
         delta = [
             a - b
             for a, b in zip(
@@ -215,31 +200,25 @@ def test_formal_submission_cold_hot_and_read_only(tmp_path, monkeypatch, start, 
             assert delta[2] == 0
         assert calendar.exports[-1].coverage.complete
         assert futures.exports[-1].coverage.complete
-        expected_dates = (date.fromisoformat(end) - date.fromisoformat(start or end)).days + 1
-        assert calendar.exports[-1].coverage.requested_units == expected_dates
+        assert calendar.exports[-1].coverage.requested_units == 1
         assert futures.exports[-1].coverage.requested_units == sum(
             row.is_open for row in calendar.exports[-1].records
         )
-        day = payload["current_day" if start else "day"]
+        day = payload["day"]
         assert len(day["observations"]) == 6
         assert all(o["outcome"] == "valid" for o in day["observations"])
-        if start:
-            assert len(payload["pairs"]) == 6
-            assert all(d["trade_date"] < end for d in payload["historical_days"])
-            assert all(s["trade_date"] < end for p in payload["pairs"] for s in p["samples"])
         assert all(s not in response.text for s in (str(root), "TUSHARE_TOKEN", "ensure_result"))
         if temperature == "cold":
             cold = payload
         else:
             assert payload == cold
         measurements.append(dict(temperature=temperature, seconds=elapsed, counts=delta))
-    if not start:
-        before = (calendar.calls["ensure"], futures.calls["ensure"], source.calls.copy())
-        read = client.get("/data/futures-calendar-spread", params=body)
-        assert read.status_code == 200
-        assert read.json()["day"] == cold["day"]
-        assert read.json()["accounting"] == cold["accounting"]
-        assert (calendar.calls["ensure"], futures.calls["ensure"], source.calls) == before
+    before = (calendar.calls["ensure"], futures.calls["ensure"], source.calls.copy())
+    read = client.get("/data/futures-calendar-spread", params=body)
+    assert read.status_code == 200
+    assert read.json()["day"] == cold["day"]
+    assert read.json()["accounting"] == cold["accounting"]
+    assert (calendar.calls["ensure"], futures.calls["ensure"], source.calls) == before
     assert {p.name for p in root.iterdir()} == {"calendar.sqlite3", "futures.sqlite3"}
     assert {p.name for p in tmp_path.iterdir()} == {"lake", "http-auth.sqlite3"}
     print(dict(request=body, measurements=measurements))

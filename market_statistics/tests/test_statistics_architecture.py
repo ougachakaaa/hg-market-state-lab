@@ -70,7 +70,7 @@ r = s.compute(s.NumericSample([1, 3], 'u'), s.QuantileSpec([.25]))
 assert r.points_and_values == ((.25, 1.5),)
 r = s.compute(s.NumericSample([0, 1, 2], 'u'), s.IntervalCountSpec([0, 2], 'u'))
 assert r.bins[0].count == 3
-for name in ('market_research', 'data_lake', 'data_snapshot', 'market_modeling',
+for name in ('market_research_v2', 'data_lake', 'data_snapshot', 'market_modeling',
              'ui_cli', 'ui_http', 'sqlite3'):
     assert name not in sys.modules, name
 """

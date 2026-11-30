@@ -11,16 +11,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 MARKDOWN_LINK = re.compile(r"\[[^]]+\]\(([^)]+)\)")
 
 CONTEXT_ENTRIES = {
-    Path("market_research/ARCHITECTURE.md"),
-    Path("market_research/UPSTREAM.md"),
-    Path("market_research/descriptive/ARCHITECTURE.md"),
-    Path("market_research/descriptive/OBSERVATION.md"),
-    Path("market_research/descriptive/SAMPLE_CONVERSION.md"),
-    Path("market_research/descriptive/STATISTICS_INTEGRATION.md"),
-    Path("market_research/descriptive/RESULT_ASSOCIATION.md"),
-    Path("market_research/descriptive/EXECUTION.md"),
-    Path("market_research/descriptive/ACCEPTANCE.md"),
-    Path("market_research/descriptive/cases/trailing_return/ARCHITECTURE.md"),
+    Path("market_research_v2/ARCHITECTURE.md"),
     Path("market_statistics/AGENTS.md"),
     Path("market_statistics/ARCHITECTURE.md"),
     Path("market_statistics/CONTRACT.md"),
@@ -124,12 +115,6 @@ def test_context_authority_is_reachable_from_the_root_entry() -> None:
 def test_statistics_authority_retires_the_previous_canonical_paths() -> None:
     assert (REPOSITORY_ROOT / "market_statistics/ARCHITECTURE.md").is_file()
     assert not (REPOSITORY_ROOT / "market_analyze").exists()
-    assert (
-        REPOSITORY_ROOT / "market_research/descriptive/STATISTICS_INTEGRATION.md"
-    ).is_file()
-    assert not (
-        REPOSITORY_ROOT / "market_research/descriptive/ANALYZE_INTEGRATION.md"
-    ).exists()
 
 
 def test_retired_snapshot_implementation_is_absent() -> None:
@@ -326,11 +311,11 @@ def test_market_snapshot_production_owns_no_http_runtime() -> None:
     assert not offenders, f"HTTP runtime imports in data_snapshot: {offenders}"
 
 
-def test_market_snapshot_does_not_depend_on_market_research() -> None:
+def test_data_snapshot_does_not_depend_on_research() -> None:
     source_root = REPOSITORY_ROOT / "data_snapshot/src/data_snapshot"
     offenders = [
         str(source.relative_to(REPOSITORY_ROOT))
         for source in source_root.rglob("*.py")
-        if "market_research" in source.read_text(encoding="utf-8")
+        if "market_research_v2" in source.read_text(encoding="utf-8")
     ]
-    assert not offenders, f"data_snapshot imports market_research: {offenders}"
+    assert not offenders, f"data_snapshot imports market_research_v2: {offenders}"

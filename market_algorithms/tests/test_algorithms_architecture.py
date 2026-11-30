@@ -5,7 +5,6 @@ import tomllib
 from pathlib import Path
 
 from market_algorithms import futures
-from market_research.descriptive.cases import futures_basis
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "market_algorithms/src/market_algorithms"
@@ -36,10 +35,9 @@ def test_futures_algorithms_have_no_io_or_business_dependencies() -> None:
 def test_single_day_api_is_owned_by_the_public_algorithm_boundary() -> None:
     assert futures.DailySlotResolution.__module__ == "market_algorithms.futures.slots"
     assert futures.resolve_daily_slots.__module__ == "market_algorithms.futures.slots"
-    assert all(hasattr(futures, name) and not hasattr(futures_basis, name) for name in SLOT_API)
-    assert futures_basis.detect_contract_transitions.__module__.endswith(".transitions")
+    assert all(hasattr(futures, name) for name in SLOT_API)
 
-    consumers = ("market_algorithms", "market_backtesting", "market_research", "data_snapshot")
+    consumers = ("market_algorithms", "market_backtesting", "market_research_v2", "data_snapshot")
     implementations = [
         path.relative_to(ROOT).as_posix()
         for source in consumers
@@ -53,7 +51,7 @@ def test_single_day_api_is_owned_by_the_public_algorithm_boundary() -> None:
 def test_calendar_spread_has_one_public_algorithm_implementation() -> None:
     assert futures.compute_calendar_spread.__module__ == "market_algorithms.futures.calendar_spread"
     consumers = (
-        "market_algorithms", "data_snapshot", "market_research", "market_research_v2",
+        "market_algorithms", "data_snapshot", "market_research_v2",
         "market_backtesting", "ui_http",
     )
     implementations = [

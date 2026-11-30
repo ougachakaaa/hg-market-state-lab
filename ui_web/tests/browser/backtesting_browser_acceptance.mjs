@@ -19,7 +19,7 @@ while (frontendPort === backendPort) frontendPort = await unusedPort()
 const origin = `http://127.0.0.1:${frontendPort}`
 const output = resolve(process.argv[2] || resolve(temporary, 'evidence'))
 const env = { ...process.env, LAB_AUTH_MODE: 'loopback-http',
-  LAB_AUTH_ORIGIN: origin, LAB_BROWSER_API_ORIGIN: `http://127.0.0.1:${backendPort}`,
+  LAB_AUTH_ORIGIN: origin, LAB_BROWSER_VITE_CACHE: resolve(temporary, 'vite-cache'), LAB_BROWSER_API_ORIGIN: `http://127.0.0.1:${backendPort}`,
   LAB_AUTH_JWT_SECRET: randomBytes(32).toString('base64url'),
   LAB_AUTH_DB_PATH: resolve(temporary, 'auth.sqlite3'), LAB_BACKTESTING_RUN_ROOT: resolve(temporary, 'runs') }
 const { start, ready, save, stop } = onlineHarness(env, root, output)
@@ -88,7 +88,7 @@ try {
   const submit = page.getByRole('button', { name: /开始回测/ })
   assert.equal(await submit.isEnabled(), false)
   async function fill(profile) {
-    await page.getByRole('combobox', { name: '产品', exact: true }).click()
+    await page.getByRole('combobox', { name: '品种', exact: true }).click()
     await page.locator('.ant-select-item-option[title="IM"]').click()
     for (const [label, value] of [['开始日期', '2025-02-17'], ['结束日期', '2025-03-25']]) {
       await page.getByRole('textbox', { name: label, exact: true }).fill(value)
@@ -96,7 +96,7 @@ try {
     }
     await page.getByRole('combobox', { name: '策略', exact: true }).click()
     await page.locator(`.ant-select-item-option[title="${profile === 'expiry_to_M1_v1' ? '到期换入次月合约（M0 → M1）' : '到期换入首个后续季月合约（M0 → Q1）'}"]`).click()
-    await page.getByText('本地缓存已就绪', { exact: true }).waitFor()
+    await page.locator('.ant-tag-green').filter({ hasText: /^已就绪$/ }).waitFor()
   }
   // Real Chromium date-axis acceptance for the cumulative return and drawdown charts.
   async function dateAxisAcceptance(result) {
@@ -238,7 +238,7 @@ try {
     runIds.push(admission.run_id)
     // Real busy response from the same worker, no second Run.
     if (runIds.length === 1) {
-      await page.getByText('RUNNING', { exact: true }).waitFor()
+      await page.getByText('运行中', { exact: true }).waitFor()
       const busy = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/api/backtesting/futures-roll/runs'))
       await submit.click(); assert.equal((await busy).status(), 409)
       await page.getByText(/RUN_BUSY：/).waitFor()
@@ -251,7 +251,7 @@ try {
     assert.equal(payload.data.rolls[0].new_contract_code, contract)
     assert.equal(await page.getByTestId('backtest-result').getByRole('table').count(), 0)
     await page.getByText('策略规则与收益口径', { exact: true }).click()
-    await page.getByText(/未考虑手续费、滑点、保证金与融资成本/).waitFor()
+    await page.getByText(/^使用固定初始指数等效名义本金/).waitFor()
     for (const width of [1440, 1024, 768]) {
       await page.setViewportSize({ width, height: 1000 })
       await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth)
@@ -283,7 +283,7 @@ try {
     await route.fulfill({ response, json })
   })
   await page.getByRole('button', { name: '重新检查缓存' }).click()
-  await page.getByText('本地缓存尚未就绪', { exact: true }).waitFor(); assert.equal(await submit.isEnabled(), true)
+  await page.getByText('本地缓存不完整', { exact: true }).waitFor(); assert.equal(await submit.isEnabled(), true)
   await page.unroute('**/api/backtesting/futures-roll/preflight')
   await page.route('**/api/backtesting/futures-roll/preflight', async route => {
     const response = await route.fetch(); const json = await response.json()
@@ -354,7 +354,7 @@ try {
       json.failure = { stage: 'execution', category: 'internal_failure', dependency: null, reason: 'internal_failure' }
       await route.fulfill({ response, json })
     })
-    await page.reload(); await page.getByText(status, { exact: true }).waitFor()
+    await page.reload(); await page.getByText(status === 'FAILED' ? '失败' : '已中断', { exact: true }).waitFor()
     assert.equal(await page.getByTestId('backtest-result').count(), 0)
     await page.unroute(selectedStatus)
   }
@@ -374,7 +374,7 @@ try {
   await page.screenshot({ path: resolve(output, 'cache-incompatible.png'), fullPage: true })
   await page.unroute(selectedStatus)
   await page.route(selectedStatus, route => route.abort('failed'))
-  await page.reload(); await page.getByText('STATUS_ERROR', { exact: true }).waitFor()
+  await page.reload(); await page.getByText('状态读取失败', { exact: true }).waitFor()
   await page.unroute(selectedStatus)
   await page.getByRole('button', { name: '重新读取状态' }).click(); await page.getByTestId('backtest-result').waitFor()
   for (const [status, kind, text] of [[409, 'corrupt', '回测记录或结果损坏，无法展示。'], [413, 'response_too_large', '结果响应超过大小限制。'], [503, 'unavailable', '回测服务暂不可用，请稍后重试。']]) {

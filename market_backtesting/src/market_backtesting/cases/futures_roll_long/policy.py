@@ -1,4 +1,4 @@
-"""Price-free W2 Mechanical Roll Policy and authorized W1 Slot adapter."""
+"""Price-free W2 Mechanical Roll Policy and public Slot Resolution adapter."""
 
 from dataclasses import dataclass
 from datetime import date

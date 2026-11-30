@@ -2,7 +2,7 @@
 
 继承[根 Agent 规则](../AGENTS.md)及[仓库 architecture](../ARCHITECTURE.md)，从 [V2 模块 authority](ARCHITECTURE.md) 确定 owning boundary。
 
-除非用户明确指定 V1 相关任务，V2 开发不得读取 V1 内部 authority、源码、测试、历史设计或历史研究计划。V2 的研究设计从当前研究问题和现行公共契约出发。复用 V1 金融语义或算法须经用户明确授权后专项审查。
+研究设计从当前研究问题和现行公共契约出发。复用历史金融语义或算法须经用户明确授权后专项审查。
 
 | 当前任务 | 进入 |
 | --- | --- |

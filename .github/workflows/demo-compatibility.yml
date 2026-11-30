@@ -64,7 +64,7 @@ jobs:
       - name: Manual diagnostics
         if: inputs.suite == 'diagnostics'
         run: |
-          poetry run pytest --diagnostics -m diagnostic data_lake data_snapshot/tests market_research/tests market_backtesting/tests market_algorithms/tests market_statistics/tests ui_http/tests ui_web/tests/deploy -q
+          poetry run pytest --diagnostics -m diagnostic data_lake data_snapshot/tests market_backtesting/tests market_algorithms/tests market_statistics/tests ui_http/tests ui_web/tests/deploy -q
           npm --prefix ui_web run test:diagnostics
           npm --prefix ui_web run test:public-safety
 

@@ -15,8 +15,10 @@ const temporary = await mkdtemp(resolve(tmpdir(), 'g3-auth-'))
 const env = { ...process.env, LAB_AUTH_MODE: 'loopback-http',
   LAB_AUTH_ORIGIN: 'http://127.0.0.1:5173',
   LAB_AUTH_JWT_SECRET: randomBytes(32).toString('base64url'),
-  LAB_AUTH_DB_PATH: resolve(temporary, 'auth.sqlite3'),
-  LAB_FUTURES_BASIS_RUN_ROOT: resolve(temporary, 'futures-basis-runs') }
+  LAB_AUTH_DB_PATH: resolve(temporary, 'auth.sqlite3'), LAB_BACKTESTING_RUN_ROOT: resolve(temporary, 'backtesting-runs') }
+const researchPath = '/research/v2'
+const studyPath = researchPath + '/futures-basis'
+const casePath = studyPath + '/annualized-basis-distribution'
 const processes = []
 let browser
 let page
@@ -131,13 +133,11 @@ try {
   await page.getByRole('heading', { name: 'MO 年化权利金平面', exact: true }).waitFor()
 
   const surfaces = [
-    ['/research', '研究总览', '研究', '研究总览'],
-    ['/research/publications', '研究结果浏览', '研究', 'Research Explorer'],
-    ['/research/futures-basis', 'Futures Basis Research', '研究', '历史基差研究'],
+    ['/research/v2', 'Market Research V2', '研究 V2', '研究总览'],
     ['/data', '数据总览', '日常数据', '数据总览'],
     ['/data/mo-option-chain', 'MO 期权链', '日常数据', 'MO Option Chain'],
     ['/data/mo-premium-plane', 'MO 年化权利金平面', '日常数据', 'MO Premium Plane'],
-    ['/backtesting', '期货展期做多回测', null, '回测'],
+    ['/backtesting', '回测总览', '回测', '回测总览'],
   ]
   for (const [width, height] of [[1440, 900], [1024, 768]]) {
     await page.setViewportSize({ width, height })
@@ -148,17 +148,6 @@ try {
       const collapsed = width < 1200
       await page.getByRole('button', { name: collapsed ? '展开导航' : '折叠导航', exact: true }).waitFor()
       if (collapsed && group) await page.getByRole('menuitem', { name: group, exact: true }).click()
-      if (path === '/research') {
-        // During the popup animation its container can briefly have zero bounds.
-        // Wait on the actual leaf below instead of re-filtering the container.
-        const navigation = collapsed ? page.locator('.ant-menu-submenu-popup') : page.getByRole('menu', { name: '业务导航' })
-        await navigation.getByRole('menuitem', { name: 'Research Explorer', exact: true }).waitFor({ state: 'visible' })
-        assert.equal(await navigation.getByRole('menuitem', { name: 'Research Explorer', exact: true }).count(), 1)
-        assert.equal(await navigation.getByRole('menuitem', { name: 'DESCRIPTIVE RESEARCH', exact: true }).count(), 0)
-        await navigation.getByText('DESCRIPTIVE RESEARCH', { exact: true }).click()
-        assert.equal(new URL(page.url()).pathname, '/research')
-        await page.screenshot({ path: resolve(screenshots, `research-navigation-${collapsed ? 'collapsed' : 'expanded'}-${width}.png`) })
-      }
       await page.locator('.ant-menu-item-selected').waitFor({ state: 'visible' })
       assert.equal(await page.locator('.ant-menu-item-selected').count(), 1, `${path}: one selected leaf`)
       assert.ok((await page.getByRole('menuitem', { name: selectedLabel, exact: true }).getAttribute('class')).split(' ').includes('ant-menu-item-selected'), `${path}: the selected leaf matches the route`)
@@ -172,17 +161,10 @@ try {
       await page.getByRole('button', { name: collapsed ? '展开导航' : '折叠导航', exact: true }).click()
       await page.getByRole('button', { name: collapsed ? '折叠导航' : '展开导航', exact: true }).waitFor()
       assert.equal(new URL(page.url()).pathname, path, 'Collapse does not navigate')
-      if (path === '/research') {
-        if (!collapsed) {
-          await page.getByRole('menuitem', { name: '研究', exact: true }).click()
-          await page.locator('.ant-menu-submenu-popup:visible').waitFor()
-        }
-        await page.screenshot({ path: resolve(screenshots, `research-navigation-${collapsed ? 'expanded' : 'collapsed'}-${width}.png`), animations: 'disabled' })
-      }
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('http://127.0.0.1:5173/research')
+  await page.goto('http://127.0.0.1:5173/research/v2')
   await page.getByRole('menuitem', { name: '研究总览', exact: true }).waitFor()
   await page.getByRole('menuitem', { name: '日常数据', exact: true }).click()
   await page.getByRole('menuitem', { name: '数据总览', exact: true }).click()
@@ -194,8 +176,49 @@ try {
   await page.getByRole('link', { name: '日常数据', exact: true }).click()
   await page.getByRole('heading', { name: '数据总览', exact: true }).waitFor()
   assert.equal(new URL(page.url()).pathname, '/data', 'Breadcrumb returns to its overview')
+  await page.goto(env.LAB_AUTH_ORIGIN + researchPath)
+  await page.getByRole('menu', { name: '业务导航' }).waitFor()
+  assert.deepEqual(await page.locator('aside .ant-menu-root > li > .ant-menu-submenu-title').allTextContents(),
+    ['日常数据', '研究 V2', '回测', '策略'])
+  await page.getByRole('link', { name: '打开 Futures Basis', exact: true }).click()
+  await page.waitForURL(url => url.pathname === studyPath)
+  assert.equal(await page.locator('.ant-menu-item-selected').textContent(), 'Study 导览')
+  await page.getByRole('link', { name: '打开 Annualized Basis Distribution', exact: true }).click()
+  await page.waitForURL(url => url.pathname === casePath)
+  const run = page.getByRole('button', { name: '执行研究', exact: true })
+  await run.waitFor()
+  assert.equal(await page.locator('.ant-menu-item-selected').textContent(), 'Annualized Basis Distribution')
+  assert.equal(await page.locator('.ant-menu-submenu-open').count() >= 2, true)
+  const submitted = page.waitForResponse(response => new URL(response.url()).pathname === '/api' + casePath
+    && response.request().method() === 'POST')
+  await run.click()
+  const result = await submitted
+  assert.equal(result.status(), 200)
+  const body = await result.json()
+  const samples = body.combinations[0].sample_references.map(ref => body.observations[ref.observation_index])
+  assert.equal(samples.length, 2)
+  await page.locator('main .js-plotly-plot').first().waitFor()
+  await page.getByRole('button', { name: '样本明细', exact: true }).click()
+  const detail = page.getByRole('region', { name: '已提交样本明细' })
+  await detail.getByText('匹配 2 条样本', { exact: true }).waitFor()
+  for (const sample of samples) await detail.getByText(sample.contract_code, { exact: true }).waitFor()
+  await page.reload()
+  await run.waitFor()
+  await page.locator('.ant-breadcrumb').getByRole('link', { name: 'Futures Basis', exact: true }).click()
+  await page.waitForURL(url => url.pathname === studyPath)
+  await page.goBack()
+  await page.waitForURL(url => url.pathname === casePath)
+  await page.goForward()
+  await page.waitForURL(url => url.pathname === studyPath)
+  await page.locator('.ant-breadcrumb').getByRole('link', { name: '研究 V2', exact: true }).click()
+  await page.waitForURL(url => url.pathname === researchPath)
+  for (const retired of ['/research', '/research/futures-basis', '/research/calendar-spread-relative-value', '/research/publications']) {
+    await page.goto(env.LAB_AUTH_ORIGIN + retired)
+    await page.waitForURL(url => url.pathname.startsWith('/roadmap/'))
+  }
+  console.log('PASS: V2 topology, deep links and history, real Case execution, same-result sample traceability and unknown route handling')
   await neutralDarkAcceptance(page, screenshots)
-  console.log(`PASS: WP1 routes, collapse, history and overflow at both desktop sizes; screenshots: ${screenshots}`)
+  console.log(`PASS: Workspace routes, collapse, history and overflow at both desktop sizes; screenshots: ${screenshots}`)
   await page.getByRole('button', { name: '退出登录', exact: true }).click()
   await page.getByRole('button', { name: '登录', exact: true }).waitFor()
   assert.equal((await context.cookies()).length, 0)

@@ -24,7 +24,6 @@ Pair-day population, accounting, DTE or expiry stages. It additionally supplies 
 independent [Daily futures–spot comparisons](DAILY_FUTURES_SPOT_COMPARISON.md). CFFEX and SSE are independent:
 do not intersect calendars or skip SSE because CFFEX is closed.
 
-Historical Relative Value, including current_day, never acquires this reference.
 Shared prepare_inputs, prepare_inputs_for_execution, prepared carriers and pure
 construction remain unchanged. No new Source, cache or generic
 preparation framework is introduced.

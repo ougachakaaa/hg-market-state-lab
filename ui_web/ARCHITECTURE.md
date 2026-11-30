@@ -29,9 +29,7 @@ visualization
 
 前端只消费 owning module 明确发布的 application/product result 与 `ui_http` HTTP contract。它不得为了绘图重新推导产品身份、contract universe、价格 fallback、业务 completeness 或金融指标。
 
-上述 online 产品消费路径之外，已明确契约化的 offline report 可以渲染 producer 提供的完整通用 Visualization Views；
-例如 [R01-A offline delivery](../market_research/descriptive/cases/futures_basis/DELIVERY.md)。ui_web 只拥有渲染及静态资源封装，
-其 R01-A standalone reader 入口为 [offline reader](src/offline/futures_basis/ARCHITECTURE.md)。不直接 import Research/business internals、执行研究、获取市场数据或绕过 HTTP authentication；该离线路径不发布新的 HTTP product。
+静态交付与资源封装从 [Demo authority](demo/ARCHITECTURE.md) 进入。
 The sole Demo reuses formal Presentation in an anonymous read-only static runtime. DDB-00 retired all V1/Public/Private data and entries; DDB-02 supplies Bundle admission and DDB-03 implements explicit HTTP collection. DDB-04 supplies the single runtime and offline build; DDB-04-R1 delivered real data. DDB-06 extends DDB-05 artifact verification with release requirements and dedicated-branch publication. Collection and build requirements enter [Demo build](demo/build/ARCHITECTURE.md). The current design enters [Demo authority](demo/ARCHITECTURE.md).
 
 ## 3. 数据依赖方向
@@ -53,7 +51,7 @@ Owning module Markdown authority 定义业务语义，`ui_http` authority 定义
 ## 4. Authority Routing
 
 Application entry、认证交互与 gate、feature discovery/navigation 与 composition boundary 由 [application authority](application.md) 拥有；它通过 [frontend feature catalog](FEATURES.md) 导航到各 vertical slice，但不拥有 feature-local 语义。
-三大业务区的导航、URL 与布局约束见 [Workspace authority](workspace.md)；阶段范围和验收见 [Workspace work packages](workspace-work-packages.md)。
+业务区导航、URL 与布局约束见 [Workspace authority](workspace.md)。
 
 所有 frontend surface 的用户可见时间、比例、百分数、非整数与图表刻度格式由
 [presentation formatting authority](PRESENTATION_FORMATTING.md) 统一拥有；它不改变

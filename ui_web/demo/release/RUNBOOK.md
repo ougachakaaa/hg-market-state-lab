@@ -102,7 +102,7 @@ offline build and Artifact Receipt. Keep content details in `requirements.json` 
 authority. Diagnose a mismatch with Bundle ID, field, actual value and required value.
 
 The release-check command does not execute browser acceptance or Git promotion checks.
-After it passes, invoke the existing ten-page acceptance helper in that same checkout
+After it passes, invoke the existing static route acceptance helper in that same checkout
 against its freshly built local artifact.
 
 ```powershell
@@ -142,7 +142,7 @@ steps, so coordinate concurrent main updates before starting publication.
 ## E. Remote acceptance and result
 
 Continue through the build job, Requirements gate, artifact verification, deployment job,
-successful deployment URL, public receipt verification and ten-page browser acceptance.
+successful deployment URL, public receipt verification and static route browser acceptance.
 Retain Actions URL, deployment URL, exact source/release SHA, Requirements hash, Manifest
 hash and evidence paths. A standalone gate writes ignored `.build/demo-release.json`.
 Publisher and verifier checkpoint `.build/demo-publish.json` before each stage and

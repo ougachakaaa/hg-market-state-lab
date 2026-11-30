@@ -29,7 +29,7 @@ try {
     'src/features/backtesting/static/useStaticBacktesting.ts',
     'src/features/backtesting/testing/backtestingFixture.ts',
   ]) assert.ok(graph.includes(module), `dependency graph must include ${module}`)
-  assert.ok(!graph.some(id => /shared\/http|app\/auth|api\/backtesting\.ts|hooks\/useBacktesting\.ts|hooks\/usePreflight\.ts|page\/BacktestingPage\.tsx|demo\/futures_basis\/main\.tsx|futures_basis_research|research_explorer|mo_option/.test(id)))
+  assert.ok(!graph.some(id => /shared\/http|app\/auth|api\/backtesting\.ts|hooks\/useBacktesting\.ts|hooks\/usePreflight\.ts|page\/BacktestingPage\.tsx|mo_option/.test(id)))
   evidence.dependencyGraph = graph
   pass('Shared page/Result/validator/static controller load without Auth, HTTP, Production Run hooks, Preflight or sibling features')
 

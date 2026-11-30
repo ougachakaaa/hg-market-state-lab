@@ -2,7 +2,7 @@ import { useMemo, type ComponentType, type ReactNode } from 'react'
 import { Flex, Typography } from 'antd'
 import { StrategyResearchMap } from '../../src/features/strategy_research_map/presentation'
 import map from 'virtual:strategy-research-map'
-import { isFixedWorkspacePath, type WorkspacePath, type FixedWorkspacePath } from '../../src/app/routeInventory'
+import { isStaticWorkspacePath, type WorkspacePath, type StaticWorkspacePath } from '../../src/app/routeInventory'
 import { createStrategyRoutes } from '../../src/app/strategyRoutes'
 import ApplicationShell from '../../src/app/ApplicationShell'
 import AppUiProvider from '../../src/app/AppUiProvider'
@@ -20,17 +20,13 @@ const strategies = createStrategyRoutes(map.nodes)
 // These imports load code only; Bundle data remains in the selected consumer's store.
 const pages = {
   '/data/futures-calendar-spread': resource(() => import('./pages/DailySpread')),
-  '/research/calendar-spread-relative-value': resource(() => import('./pages/CalendarSpread')),
-  '/research': resource(() => import('./pages/Catalog')),
-  '/research/futures-basis': resource(() => import('./pages/Basis')),
-  '/research/publications': resource(() => import('./pages/Explorer')),
   '/data/mo-option-chain': resource(() => import('./pages/Chain')),
   '/data/mo-premium-plane': resource(() => import('./pages/Premium')),
   '/backtesting/futures-roll-long': resource(() => import('./pages/Backtesting')),
-} satisfies Record<Exclude<FixedWorkspacePath, '/data' | '/backtesting'>, Resource<{ default: ComponentType<StaticPageProps> }>>
+} satisfies Record<Exclude<StaticWorkspacePath, '/data' | '/backtesting'>, Resource<{ default: ComponentType<StaticPageProps> }>>
 
 function StaticPage({ path, ...props }: StaticPageProps & { path: WorkspacePath }) {
-  if (!isFixedWorkspacePath(path)) {
+  if (!isStaticWorkspacePath(path)) {
     const strategy = strategies.match(path)!
     return <StrategyResearchMap map={map} strategyId={strategy.id} navigate={props.navigate} href={staticHref} />
   }

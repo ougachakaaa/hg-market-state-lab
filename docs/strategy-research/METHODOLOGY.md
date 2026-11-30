@@ -18,4 +18,4 @@
 
 研究计划、交付实现、证据验收与结论分别记录。已有程序、数据或示例可以支持复现或继续研究。接受一项结论需要有明确的适用范围、可识别的结果或报告、可追溯的输入与方法，以及验收记录。支持假设、否定假设和无定论都可以成为验收后的研究结果。
 
-[Research](../../market_research/ARCHITECTURE.md)、[Backtesting](../../market_backtesting/ARCHITECTURE.md) 和 [Statistics](../../market_statistics/ARCHITECTURE.md) 各自拥有专业契约。地图记录概念、研究问题和引用，展示层沿用 [Web](../../ui_web/ARCHITECTURE.md) 和 [Demo](../../ui_web/demo/ARCHITECTURE.md) 的边界。
+[Research V2](../../market_research_v2/ARCHITECTURE.md)、[Backtesting](../../market_backtesting/ARCHITECTURE.md) 和 [Statistics](../../market_statistics/ARCHITECTURE.md) 各自拥有专业契约。地图记录概念、研究问题和引用，展示层沿用 [Web](../../ui_web/ARCHITECTURE.md) 和 [Demo](../../ui_web/demo/ARCHITECTURE.md) 的边界。

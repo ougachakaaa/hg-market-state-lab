@@ -8,51 +8,36 @@ contracts, implementations and tests; it is not an execution diary.
 
 ## A — Calendar Spread: financial definition to Demo
 
-**Problem.** Compare a near-to-far long-position roll's Close-price relationship
-with comparable historical observations, consistently across daily and research pages.
+**Problem.** Compare near and far contract prices consistently across Daily Data and Demo.
 
-**Human decision and trade-off.** The accepted
-[Pair-day contract](../data_snapshot/src/data_snapshot/products/futures_calendar_spread/PAIR_DAYS.md)
+**Human decision and trade-off.** The [Pair-day contract](../data_snapshot/src/data_snapshot/products/futures_calendar_spread/PAIR_DAYS.md)
 fixes six ordered Slot pairs. The [financial definition](../market_algorithms/futures/CALENDAR_SPREAD.md)
-fixes near-minus-far sign and three metrics; annualization
-uses the contracts' actual last-trading-date gap. The
-[relative-value contract](../market_research/descriptive/cases/futures_calendar_spread/RELATIVE_VALUE.md)
-keeps same-expiry-stage and all-stage populations distinct, with samples strictly
-before evaluation. This bounds descriptive interpretation and excludes strategy/timing advice.
-Maintainer responsibility for choosing and accepting this scope is declared above;
-the contracts independently expose what was accepted.
+fixes the near-minus-far sign and three metrics. Annualization uses the contracts'
+actual last-trading-date gap.
 
 **Codex implementation.** The delivery can be inspected across these commits and current consumers:
 
 | Delivery | Commit | Current evidence |
 | --- | --- | --- |
 | Pure financial calculation | [cb9f778](https://github.com/ougachakaaa/hg-market-state-lab/commit/cb9f778ae72cb5a331ea890b61bda99c8d8777d8) | [Market Algorithms implementation](../market_algorithms/src/market_algorithms/futures/calendar_spread.py) |
-| Research queries and numerical association | [6e20f1e](https://github.com/ougachakaaa/hg-market-state-lab/commit/6e20f1e4fcf6976069adaf70f46675b0250f3767) | [queries.py](../market_research/src/market_research/descriptive/cases/futures_calendar_spread/queries.py), [Statistics percentile contract](../market_statistics/EMPIRICAL_PERCENTILE.md) |
-| Authenticated HTTP and generated-contract Web | [e18c52c](https://github.com/ougachakaaa/hg-market-state-lab/commit/e18c52c3dc4a494c0163665bd3c371561f2b7b1a), [29736db](https://github.com/ougachakaaa/hg-market-state-lab/commit/29736db8402c29c69ea740c4048ecb5cfa7a4954) | [HTTP contract](../ui_http/products/calendar_spread_relative_value/http-contract.md), [shared Presentation](../ui_web/src/features/calendar_spread_relative_value/components/RelativeValuePresentation.tsx) |
+| Authenticated HTTP and generated-contract Web | [e18c52c](https://github.com/ougachakaaa/hg-market-state-lab/commit/e18c52c3dc4a494c0163665bd3c371561f2b7b1a), [29736db](https://github.com/ougachakaaa/hg-market-state-lab/commit/29736db8402c29c69ea740c4048ecb5cfa7a4954) | [Daily HTTP contract](../ui_http/products/futures_calendar_spread/http-contract.md), [Daily Web feature](../ui_web/src/features/futures_calendar_spread/ARCHITECTURE.md) |
 | Formal HTTP capture and offline consumption | [10a2743](https://github.com/ougachakaaa/hg-market-state-lab/commit/10a2743119d20a60e7ea143e49abbc96670bb58d) | [Demo integration](../ui_web/demo/CALENDAR_SPREAD.md), [static composition](../ui_web/demo/runtime/StaticWorkspace.tsx) |
 
 **Verification.** Current [financial tests](../market_algorithms/tests/test_futures_calendar_spread_financial.py)
 check sign, units, logarithmic annualization and date spacing;
-[query tests](../market_research/tests/test_calendar_spread_queries.py) check no-lookahead,
-small samples and result association. [HTTP tests](../ui_http/tests/test_calendar_spread_http.py),
-[Web tests](../ui_web/src/features/calendar_spread_relative_value/page/RelativeValuePage.test.tsx)
-and [static tests](../ui_web/demo/runtime/calendarSpread.test.tsx) expose delivery checks.
-These files establish inspectable coverage, not a fresh passing run.
-
-**Outcome and limits.** One implemented path supplies two products and shared Online/Demo
-Presentation. Demo reads captured results; no browser financial recomputation or research
-execution occurs. Metadata is not proven point-in-time; small samples and historical
-Close relationships do not establish realized returns or future performance.
+[HTTP tests](../ui_http/tests/test_calendar_spread_http.py) and
+[static tests](../ui_web/demo/runtime/calendarSpread.test.tsx) cover Daily projection
+and delivery. The [Demo integration](../ui_web/demo/CALENDAR_SPREAD.md) defines static
+field omission and keeps the original capture bytes intact.
 
 ## B — Issue #13: preparation belongs to explicit execution
 
 **Problem.** Legal incomplete caches forced users to prepare DataLake manually before
-Calendar Spread research. [Issue #13](https://github.com/ougachakaaa/hg-market-state-lab/issues/13)
+Calendar Spread execution. [Issue #13](https://github.com/ougachakaaa/hg-market-state-lab/issues/13)
 records both the user feedback and the previous deliberate read-only contract.
 
 **Human decision and trade-off.** Required-fact preparation moved into owning-case explicit
-execution; [UPSTREAM](../market_research/UPSTREAM.md#execution-oriented-input-preparation)
-and [Inputs](../data_snapshot/src/data_snapshot/products/futures_calendar_spread/INPUTS.md)
+execution. [Inputs](../data_snapshot/src/data_snapshot/products/futures_calendar_spread/INPUTS.md)
 preserve read-only queries, preflight and static consumers. Synchronous requests retain
 bounded shared capacity rather than introducing a durable job framework. Cold requests
 can take longer; classified failures remain visible and no unconditional retry is added.
@@ -65,9 +50,7 @@ validate Export → at most one Ensure per incomplete dependency → validate fi
 connected explicit HTTP/Web submission and safe reason-specific feedback while preserving
 successful result identities and financial/statistical definitions.
 
-**Verification.** [Execution tests](../market_research/tests/test_calendar_spread_execution.py)
-cover cold/hot sequencing, malformed inputs and typed failures;
-[preparation acceptance tests](../ui_http/tests/test_calendar_spread_preparation_acceptance.py),
+**Verification.** The [preparation acceptance tests](../ui_http/tests/test_calendar_spread_preparation_acceptance.py),
 added in [0782c34](https://github.com/ougachakaaa/hg-market-state-lab/commit/0782c3440deeb3f8af24fe4750bea3b809453ed6),
 exercise formal submission with real services/SQLite and controlled Source inputs.
 HTTP tests cover cancellation retaining worker capacity. The
@@ -78,9 +61,5 @@ The [Actions run](https://github.com/ougachakaaa/hg-market-state-lab/actions/run
 linked by that comment has a successful changed-source/credential job; manual regression and Demo jobs were
 skipped. CI success does not independently verify the comment's live/browser results.
 
-**Outcome and limits.** Issue #13 is closed; explicit execution prepares missing facts
-through public Dataset services, while read-only paths remain export-only. Maximum
-windows, other deployment deadlines, prolonged load and cold concurrent Source behavior
-remain unverified under [Application limits](../market_research/descriptive/cases/futures_calendar_spread/APPLICATION.md#operational-verification-limits).
-No new runtime, business regression, browser, build or live-data checks were run for this
-documentation entry; their current execution status is NOT_VERIFIED.
+**Outcome and limits.** Explicit Daily execution prepares missing facts
+through public Dataset services. GET and static display remain read-only.

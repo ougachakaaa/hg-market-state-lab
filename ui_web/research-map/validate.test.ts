@@ -14,6 +14,7 @@ const index = 'dimension-futures-long-index'
 const basis = 'dimension-futures-long-basis'
 const basisStudy = 'study-basis-historical'
 const findingId = 'finding-basis-market-regime'
+const testResult = { kind: 'result', target: 'repository', label: '测试引用', value: 'ui_web/demo/bundles/expiry_to_M1_v1.json' } as const
 const proposedReview = { status: 'supported', summary: '测试结论', review: '测试审阅说明' } as const
 
 function acceptedFinding(): ResearchNode {
@@ -140,10 +141,10 @@ describe('Strategy Research Map validation and projection', () => {
 
   it.each([
     [{ kind: 'navigation', target: 'workspace', value: '/research/does-not-exist' }, /unknown shared workspace/],
-    [{ kind: 'navigation', target: 'workspace', value: '/research/futures-basis?run_id=private' }, /must match pattern/],
+    [{ kind: 'navigation', target: 'workspace', value: '/backtesting/futures-roll-long?run_id=private' }, /must match pattern/],
     [{ kind: 'source', target: 'repository', value: 'docs/../README.md' }, /must match pattern/],
-    [{ kind: 'source', target: 'repository', value: 'market_research/DOES_NOT_EXIST.md' }, /missing or linked/],
-    [{ kind: 'report', target: 'repository', value: 'market_research/ARCHITECTURE.md' }, /invalid report reference/],
+    [{ kind: 'source', target: 'repository', value: 'market_research_v2/DOES_NOT_EXIST.md' }, /missing or linked/],
+    [{ kind: 'report', target: 'repository', value: 'market_research_v2/ARCHITECTURE.md' }, /invalid report reference/],
     [{ kind: 'result', target: 'repository', value: 'ui_web/demo/bundles/manifest.json' }, /unregistered Demo Bundle/],
   ] as const)('rejects invalid reference %j', (reference, message) => {
     const map = graph()
@@ -155,11 +156,11 @@ describe('Strategy Research Map validation and projection', () => {
     const map = graph()
     const study = map.nodes.find(node => node.id === basisStudy)!
     const references = study.references
-    study.references = references.filter(reference => reference.kind === 'navigation')
+    study.references = [{ kind: 'navigation', target: 'workspace', label: '测试导航', value: '/data' }]
     study.evidence = 'accepted'
     study.conclusion = proposedReview
     expect(() => validateResearchMap(map)).toThrow(/needs a concrete result or report/)
-    study.references = references
+    study.references = [...references, testResult]
     study.conclusion = { status: 'supported', summary: '无审阅' }
     expect(() => validateResearchMap(map)).toThrow(/needs a conclusion and review/)
   })
@@ -173,6 +174,7 @@ describe('Strategy Research Map validation and projection', () => {
     map.edges.push({ from: basisStudy, to: findingId, kind: 'derived_from' })
     expect(() => validateResearchMap(map)).toThrow(/needs accepted evidence from/)
     study.evidence = 'accepted'
+    study.references.push(testResult)
     study.conclusion = { ...proposedReview, status: 'inconclusive' }
     expect(validateResearchMap(map)).toBe(map)
     expect(projectStrategy(map, strategy).nodes).toContain(finding)
@@ -248,7 +250,7 @@ it('uses the first projected parent for shared Studies and Findings and retains 
   for (const study of [source, other]) {
     study.evidence = 'accepted'
     study.conclusion = proposedReview
-    study.references = source.references
+    study.references = [testResult]
   }
   const finding = acceptedFinding()
   map.nodes.push(finding)

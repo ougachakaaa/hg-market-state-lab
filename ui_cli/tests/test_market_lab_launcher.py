@@ -98,6 +98,6 @@ def test_shared_readiness_checks_mode_and_anonymous_business_status(
     assert market_lab_auth.backend_ready(expected) is ready
     endpoints = [call.args[1] for call in connection.request.call_args_list]
     assert endpoints == (
-        ["/auth/mode", "/research/capabilities"] if reported == expected else ["/auth/mode"]
+        ["/auth/mode", "/openapi.json"] if reported == expected else ["/auth/mode"]
     )
     connection.close.assert_called_once()

@@ -1,37 +1,12 @@
 {
   "format": "demo_release_requirements_v1",
   "bundles": {
-    "basis": {
-      "request": {
-        "product_code": "IM",
-        "start_date": "2026-03-01",
-        "end_date": "2026-09-30"
-      },
-      "content": "basis",
-      "coverage": {
-        "first": "2026-03-02",
-        "last": "2026-09-30"
-      }
-    },
     "calendar_spread_daily": {
       "request": {
         "product_code": "IM",
         "trade_date": "2026-09-30"
       },
       "content": "calendar_spread_daily"
-    },
-    "calendar_spread_relative_value": {
-      "request": {
-        "product_code": "IM",
-        "history_start": "2026-03-01",
-        "evaluation_date": "2026-09-30",
-        "metric": "annualized_spread_ratio"
-      },
-      "content": "calendar_spread_relative_value"
-    },
-    "catalog": {
-      "request": {},
-      "content": "catalog"
     },
     "chain": {
       "request": {
@@ -51,7 +26,8 @@
       "content": "backtest",
       "coverage": {
         "first": "2026-03-02",
-        "last": "2026-09-30"
+        "last": "2026-09-30",
+        "session_count": 147
       }
     },
     "expiry_to_Q1_v1": {
@@ -64,7 +40,8 @@
       "content": "backtest",
       "coverage": {
         "first": "2026-03-02",
-        "last": "2026-09-30"
+        "last": "2026-09-30",
+        "session_count": 147
       }
     },
     "premium": {
@@ -74,12 +51,6 @@
         "price_type": "close"
       },
       "content": "premium"
-    },
-    "publications": {
-      "request": {
-        "limit": 50
-      },
-      "content": "publications"
     }
   }
 }

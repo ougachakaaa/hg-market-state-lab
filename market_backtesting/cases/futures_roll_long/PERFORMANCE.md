@@ -207,7 +207,7 @@ W2 does not include and does not approximate:
 - dividends, total-return index adjustment, ETF fees/tracking difference or ETF
   comparison;
 - roll-yield decomposition, basis carry attribution, annualized basis or any direct
-  use of W1 basis values as strategy return;
+  use of basis values as strategy return;
 - CAGR, annualized volatility, Sharpe, Sortino, alpha, beta or risk-adjusted metrics;
 - strategy optimization, parameter search, multi-product aggregation or portfolio
   construction.

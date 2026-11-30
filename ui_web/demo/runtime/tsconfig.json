@@ -1,1 +1,1 @@
-{"extends":"../../tsconfig.app.json","include":["./**/*.ts","./**/*.tsx"]}
+{"extends":"../../tsconfig.app.json","include":["./**/*.ts","./**/*.tsx","../../src/features/strategy_research_map/virtual.d.ts"]}

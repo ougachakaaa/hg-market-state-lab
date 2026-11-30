@@ -21,7 +21,7 @@ try {
   page.on('pageerror', error => errors.push(error.message))
   for (const mode of ['production', 'static']) for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 720 })
-    await page.goto(`${base}/?mode=${mode}#/research`)
+    await page.goto(`${base}/?mode=${mode}#/data`)
     const content = page.locator('.ant-layout-content')
     const sider = page.locator('.ant-layout-sider')
     const header = page.locator('.ant-layout-header')

@@ -55,10 +55,10 @@ describe('nine Bundle admission', () => {
     ['unknown ID', (m: any) => { m.bundles[0].bundle_id = 'unknown' }],
     ['missing entry', (m: any) => { m.bundles.pop() }],
     ['wrong path', (m: any) => { m.bundles[0].path = 'other.json' }],
-    ['traversal', (m: any) => { m.bundles[0].path = '../basis.json' }],
-    ['absolute', (m: any) => { m.bundles[0].path = 'C:/basis.json' }],
-    ['POSIX absolute', (m: any) => { m.bundles[0].path = '/basis.json' }],
-    ['separator', (m: any) => { m.bundles[0].path = 'sub\\basis.json' }],
+    ['traversal', (m: any) => { m.bundles[0].path = '../chain.json' }],
+    ['absolute', (m: any) => { m.bundles[0].path = 'C:/chain.json' }],
+    ['POSIX absolute', (m: any) => { m.bundles[0].path = '/chain.json' }],
+    ['separator', (m: any) => { m.bundles[0].path = 'sub\\chain.json' }],
     ['invalid hash', (m: any) => { m.bundles[0].sha256 = 'abc' }],
     ['extra field', (m: any) => { m.secret = 'test secret' }],
     ['format', (m: any) => { m.manifest_format = 'v0' }],
@@ -67,7 +67,7 @@ describe('nine Bundle admission', () => {
     const { root } = await fixture()
     await changeManifest(root, change)
     await expect(validateDirectory(root)).rejects.toThrow(name === 'missing entry'
-      ? 'FAIL publications manifest missing_bundle' : 'FAIL dataset manifest')
+      ? 'FAIL premium manifest missing_bundle' : 'FAIL dataset manifest')
   })
   it('rejects missing Manifest', async () => {
     const { root } = await fixture()
@@ -98,27 +98,15 @@ describe('nine Bundle admission', () => {
   it.each([
     ['calendar_spread_daily', (e: any) => { e.result.day.observations.reverse() }],
     ['calendar_spread_daily', (e: any) => { e.request.trade_date = '2026-09-29' }],
-    ['calendar_spread_relative_value', (e: any) => { e.result.pairs[0].samples[0].trade_date = '2026-09-30' }],
-    ['calendar_spread_relative_value', (e: any) => { e.result.pairs[0].all_stages.percentile.result.query_results[0].query = 999 }],
-    ['calendar_spread_relative_value', (e: any) => { e.request.metric = 'signed_spread' }],
     ['chain', (e: any) => { e.request.target_trade_date = '2026-11-10' }],
     ['chain', (e: any) => { e.result.target_trade_date = '2026-11-10' }],
     ['chain', (e: any) => { delete e.result.expiries }],
     ['premium', (e: any) => { e.result.observation.value = '2026-11-10' }],
     ['premium', (e: any) => { e.result.points = [] }],
-    ['basis', (e: any) => { e.result.request.observation.product_code = 'IF' }],
-    ['basis', (e: any) => { e.result.profile = 'unsupported' }],
-    ['basis', (e: any) => { e.result.views.history.basis_value.version = 99 }],
     ['expiry_to_M1_v1', (e: any) => { e.result.profile = 'unsupported' }],
     ['expiry_to_Q1_v1', (e: any) => { e.request.strategy_profile = 'expiry_to_M1_v1' }],
     ['expiry_to_Q1_v1', (e: any) => { e.result.request = { ...e.result.request, end_date: '2026-11-10' } }],
     ['expiry_to_M1_v1', (e: any) => { e.result.views.returns.version = 99 }],
-    ['catalog', (e: any) => { e.result.details = [] }],
-    ['catalog', (e: any) => { e.result.details[0] = { ...e.result.details[0], title: 'different' } }],
-    ['publications', (e: any) => { e.result.manifests = [] }],
-    ['publications', (e: any) => { e.result.analyses.pop() }],
-    ['publications', (e: any) => { e.result.views.pop() }],
-    ['publications', (e: any) => { e.result.pages[0].next_cursor = 'opaque-unfinished' }],
   ] as const)('rejects %s business mutation %# after recomputing Hash', async (id, change) => {
     const { root, data, save } = await fixture()
     change(data.get(id)); await save()
@@ -136,35 +124,6 @@ describe('nine Bundle admission', () => {
     const { root } = await fixture()
     await rawBundle(root, 'chain', Buffer.from([0xff]))
     await expect(validateDirectory(root)).rejects.toThrow('invalid_utf8')
-  })
-  it('admits empty Catalog and actual empty terminal Publication page', async () => {
-    const { root, data, save } = await fixture()
-    data.get('catalog').result = { list: [], details: [] }
-    data.get('publications').result = { pages: [{ data: [], next_cursor: null }], manifests: [], analyses: [], views: [] }
-    await save()
-    await expect(validateDirectory(root)).resolves.toBeUndefined()
-  })
-  it('retains an actual terminal empty page after opaque continuation', async () => {
-    const { root, data, save } = await fixture()
-    const pages = data.get('publications').result.pages
-    pages[0].next_cursor = 'opaque-value'
-    pages.push({ data: [], next_cursor: null })
-    await save()
-    await expect(validateDirectory(root)).resolves.toBeUndefined()
-  })
-  it('rejects repeated opaque cursors', async () => {
-    const { root, data, save } = await fixture()
-    const pages = data.get('publications').result.pages
-    pages[0].next_cursor = 'opaque-value'
-    pages.push({ data: [], next_cursor: 'opaque-value' }, { data: [], next_cursor: null })
-    await save()
-    await expect(validateDirectory(root)).rejects.toThrow('repeated_cursor')
-  })
-  it('rejects pages after a terminal page', async () => {
-    const { root, data, save } = await fixture()
-    data.get('publications').result.pages.push({ data: [], next_cursor: null })
-    await save()
-    await expect(validateDirectory(root)).rejects.toThrow('FAIL publications result')
   })
   it('rejects nested duplicate keys in Manifest', async () => {
     const { root } = await fixture()

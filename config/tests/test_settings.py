@@ -16,7 +16,6 @@ ENV_NAMES = (
     lab_config.LAB_AUTH_MODE_ENV,
     lab_config.LAB_AUTH_ORIGIN_ENV,
     lab_config.LAB_AUTH_DB_PATH_ENV,
-    lab_config.LAB_RESEARCH_PUBLICATION_ROOT_ENV,
 )
 
 
@@ -85,7 +84,6 @@ def test_missing_env_file_uses_defaults(env_file: Path) -> None:
     assert auth.lab_auth_mode == "local"
     assert auth.lab_auth_origin is None
     assert auth.lab_auth_db_path is None
-    assert lab_config.publication_root() is None
 
 
 def test_rate_reads_root_env_file(env_file: Path) -> None:
@@ -141,25 +139,6 @@ def test_auth_process_environment_precedes_root_env_file(
     monkeypatch.setenv(lab_config.LAB_AUTH_MODE_ENV, "production")
 
     assert lab_config.auth_settings().lab_auth_mode == "production"
-
-
-def test_publication_root_reads_root_env_file(env_file: Path) -> None:
-    env_file.write_text(
-        "LAB_RESEARCH_PUBLICATION_ROOT=C:\\absolute\\publication\n", encoding="utf-8"
-    )
-
-    assert lab_config.publication_root() == "C:\\absolute\\publication"
-
-
-def test_publication_root_process_environment_precedes_root_env_file(
-    env_file: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    env_file.write_text("LAB_RESEARCH_PUBLICATION_ROOT=C:\\file\\publication\n", encoding="utf-8")
-    monkeypatch.setenv(
-        lab_config.LAB_RESEARCH_PUBLICATION_ROOT_ENV, "C:\\environment\\publication"
-    )
-
-    assert lab_config.publication_root() == "C:\\environment\\publication"
 
 
 def test_settings_repr_does_not_expose_secrets() -> None:

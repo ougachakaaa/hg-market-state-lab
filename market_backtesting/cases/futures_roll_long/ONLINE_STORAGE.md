@@ -19,8 +19,7 @@ profiles remain unchanged. Scientific result status remains `complete` only; no 
 `LAB_BACKTESTING_RUN_ROOT` remains an absolute server-controlled **directory root**, without parent
 traversal. Unset configuration keeps `market_backtesting/.runtime/futures_roll_long_online/`, independent of working directory.
 Resolve configuration only through root `lab_config`; process environment precedes root
-`.env`. The owned database is `<root>/runs.sqlite3`; it is independent of W1/W2's other
-store, Publication, Auth, DataLake and Workbench. Database and sidecars stay outside Git.
+`.env`. The owned database is `<root>/runs.sqlite3`; it is independent of Auth, DataLake and Workbench. Database and sidecars stay outside Git.
 
 Only a writing/initialization operation may create the database. Create the schema and
 set `PRAGMA user_version=1` in one transaction. An existing database must have version 1

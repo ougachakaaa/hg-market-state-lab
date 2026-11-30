@@ -276,45 +276,33 @@
       "analyses": [
         {
           "name": "基差点与基差率分布",
-          "note": "按标的、合约分组和观测窗口查看现有描述统计。",
-          "availability": "available"
+          "note": "计划按标的、合约分组和观测窗口比较基差点及基差率。",
+          "availability": "planned"
         },
         {
           "name": "年化基差点与年化基差率",
-          "note": "查看现有统计，沿用来源定义的到期日不适用条件。",
-          "availability": "available"
+          "note": "现行 V2 Case 覆盖年化基差率分布子问题。年化基差点分析待验证。",
+          "availability": "planned"
         },
         {
           "name": "时间、期限结构与市场变量关联",
-          "note": "区分已有描述统计与待设计的样本配对及关联检验。",
+          "note": "计划设计时间、期限结构与市场变量的样本配对及关联检验。",
           "availability": "planned"
         }
       ],
       "planning": "defined",
       "implementation": "partial",
-      "evidence": "available",
+      "evidence": "pending",
       "conclusion": {
         "status": "pending",
-        "summary": "现有 Demo 捕获可用于部分描述统计。关联分析、机制和交易解释待研究与验收。"
+        "summary": "年化基差率分布 Case 可在 Online Workspace 执行。证据与结论待取得可引用的研究结果。"
       },
       "references": [
         {
           "kind": "source",
-          "label": "现有基差指标定义",
+          "label": "Annualized Basis Distribution Case",
           "target": "repository",
-          "value": "market_research/descriptive/cases/futures_basis/DEFINITION.md"
-        },
-        {
-          "kind": "navigation",
-          "label": "查看历史基差研究",
-          "target": "workspace",
-          "value": "/research/futures-basis"
-        },
-        {
-          "kind": "result",
-          "label": "Static Demo 描述性结果捕获",
-          "target": "repository",
-          "value": "ui_web/demo/bundles/basis.json"
+          "value": "market_research_v2/studies/futures_basis/annualized_basis_distribution/ARCHITECTURE.md"
         }
       ]
     },

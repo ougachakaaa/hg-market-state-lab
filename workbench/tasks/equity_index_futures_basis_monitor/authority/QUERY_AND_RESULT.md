@@ -604,7 +604,7 @@ V1 does not implement or authorize:
   framework;
 - charts, statistical distributions, predictions, trading advice, backtests or
   strategies;
-- Research Publication or a Research Case;
+- a Research Case;
 - a second basis calculator, alternative slot naming, main-contract filtering or
   derived financial indicators.
 

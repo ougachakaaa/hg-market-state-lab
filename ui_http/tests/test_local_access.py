@@ -13,7 +13,7 @@ from ui_http.products.mo_option_chain.app import create_app as create_chain_app
 API = "http://127.0.0.1:8011"
 WEB = "http://127.0.0.1:5173"
 PEER = ("127.0.0.1", 54000)
-CAPABILITIES = "/research/capabilities"
+METADATA = "/research/v2/futures-basis/annualized-basis-distribution/metadata"
 
 
 @pytest.fixture
@@ -51,9 +51,9 @@ def test_default_startup_allows_anonymous_business_without_auth_state(
         assert mode.status_code == 200
         assert mode.json() == "local"
         assert mode.headers["cache-control"] == "no-store"
-        business = client.get(CAPABILITIES)
+        business = client.get(METADATA)
         assert business.status_code == 200
-        assert isinstance(business.json(), list)
+        assert [item["product"] for item in business.json()["products"]] == ["IF", "IH", "IC", "IM"]
         assert client.get("/openapi.json").status_code == 200
         for method, name in (
             ("POST", "register"), ("POST", "login"), ("POST", "logout"), ("GET", "me")
@@ -98,7 +98,7 @@ def test_local_rejects_unsafe_connections_and_cross_site_reads(
     headers: dict[str, str] | list[tuple[str, str]],
 ) -> None:
     client = TestClient(local_app, base_url=listener, client=peer)
-    for path in ("/auth/mode", CAPABILITIES):
+    for path in ("/auth/mode", METADATA):
         response = client.get(path, headers=headers)
         assert response.status_code == 403
         assert response.json()["error"]["kind"] == "origin_forbidden"
@@ -121,7 +121,7 @@ def test_local_allows_same_origin_writes_and_rejects_others_before_routing(
     for headers in (
         {"Origin": API},
         {**frontend, "Origin": WEB, "Sec-Fetch-Site": "same-origin"},
-        {**frontend, "Referer": f"{WEB}/research/futures-basis"},
+        {**frontend, "Referer": f"{WEB}/research/v2/futures-basis"},
     ):
         response = client.post("/test-write", headers=headers)
         assert response.status_code == 200
@@ -141,5 +141,5 @@ def test_authentication_mode_discovery_does_not_open_business_access(
         assert response.json() == "authenticated"
         assert response.headers["cache-control"] == "no-store"
         assert "set-cookie" not in response.headers
-        assert client.get(CAPABILITIES).status_code == 401
+        assert client.get(METADATA).status_code == 401
         assert client.get("/auth/me").status_code == 401

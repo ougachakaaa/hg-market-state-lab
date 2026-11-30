@@ -31,9 +31,7 @@ compatibility or authorize a new execution.
 
 Authentication, visualization, scheduling and agent orchestration are not implemented
 by Workbench; repository HTTP authentication is owned by
-[`ui_http`](../ui_http/AUTHENTICATION.md). Research
-[publication](../market_research/PUBLICATION.md) has separate ownership and storage;
-RunStore preserves operational evidence and is not a publication repository.
+[`ui_http`](../ui_http/AUTHENTICATION.md).
 Workbench does not generate application-specific HTML or host a separate research Web
 server. Discovery consumes published HTTP responses; Workbench owns no capability
 registry or business validation.

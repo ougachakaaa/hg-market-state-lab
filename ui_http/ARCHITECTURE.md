@@ -56,18 +56,12 @@ ui_http HTTP projection
 ```text
 ui_http → data_snapshot application/product boundaries
 ui_http → market_modeling application/product boundaries
-ui_http → market_research public capabilities / execution / observation / association / case facades
 ui_http → market_research_v2 public Case application boundary
 ui_http → market_backtesting public application boundary (W2; HTTP contract in product catalog)
-ui_http → market_statistics root public Specs/results (transport construction/projection only)
 ui_http → market_algorithms.futures Slot and SLOTS (Calendar Spread DTO projection only)
 ```
 
-Research delivery never imports private Research modules or DataLake services/internals.
-Research and Statistics never depend on ui_http. Backtesting never depends on ui_http and
-does not receive a reverse import permission. Publication delivery uses only the
-[Research public reader](../market_research/PUBLICATION.md), not storage internals; reads
-never execute Research, acquire facts or recompute statistics.
+Research V2 delivery uses its public Case boundary. Research V2, Statistics and Backtesting remain independent of HTTP delivery.
 
 禁止 `data_snapshot → ui_http`、`market_backtesting → ui_http` 或 `market_modeling → ui_http`。Business modules 不得通过 FastAPI、HTTP DTO/status/error envelope、OpenAPI 或 frontend types 定义 semantic model。W2 的 HTTP product contract、DTO 与 catalog entry 从 [HTTP product catalog](HTTP_PRODUCTS.md) 进入；交付证据由 case Roadmap/Reconciliation 拥有。
 
@@ -88,7 +82,7 @@ Repository-wide 用户、审批、JWT Cookie、同源验证、限流、Auth HTTP
 Owning module authority 仍唯一拥有 application/product semantics：
 
 - Data Snapshot 产品与 application boundary：[data_snapshot architecture](../data_snapshot/ARCHITECTURE.md)
-- Research capability and pure preview: [Research publication](../market_research/descriptive/RESEARCH_CAPABILITY.md)
+- Research V2 Case boundary: [Research V2 authority](../market_research_v2/ARCHITECTURE.md)
 - Backtesting application/result and online semantics: [W2 Futures Roll Long case authority](../market_backtesting/cases/futures_roll_long/ARCHITECTURE.md)
 - Web presentation 与 generated-contract feedback loop：[ui_web architecture](../ui_web/ARCHITECTURE.md)
 

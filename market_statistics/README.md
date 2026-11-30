@@ -54,40 +54,19 @@ isolated installed imports and architecture boundaries. Research Converter, resu
 association and Job / Batch Executor remain outside this implementation; prior blocked
 live-data acceptance remains unchanged.
 
-## STAT-IMP-01 verification (2026-10-25)
+## Verification
 
-Baseline: `eb86786527889f25f4879484d78da2f58e22c3eb`, branch
-`reset/market-research-descriptive`, clean worktree before implementation.
-The existing numerical contracts and Research/Statistics ownership are unchanged;
-only runtime readiness statements, package/tool registration and backend implementation
-evidence were reconciled. No unresolved contract deviations were found.
+From the repository root, run `poetry run pytest market_statistics/tests -q` for
+the numerical contract tests. The architecture checks are manual diagnostics
+under the [repository verification policy](../AGENTS.md#verification-policy-user-decision-2026-11-14).
 
-| Executed command / check | Result |
-| --- | --- |
-| `poetry install --only-root` | Passed |
-| `poetry check --lock` | Passed; NumPy remains locked at 2.5.3 with a new direct declaration |
-| `poetry run pytest market_statistics/tests -q` | 171 passed |
-| `poetry run pytest market_research/tests -q` | 192 passed |
-| `poetry run pytest data_snapshot/tests/test_authority_topology.py ui_http/tests/test_architecture.py -q` | 19 passed |
-| `poetry run ruff check market_statistics market_research ui_http data_snapshot/tests/test_authority_topology.py` | Passed |
-| `poetry run mypy market_statistics/src market_statistics/tests market_research/tests data_snapshot/tests/test_authority_topology.py ui_http` | Passed; 42 source files |
-| `poetry run pytest -q` | 1510 passed; one existing FastAPI/Starlette TestClient deprecation warning |
-| Root wheel build and isolated installed public imports | Passed |
-| `git diff --check` and full change review | Passed |
-
-All requested Statistics checks executed. The historical default Trade Calendar cache
-limitation remains unresolved; bounded isolated Research real-market validation is recorded
-in [Research acceptance evidence](../market_research/descriptive/ACCEPTANCE.md). This
-purely numerical implementation makes no live-data acceptance claim.
-
-## Mean extension (R01-A WP4)
+## Mean
 
 [Mean](MEAN.md) adds `MeanSpec` and `MeanResult` to the public unions without changing
 Quantile or IntervalCount. `compute(NumericSample([1, 3], "u"), MeanSpec())` returns
 `MeanResult(value=2.0, sample_count=2, unit="u")`. NumPy float64 accumulation may
 fail on intermediate overflow even when a mathematical average is finite.
 Numerical conformance and injected backend failures: `tests/test_mean.py`.
-Consumer adaptation: [Futures Basis statistics contract](../market_research/descriptive/cases/futures_basis/STATISTICS.md).
 
 ## Empirical Percentile (Calendar Spread WP3)
 
@@ -107,4 +86,4 @@ assert [r.percentile for r in result.query_results] == [0, .25, .5, .625, .875, 
 Current numerical coverage: [Empirical Percentile tests](tests/test_empirical_percentile.py)
 and [public API tests](tests/test_public_api.py). Select relevant cases under the root
 verification policy. Consumer delivery scope is in the
-[Calendar Spread Roadmap](../market_research/descriptive/cases/futures_calendar_spread/ROADMAP.md).
+[Public percentile contract](EMPIRICAL_PERCENTILE.md).

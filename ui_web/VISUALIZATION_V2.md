@@ -7,7 +7,7 @@ importing `ui_web`; frontend implementation stays under
 [presentation architecture](presentation-architecture.md). V1 shapes, validators,
 rendering semantics and delivery permissions remain unchanged.
 
-Status: R01-A WP0 defines the contract; WP1 implements and independently verifies
+Status: the public implementation verifies
 it with fixed artificial data. No renderer, HTTP support or publication admission
 is implied by this document's existence.
 

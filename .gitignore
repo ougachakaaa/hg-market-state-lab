@@ -56,7 +56,6 @@ data_lake/datasets/*/data/
 
 # Auth-owned users and all SQLite journal / WAL files
 ui_http/data/
-/market_research/.runtime/
 
 # Experimental runtime artifacts (never formal Dataset state)
 data_lake/experiments/**/data/
@@ -64,10 +63,6 @@ data_lake/experiments/**/output/
 
 # Locally retained research outputs, never source fixtures
 **/LIVE_E2E_RESULT.json
-/workbench/tasks/historical_return_observation/results/2026_four_index_returns/DISTRIBUTIONS.md
-/workbench/tasks/historical_return_observation/results/2026_four_index_returns/MATRIX.md
-/workbench/tasks/historical_return_observation/results/2026_four_index_returns/results.json
-/workbench/tasks/historical_return_observation/results/2026_four_index_returns/evidence/
 
 /market_backtesting/.runtime/
 

@@ -16,26 +16,9 @@ from .schemas import DailyErrorResponse, ErrorBody, ErrorKind, Param, ReasonCode
 
 MAX_BODY_BYTES = 16 * 1024
 MAX_RESPONSE_BYTES = 32 * 1024 * 1024
-MAX_WINDOW_DAYS = 3660
-MAX_EDGES = 128
 _CAPACITY = BoundedSemaphore(2)
-PATHS = frozenset(
-    {
-        "/data/futures-calendar-spread",
-        "/data/futures-calendar-spread/query",
-        "/research/calendar-spread-relative-value/query",
-    }
-)
-PARAMS = frozenset(
-    {
-        "product_code",
-        "trade_date",
-        "history_start",
-        "evaluation_date",
-        "metric",
-        "histogram_edges",
-    }
-)
+PATHS = frozenset({"/data/futures-calendar-spread", "/data/futures-calendar-spread/query"})
+PARAMS = frozenset({"product_code", "trade_date"})
 ERRORS: dict[str, tuple[int, str]] = {
     "invalid_request": (400, "Invalid Calendar Spread request."),
     "incomplete_inputs": (409, "Required market data is incomplete."),

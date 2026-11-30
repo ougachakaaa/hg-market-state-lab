@@ -10,21 +10,22 @@ afterEach(() => { cleanup(); window.history.replaceState(null, '', '/') })
 describe('canonical routes and runtime adapters', () => {
   it('declares the fixed routes and excludes V2 from the Static runtime', () => {
     expect(workspaceRoutes.map(route => route.path)).toEqual([
-      '/research', '/research/futures-basis', '/research/calendar-spread-relative-value', researchV2Path, futuresBasisStudyPath, annualizedBasisPath, '/research/publications', '/data',
+      researchV2Path, futuresBasisStudyPath, annualizedBasisPath, '/data',
       '/data/mo-option-chain', '/data/mo-premium-plane', '/data/futures-calendar-spread', '/backtesting', '/backtesting/futures-roll-long',
     ])
-    expect(new Set(workspaceRoutes.map(route => route.path)).size).toBe(13)
+    expect(new Set(workspaceRoutes.map(route => route.path)).size).toBe(9)
     for (const route of workspaceRoutes) {
       expect(isFixedWorkspacePath(route.path)).toBe(true)
       expect(hashWorkspacePath(staticHref(route.path), strategies)).toBe(isStaticWorkspacePath(route.path) ? route.path : strategies.defaultPath)
     }
-    expect(workspaceRoutes.filter(route => isStaticWorkspacePath(route.path))).toHaveLength(10)
+    expect(workspaceRoutes.filter(route => isStaticWorkspacePath(route.path))).toHaveLength(6)
     expect(isFixedWorkspacePath('/unknown')).toBe(false)
-    expect(workspaceRoutes.filter(route => route.area === '/research' && route.sidebarVisible).map(route => route.path))
-      .toEqual(['/research', '/research/futures-basis', '/research/calendar-spread-relative-value', researchV2Path, futuresBasisStudyPath, annualizedBasisPath])
+    expect(workspaceRoutes.filter(route => route.area === researchV2Path).map(route => route.path))
+      .toEqual([researchV2Path, futuresBasisStudyPath, annualizedBasisPath])
   })
 
-  it.each(['/research/futures-basis', '/backtesting/futures-roll-long'] as const)('preserves %s run identity on mount, same-page navigation and history', path => {
+  it('preserves Backtesting run identity on mount, same-page navigation and history', () => {
+    const path = '/backtesting/futures-roll-long'
     window.history.replaceState(null, '', `${path}?run_id=first`)
     const { result } = renderHook(() => useWorkspaceRoute(strategies))
     expect(result.current.path).toBe(path)
@@ -53,8 +54,8 @@ describe('canonical routes and runtime adapters', () => {
     const { result } = renderHook(() => useHashRoute(strategies))
     expect(result.current.path).toBe('/backtesting')
     expect(window.location.hash).toBe('#/backtesting')
-    act(() => result.current.navigate('/research/publications'))
-    expect(window.location.hash).toBe('#/research/publications')
+    act(() => result.current.navigate('/data/mo-option-chain'))
+    expect(window.location.hash).toBe('#/data/mo-option-chain')
     act(() => {
       window.history.replaceState(null, '', '/hg-market-state-lab/#/data')
       window.dispatchEvent(new HashChangeEvent('hashchange'))
@@ -65,7 +66,7 @@ describe('canonical routes and runtime adapters', () => {
 
 it('shares the overview icon identity across both areas', () => {
   expect(workspaceRoutes.find(route => route.path === '/data')?.icon).toBe('overview')
-  expect(workspaceRoutes.find(route => route.path === '/research')?.icon).toBe('overview')
+  expect(workspaceRoutes.find(route => route.path === researchV2Path)?.icon).toBe('overview')
 })
 
 it('normalizes legacy Run deep links on mount and history without losing identity', () => {
@@ -88,8 +89,8 @@ it('normalizes legacy Run deep links on mount and history without losing identit
 })
 
 it('uses one overview icon and one instance icon across every visible route', () => {
-  const overviews = ['/data', '/research', '/backtesting', researchV2Path, futuresBasisStudyPath]
-  for (const route of workspaceRoutes.filter(route => route.sidebarVisible)) {
+  const overviews = ['/data', '/backtesting', researchV2Path, futuresBasisStudyPath]
+  for (const route of workspaceRoutes) {
     expect(route.icon).toBe(overviews.includes(route.path) ? 'overview' : 'instance')
   }
 })

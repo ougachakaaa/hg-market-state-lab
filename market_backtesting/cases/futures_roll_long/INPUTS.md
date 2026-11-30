@@ -139,11 +139,8 @@ The following use is required:
 Only the case strategy decides executions. Changes in a Slot's mapped contract
 do not trigger a roll by themselves.
 
-This is a symbol-level consumer grant in the repository and module authority, not a
-general permission to consume Research. If the W1 public facade cannot provide the
-required isolation, stop and report the boundary conflict; do not copy the Slot
-algorithm into W2. Current isolation is checked by the Backtesting architecture tests;
-WP3 must preserve that boundary.
+The grant covers the public Slot symbols above. Backtesting architecture tests
+verify the boundary, and the implementation uses the single algorithm owner.
 
 ## The synthetic `DailyUniverseEvidence` contract
 
@@ -183,8 +180,7 @@ Encode it deterministically using only public semantic field names:
   trailing newline and no NaN/Infinity;
 - SHA-256 lowercase hexadecimal of those bytes.
 
-This is a case-specific encoding, not a generic serializer framework. It does not
-reuse or reinterpret the W1 `futures_basis_inputs_v1` profile. Request identity and
+This is a case-specific encoding. Request identity and
 actual input identity are separate; changing a final fact or proof changes the
 fingerprint under the same request.
 
@@ -238,10 +234,9 @@ retry framework, date shift or alternate calendar is authorized.
 
 ## Decision context versus Close snapshot
 
-W2 synthetic `FuturesRollInput` retains sessions, W1 metadata, session Close facts,
+W2 synthetic `FuturesRollInput` retains sessions, public contract metadata, session Close facts,
 active-set evidence, explicit contract multiplier references and the underlying
-index Close series. W1 ContractMetadata has no multiplier; W2 associates it separately and
-never changes the W1 carrier. Multipliers are supplied, not guessed from product codes.
+index Close series. The public `ContractMetadata` has no multiplier. W2 associates it separately. Multipliers are supplied, not guessed from product codes.
 The adapter requires exact metadata-to-instrument identity associations; used contracts
 must match the entry multiplier.
 

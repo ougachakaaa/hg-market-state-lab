@@ -1,4 +1,4 @@
-"""Composed HTTP acceptance: real Auth, synthetic public Research query inputs only."""
+"""Composed HTTP acceptance: real Auth, synthetic public Snapshot query inputs only."""
 
 import asyncio
 import json
@@ -15,46 +15,24 @@ from fastapi.testclient import TestClient
 
 from data_snapshot.products import futures_calendar_spread as daily_product
 from http_support.auth import ORIGIN, authenticated_client
-from market_research.descriptive.cases import futures_calendar_spread as case
 from ui_http.app import create_app
-from ui_http.products.calendar_spread_relative_value.endpoint import (
-    get_historical_query,
-)
-from ui_http.products.calendar_spread_relative_value.schemas import HistoricalResponse
 from ui_http.products.futures_calendar_spread import transport
 from ui_http.products.futures_calendar_spread.endpoint import get_daily_execution, get_daily_query
 from ui_http.products.futures_calendar_spread.schemas import DailyResponse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "data_snapshot" / "tests"))
-from calendar_spread_fixtures import AFTER, DAY, Services, future  # noqa: E402
+from calendar_spread_fixtures import AFTER, DAY, Services  # noqa: E402
 
 DAILY = "/data/futures-calendar-spread"
 EXECUTION = DAILY + "/query"
 DAILY_BODY = {"product_code": "IM", "trade_date": DAY.isoformat()}
-HISTORY = "/research/calendar-spread-relative-value/query"
-BODY = {
-    "product_code": "IM",
-    "history_start": DAY.isoformat(),
-    "evaluation_date": AFTER.isoformat(),
-}
 QUERY = "?product_code=IM&trade_date=" + DAY.isoformat()
 
 
 def request_path(client, path):
     if path == DAILY:
         return client.get(DAILY + QUERY)
-    return client.post(path, json=BODY if path == HISTORY else DAILY_BODY)
-
-
-def historical(services, **kwargs):
-    return case.query_historical_relative_value(
-        services.product,
-        services.start,
-        services.end,
-        calendar_service=services,
-        futures_service=services,
-        **kwargs,
-    )
+    return client.post(path, json=DAILY_BODY)
 
 
 def daily(services):
@@ -70,16 +48,9 @@ def daily(services):
 def product():
     app = create_app()
     dq = Mock(side_effect=lambda code, day: daily(Services(day, day, code)))
-    hq = Mock(
-        side_effect=lambda code, start, end, **kw: historical(
-            Services(start, end, code),
-            **kw,
-        )
-    )
     app.dependency_overrides[get_daily_query] = lambda: dq
     app.dependency_overrides[get_daily_execution] = lambda: dq
-    app.dependency_overrides[get_historical_query] = lambda: hq
-    return app, authenticated_client(app), dq, hq
+    return app, authenticated_client(app), dq
 
 
 def error(response, status, kind, param=None):
@@ -92,7 +63,7 @@ def error(response, status, kind, param=None):
 
 
 def test_daily_six_pairs_metrics_identity_zero_and_cookie(product):
-    _, client, query, _ = product
+    _, client, query = product
     response = client.get(DAILY + QUERY)
     assert response.status_code == 200, response.text
     result = DailyResponse.model_validate_json(response.content)
@@ -131,7 +102,7 @@ def test_daily_six_pairs_metrics_identity_zero_and_cookie(product):
 
 @pytest.mark.parametrize("mode", ["closed", "empty", "excluded"])
 def test_daily_availability_is_200(product, mode):
-    _, client, query, _ = product
+    _, client, query = product
     day = date(2024, 10, 19) if mode == "closed" else DAY
     services = Services(day, day)
     if mode == "empty":
@@ -182,17 +153,17 @@ def test_daily_availability_is_200(product, mode):
     ],
 )
 def test_daily_closed_query_parsing(product, query, param):
-    _, client, dq, _ = product
+    _, client, dq = product
     error(client.get(DAILY + query), 400, "invalid_request", param)
     dq.assert_not_called()
 
 
 def test_get_body_and_chunked_request_bounds(product):
-    _, client, dq, hq = product
+    _, client, dq = product
     error(client.request("GET", DAILY + QUERY, content=b"{}"), 400, "invalid_request")
     error(
         client.post(
-            HISTORY,
+            EXECUTION,
             content=iter([b" " * 8192] * 3),
             headers={"Content-Type": "application/json"},
         ),
@@ -200,36 +171,6 @@ def test_get_body_and_chunked_request_bounds(product):
         "request_too_large",
     )
     dq.assert_not_called()
-    hq.assert_not_called()
-
-
-@pytest.mark.parametrize(
-    "change,param",
-    [
-        ({"product_code": 1}, "product_code"),
-        ({"product_code": "xx"}, "product_code"),
-        ({"history_start": "20241018"}, "history_start"),
-        ({"evaluation_date": "2024-10-21T00:00:00Z"}, "evaluation_date"),
-        ({"history_start": True}, "history_start"),
-        ({"metric": None}, "metric"),
-        ({"metric": "x"}, "metric"),
-        ({"histogram_edges": None}, "histogram_edges"),
-        ({"histogram_edges": [True, 1]}, "histogram_edges"),
-        ({"histogram_edges": ["0", 1]}, "histogram_edges"),
-        ({"histogram_edges": [0, float("inf")]}, None),
-        ({"unknown": 1}, None),
-    ],
-)
-def test_research_strict_wire(product, change, param):
-    _, client, _, query = product
-    # json.dumps deliberately exercises nonstandard Infinity on the wire.
-    response = client.post(
-        HISTORY,
-        content=json.dumps(BODY | change),
-        headers={"Content-Type": "application/json"},
-    )
-    error(response, 400, "invalid_request", param)
-    query.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -242,16 +183,15 @@ def test_research_strict_wire(product, change, param):
         (b'{"extra": {"x":1,"x":2}}', None),
     ],
 )
-@pytest.mark.parametrize("path", [HISTORY, EXECUTION])
-def test_research_duplicate_and_malformed_json(product, raw, param, path):
-    _, client, dq, hq = product
+def test_daily_execution_duplicate_and_malformed_json(product, raw, param):
+    _, client, dq = product
     error(
-        client.post(path, content=raw, headers={"Content-Type": "application/json"}),
+        client.post(EXECUTION, content=raw, headers={"Content-Type": "application/json"}),
         400,
         "invalid_request",
         param,
     )
-    hq.assert_not_called()
+
     dq.assert_not_called()
 
 
@@ -265,203 +205,24 @@ def test_research_duplicate_and_malformed_json(product, raw, param, path):
         {"Content-Type": "application/json", "Content-Encoding": "gzip"},
     ],
 )
-@pytest.mark.parametrize("path", [HISTORY, EXECUTION])
-def test_research_media_type(product, headers, path):
-    _, client, dq, query = product
-    error(client.post(path, content=json.dumps(BODY), headers=headers), 400, "invalid_request")
-    query.assert_not_called()
+def test_daily_execution_media_type(product, headers):
+    _, client, dq = product
+    error(client.post(EXECUTION, content=json.dumps(DAILY_BODY), headers=headers), 400, "invalid_request")
     dq.assert_not_called()
 
 
 @pytest.mark.parametrize("query", ["?bad=1", "?metric=x&metric=y", "?product_code=IM"])
-@pytest.mark.parametrize("path", [HISTORY, EXECUTION])
-def test_research_rejects_all_query_parameters(product, query, path):
-    _, client, dq, hq = product
+def test_daily_execution_rejects_all_query_parameters(product, query):
+    _, client, dq = product
     error(
-        client.post(path + query, json=BODY if path == HISTORY else DAILY_BODY),
+        client.post(EXECUTION + query, json=DAILY_BODY),
         400, "invalid_request",
     )
-    hq.assert_not_called()
+
     dq.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    "change",
-    [
-        {"history_start": AFTER.isoformat()},
-        {"history_start": "2024-10-22"},
-        {"histogram_edges": []},
-        {"histogram_edges": [0]},
-        {"histogram_edges": [1, 0]},
-        {"histogram_edges": [0, 0]},
-        {"evaluation_date": "9999-01-01", "history_start": "9998-12-31"},
-    ],
-)
-def test_public_business_validation(product, change):
-    _, client, _, _ = product
-    error(client.post(HISTORY, json=BODY | change), 400, "invalid_request")
-
-
-def rich_services():
-    services = Services(date(2024, 9, 2), AFTER)
-    rows = []
-    for session in services.calendar.records:
-        if not session.is_open:
-            continue
-        day = session.cal_date
-        months = (
-            ("202409", "202410", "202412", "202503")
-            if day <= date(2024, 9, 18)
-            else ("202410", "202411", "202412", "202503")
-            if day <= DAY
-            else ("202411", "202412", "202503", "202506")
-        )
-        rows.extend(
-            future(day, month, close)
-            for month, close in zip(
-                months,
-                (110.0, 100.0, 120.0, 110.0),
-                strict=True,
-            )
-        )
-    services.set_rows(rows)
-    return services
-
-
-def test_research_complete_time_series_and_statistics(product):
-    _, client, _, query = product
-    services = rich_services()
-    business = historical(services, histogram_edges=[-0.01, 0, 0.01])
-    query.side_effect = None
-    query.return_value = business
-    request = BODY | {
-        "history_start": services.start.isoformat(),
-        "histogram_edges": [-0.01, 0, 0.01],
-    }
-    response = client.post(
-        HISTORY,
-        content=json.dumps(request),
-        headers={"Content-Type": 'application/json; charset="UTF-8"'},
-    )
-    assert response.status_code == 200, response.text
-    dto = HistoricalResponse.model_validate_json(response.content)
-    assert response.headers["cache-control"] == "no-store" and "set-cookie" in response.headers
-    assert len(dto.pairs) == 6
-    assert len(dto.current_day.observations) == 6
-    assert dto.request.metric == dto.metric == "annualized_spread_ratio"
-    assert dto.unit == "decimal_ratio"
-    assert dto.historical_accounting.valid_count == 210
-    assert len(dto.historical_days) == (AFTER - services.start).days
-    for wire, original in zip(dto.pairs, business.pairs, strict=True):
-        points = original.distributions[-1].samples
-        assert len(wire.samples) == 35
-        assert [p.trade_date for p in wire.samples] == sorted(p.trade_date for p in points)
-        if wire.near_slot == "M0":
-            assert len({p.near.contract_code for p in wire.samples}) > 1
-        for sample, point in zip(wire.samples, points, strict=True):
-            assert sample.metric.value == point.metric.value
-            assert sample.near.contract_code == point.observation.near.contract_code
-            assert sample.far.delist_date == point.observation.far.delist_date
-            assert sample.expiry_stage == point.observation.expiry_stage
-        assert [d.stage for d in wire.distributions] == ["0_7", "8_21", "22_plus", "all_stages"]
-        for dist, source in zip(wire.distributions, original.distributions, strict=True):
-            assert dist.sample_dates == source.sample_dates
-            assert dist.candidate_dates == source.candidate_dates
-            assert dist.sample_count == source.sample_count
-            if source.quantile:
-                assert (
-                    dist.quantile.result.points_and_values
-                    == source.quantile.result.points_and_values
-                )
-                assert dist.quantile.spec.points == source.quantile.spec.points
-                assert (
-                    dist.histogram.result.underflow_count == source.histogram.result.underflow_count
-                )
-                assert (
-                    dist.histogram.result.overflow_count == source.histogram.result.overflow_count
-                )
-                assert len(dist.histogram.result.bins) == 2
-        for assessment, source in (
-            (wire.matching_stage, original.matching_stage),
-            (wire.all_stages, original.all_stages),
-        ):
-            assert assessment.distribution_stage == source.distribution.stage
-            rank = assessment.percentile.result
-            expected = source.percentile.result
-            assert rank.estimator == "midrank_v1" and rank.sample_count == expected.sample_count
-            for point, target in zip(rank.query_results, expected.query_results, strict=True):
-                assert point.percentile == target.percentile
-                assert 0 <= point.percentile <= 1
-                assert (
-                    point.less_count + point.equal_count + point.greater_count == rank.sample_count
-                )
-    assert not any(
-        s in response.text
-        for s in (
-            "numeric_sample",
-            "source_export_ref",
-            "futures_export",
-            "observation_set",
-        )
-    )
-
-
-@pytest.mark.parametrize("mode", ["empty_history", "small", "closed", "empty_current", "excluded"])
-def test_research_availability_and_nulls(product, mode):
-    _, client, _, query = product
-    end = date(2024, 10, 20) if mode == "closed" else AFTER
-    services = Services(DAY, end)
-    if mode in ("empty_history", "empty_current"):
-        services.set_rows(
-            row
-            for row in services.futures.records
-            if (row.trade_date == end if mode == "empty_history" else row.trade_date < end)
-        )
-    if mode == "excluded":
-        services.set_rows(
-            replace(row, close=0.0)
-            if row.trade_date == end and row.delivery_month == "202411"
-            else row
-            for row in services.futures.records
-        )
-    query.side_effect = None
-    query.return_value = historical(services, histogram_edges=[-1, 0, 1])
-    response = client.post(
-        HISTORY,
-        json=BODY
-        | {
-            "evaluation_date": end.isoformat(),
-            "histogram_edges": [-1, 0, 1],
-        },
-    )
-    assert response.status_code == 200, response.text
-    dto = HistoricalResponse.model_validate_json(response.content)
-    assessment = dto.pairs[0].all_stages
-    if mode == "empty_history":
-        assert assessment.status == "empty_sample" and assessment.percentile is None
-        assert dto.pairs[0].samples == ()
-    elif mode == "small":
-        assert assessment.status == "small_sample" and assessment.warnings
-        assert assessment.percentile.result.sample_count == 1
-        matching = dto.pairs[0].matching_stage
-        assert matching.status == "empty_sample" and matching.percentile is None
-        assert matching.distribution_stage == dto.current_day.observations[0].expiry_stage
-        zero = dto.pairs[2].all_stages.percentile.result.query_results[0]
-        assert zero.query == 0 and zero.percentile == 0.5
-    else:
-        assert assessment.status == "not_applicable" and assessment.percentile is None
-        assert dto.pairs[0].samples
-        assert (
-            assessment.reason
-            == {
-                "closed": "non_trading_day",
-                "empty_current": "no_active_contract",
-                "excluded": "nonpositive_close",
-            }[mode]
-        )
-
-
-@pytest.mark.parametrize("path", [DAILY, EXECUTION, HISTORY])
+@pytest.mark.parametrize("path", [DAILY, EXECUTION])
 @pytest.mark.parametrize(
     "category,status",
     [
@@ -475,10 +236,8 @@ def test_research_availability_and_nulls(product, mode):
     ],
 )
 def test_classified_errors_safe_and_no_renewal(product, path, category, status):
-    _, client, dq, hq = product
-    query = dq if path != HISTORY else hq
-    owner = case if path == HISTORY else daily_product
-    query.side_effect = owner.CalendarSpreadQueryError(
+    _, client, query = product
+    query.side_effect = daily_product.CalendarSpreadQueryError(
         category,
         "/private/db.sqlite",
         "secret",
@@ -490,19 +249,12 @@ def test_classified_errors_safe_and_no_renewal(product, path, category, status):
 
 
 def test_auth_precedes_parsing_dependencies_and_same_origin(product):
-    app, client, dq, hq = product
+    app, client, dq = product
     deps = Mock(side_effect=AssertionError("Anonymous dependency"))
     app.dependency_overrides[get_daily_query] = deps
-    app.dependency_overrides[get_historical_query] = deps
     app.dependency_overrides[get_daily_execution] = deps
     anonymous = TestClient(app, base_url=ORIGIN)
     error(anonymous.request("GET", DAILY + "?bad=1", content=b"{"), 401, "authentication_required")
-    error(anonymous.post(HISTORY, content=b"{"), 401, "authentication_required")
-    error(
-        client.post(HISTORY, content=b"{", headers={"Origin": "https://evil"}),
-        403,
-        "origin_forbidden",
-    )
     error(anonymous.post(EXECUTION, content=b"{"), 401, "authentication_required")
     error(
         client.post(EXECUTION, json=DAILY_BODY, headers={"Origin": "https://evil"}),
@@ -510,18 +262,16 @@ def test_auth_precedes_parsing_dependencies_and_same_origin(product):
     )
     deps.assert_not_called()
     dq.assert_not_called()
-    hq.assert_not_called()
 
 
 def test_typed_composed_openapi_business_422_and_other_operations(product):
-    app, client, _, _ = product
+    app, client, _ = product
     response = client.get("/openapi.json")
     assert response.status_code == 200
     doc = response.json()
     for path, method, op, schema in (
         (DAILY, "get", "query_futures_calendar_spread", "DailyResponse"),
         (EXECUTION, "post", "execute_futures_calendar_spread", "DailyResponse"),
-        (HISTORY, "post", "query_calendar_spread_relative_value", "HistoricalResponse"),
     ):
         operation = doc["paths"][path][method]
         assert operation["operationId"] == op
@@ -536,9 +286,6 @@ def test_typed_composed_openapi_business_422_and_other_operations(product):
             "ErrorResponse"
             in operation["responses"]["422"]["content"]["application/json"]["schema"]["$ref"]
         )
-    assert doc["paths"][HISTORY]["post"]["requestBody"]["content"]["application/json"]["schema"][
-        "$ref"
-    ].endswith("/HistoricalRequest")
     params = doc["paths"][DAILY]["get"]["parameters"]
     assert {p["name"] for p in params} == {"product_code", "trade_date"}
     assert all(p["required"] for p in params)
@@ -551,7 +298,6 @@ def test_typed_composed_openapi_business_422_and_other_operations(product):
     assert business_422 == {
         (DAILY, "get"): {"$ref": "#/components/schemas/DailyErrorResponse"},
         (EXECUTION, "post"): {"$ref": "#/components/schemas/DailyErrorResponse"},
-        (HISTORY, "post"): {"$ref": "#/components/schemas/HistoricalErrorResponse"},
         ("/research/v2/futures-basis/annualized-basis-distribution", "post"): {
             "$ref": "#/components/schemas/AnnualizedBasisDistributionErrorResponse",
         },
@@ -561,30 +307,16 @@ def test_typed_composed_openapi_business_422_and_other_operations(product):
 
 
 def test_limits_and_no_partial_200(product, monkeypatch):
-    _, client, dq, hq = product
-    error(
-        client.post(HISTORY, json=BODY | {"history_start": "2000-01-01"}),
-        413,
-        "request_too_large",
-        "history_start",
-    )
-    error(
-        client.post(HISTORY, json=BODY | {"histogram_edges": list(range(129))}),
-        413,
-        "request_too_large",
-        "histogram_edges",
-    )
-    hq.assert_not_called()
+    _, client, dq = product
     monkeypatch.setattr(transport, "MAX_RESPONSE_BYTES", 100)
     error(client.get(DAILY + QUERY), 413, "response_too_large")
     assert dq.call_count == 1
 
 
-@pytest.mark.parametrize("path", [DAILY, EXECUTION, HISTORY])
+@pytest.mark.parametrize("path", [DAILY, EXECUTION])
 @pytest.mark.parametrize("nonfinite", [float("nan"), float("inf"), float("-inf")])
 def test_unexpected_and_nonfinite_projection_is_atomic(product, path, nonfinite):
-    _, client, dq, hq = product
-    query = dq if path != HISTORY else hq
+    _, client, query = product
     query.side_effect = RuntimeError("/private/db.sqlite secret")
 
     def request():
@@ -592,9 +324,9 @@ def test_unexpected_and_nonfinite_projection_is_atomic(product, path, nonfinite)
 
     error(request(), 500, "internal_error")
     query.side_effect = None
-    services = Services() if path != HISTORY else Services(DAY, AFTER)
-    original = daily(services) if path != HISTORY else historical(services)
-    day = original.day if path != HISTORY else original.current_day
+    services = Services()
+    original = daily(services)
+    day = original.day
     observation = day.observations[0]
     metrics = replace(
         observation.metrics,
@@ -613,12 +345,12 @@ def test_unexpected_and_nonfinite_projection_is_atomic(product, path, nonfinite)
     error(request(), 500, "internal_error")
 
 
-def test_workers_hold_capacity_through_serialization_and_free_after_failure(product, monkeypatch):
-    app, client, _, hq = product
+def test_workers_hold_capacity_through_serialization_and_free_after_failure(product):
+    app, client, dq = product
     entered = threading.Barrier(3)
     release = threading.Event()
     thread_ids = []
-    business = historical(Services(DAY, AFTER))
+    business = daily(Services())
 
     @app.get("/test-event-loop")
     async def event_loop():
@@ -633,37 +365,36 @@ def test_workers_hold_capacity_through_serialization_and_free_after_failure(prod
         assert release.wait(timeout=10)
         return business
 
-    hq.side_effect = slow
+    dq.side_effect = slow
     with ThreadPoolExecutor(max_workers=2) as pool:
-        pending = [pool.submit(client.post, HISTORY, json=BODY) for _ in range(2)]
+        pending = [pool.submit(client.post, EXECUTION, json=DAILY_BODY) for _ in range(2)]
         try:
             entered.wait(timeout=10)
-            error(client.post(HISTORY, json=BODY), 503, "transport_busy")
+            error(client.post(EXECUTION, json=DAILY_BODY), 503, "transport_busy")
             # Another application shares the same capacity.
             other = create_app()
-            other.dependency_overrides[get_historical_query] = lambda: hq
+            other.dependency_overrides[get_daily_execution] = lambda: dq
             second_client = TestClient(other, base_url=ORIGIN, headers={"Origin": ORIGIN})
             second_client.cookies.update(client.cookies)
-            error(second_client.post(HISTORY, json=BODY), 503, "transport_busy")
+            error(second_client.post(EXECUTION, json=DAILY_BODY), 503, "transport_busy")
             assert client.get("/test-event-loop").json()["thread"] not in thread_ids
         finally:
             release.set()
         assert all(p.result(timeout=10).status_code == 200 for p in pending)
-    hq.side_effect = RuntimeError("private")
-    error(client.post(HISTORY, json=BODY), 500, "internal_error")
-    hq.side_effect = None
-    hq.return_value = business
-    assert client.post(HISTORY, json=BODY).status_code == 200
+    dq.side_effect = RuntimeError("private")
+    error(client.post(EXECUTION, json=DAILY_BODY), 500, "internal_error")
+    dq.side_effect = None
+    dq.return_value = business
+    assert client.post(EXECUTION, json=DAILY_BODY).status_code == 200
 
 
-@pytest.mark.parametrize("path", [DAILY, EXECUTION, HISTORY])
+@pytest.mark.parametrize("path", [DAILY, EXECUTION])
 def test_lossless_finite_projection_and_only_auth_storage(product, path, tmp_path):
-    app, client, dq, hq = product
+    app, client, query = product
     assert get_daily_query() is daily_product.query_daily_spreads
-    assert get_historical_query() is case.execute_historical_relative_value
     assert get_daily_execution() is daily_product.execute_daily_spreads
-    business = daily(Services()) if path != HISTORY else historical(Services(DAY, AFTER))
-    original_day = business.day if path != HISTORY else business.current_day
+    business = daily(Services())
+    original_day = business.day
     original = original_day.observations[0]
     values = (-0.0, 1.2345678901234567, 1.7976931348623157e308)
     metrics = replace(
@@ -683,12 +414,10 @@ def test_lossless_finite_projection_and_only_auth_storage(product, path, tmp_pat
             days=(*business.observation_set.days[:-1], day),
         ),
     )
-    query = dq if path != HISTORY else hq
     query.side_effect = None
     query.return_value = business
     # DI returns a completed public Result: no service construction, acquisition,
     # observation construction or numerical call is necessary in the adapter.
-    from market_research.descriptive.cases.futures_calendar_spread import queries
     from market_statistics import api
 
     with pytest.MonkeyPatch.context() as patch:
@@ -696,14 +425,12 @@ def test_lossless_finite_projection_and_only_auth_storage(product, path, tmp_pat
         def forbidden(*args, **kwargs):
             pytest.fail("HTTP attempted business computation or source access")
 
-        patch.setattr(queries, "prepare_inputs", forbidden)
-        patch.setattr(queries, "construct_observations", forbidden)
         patch.setattr(daily_product.queries, "prepare_inputs", forbidden)
         patch.setattr(daily_product.queries, "construct_spread_days", forbidden)
         patch.setattr(api, "compute", forbidden)
         response = request_path(client, path)
     assert response.status_code == 200, response.text
-    result_day = response.json()["day" if path != HISTORY else "current_day"]
+    result_day = response.json()["day"]
     projected = result_day["observations"][0]["metrics"]
     actual = tuple(
         projected[name]["value"]
@@ -715,13 +442,13 @@ def test_lossless_finite_projection_and_only_auth_storage(product, path, tmp_pat
     )
     assert actual == values
     assert "-0.0" in response.text
-    # Conftest configures isolated auth, Basis and Backtesting roots under tmp_path.
+    # Conftest configures isolated Auth and Backtesting roots under tmp_path.
     # These read-only requests create only the actual Auth DB, no Run/persistence.
     assert {p.name for p in tmp_path.iterdir()} == {"http-auth.sqlite3"}
 
 
 def test_capacity_includes_projection_encoding(product, monkeypatch):
-    _, client, dq, _ = product
+    _, client, dq = product
     entered = threading.Event()
     release = threading.Event()
     original_dump = DailyResponse.model_dump
@@ -744,11 +471,11 @@ def test_capacity_includes_projection_encoding(product, monkeypatch):
         assert pending.result(timeout=10).status_code == 200
 
 
-@pytest.mark.parametrize("path", [DAILY, EXECUTION, HISTORY])
+@pytest.mark.parametrize("path", [DAILY, EXECUTION])
 def test_incomplete_business_projection_cannot_return_200(product, path):
-    _, client, dq, hq = product
-    business = daily(Services()) if path != HISTORY else historical(Services(DAY, AFTER))
-    day = business.day if path != HISTORY else business.current_day
+    _, client, query = product
+    business = daily(Services())
+    day = business.day
     broken = replace(
         business,
         observation_set=replace(
@@ -759,14 +486,13 @@ def test_incomplete_business_projection_cannot_return_200(product, path):
             ),
         ),
     )
-    query = dq if path != HISTORY else hq
     query.side_effect = None
     query.return_value = broken
     response = request_path(client, path)
     error(response, 500, "internal_error")
 
 
-@pytest.mark.parametrize("path", [DAILY, EXECUTION, HISTORY])
+@pytest.mark.parametrize("path", [DAILY, EXECUTION])
 @pytest.mark.parametrize("reason,kind,status", [
     ("cache_incomplete", "incomplete_inputs", 409),
     ("final_export_incomplete", "incomplete_inputs", 409),
@@ -778,10 +504,8 @@ def test_incomplete_business_projection_cannot_return_200(product, path):
     ("upstream_request_rejected", "input_contract_error", 502),
 ])
 def test_reason_projection(product, path, reason, kind, status):
-    _, client, dq, hq = product
-    query = hq if path == HISTORY else dq
-    owner = case if path == HISTORY else daily_product
-    query.side_effect = owner.CalendarSpreadQueryError(
+    _, client, query = product
+    query.side_effect = daily_product.CalendarSpreadQueryError(
         kind, "input_preparation", "secret", "/private/db.sqlite secret", reason_code=reason,
     )
     response = request_path(client, path)
@@ -795,7 +519,7 @@ def test_reason_projection(product, path, reason, kind, status):
     ("transport_busy", None), ("unknown", None), ("invalid_request", "malformed_export"),
 ])
 def test_unknown_failure_contract_is_internal(product, kind, reason):
-    _, client, dq, _ = product
+    _, client, dq = product
     dq.side_effect = daily_product.CalendarSpreadQueryError(
         kind, "secret", "secret", "/private/db.sqlite secret", reason_code=reason,
     )
@@ -812,14 +536,14 @@ def test_unknown_failure_contract_is_internal(product, kind, reason):
     DAILY_BODY | {"trade_date": "2024-10-18T00:00:00"},
 ])
 def test_daily_execution_strict_body(product, body):
-    _, client, dq, _ = product
+    _, client, dq = product
     response = client.post(EXECUTION, json=body)
     assert response.status_code == 400
     dq.assert_not_called()
 
 
 def test_daily_read_and_execution_dependencies_are_independent(product):
-    app, client, dq, _ = product
+    app, client, dq = product
     result = daily_product.execute_daily_spreads(
         "IM", DAY, calendar_service=Services(), futures_service=Services(),
     )
@@ -838,7 +562,7 @@ def test_daily_read_and_execution_dependencies_are_independent(product):
 def test_cancelled_requests_hold_shared_capacity(product):
     import httpx
 
-    app, client, dq, hq = product
+    app, client, dq = product
     entered = threading.Barrier(3)
     release = threading.Event()
     completed = threading.Event()
@@ -872,9 +596,9 @@ def test_cancelled_requests_hold_shared_capacity(product):
                 for task in tasks:
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
-                error(await caller.post(HISTORY, json=BODY), 503, "transport_busy")
+                error(await caller.get(DAILY + QUERY), 503, "transport_busy")
                 error(await caller.post(EXECUTION, json=DAILY_BODY), 503, "transport_busy")
-                hq.assert_not_called()
+
             finally:
                 release.set()
                 assert await asyncio.to_thread(completed.wait, 10)
@@ -884,32 +608,15 @@ def test_cancelled_requests_hold_shared_capacity(product):
                     break
                 await asyncio.sleep(0.01)
             assert transport._CAPACITY._value == 2
-            assert (await caller.post(HISTORY, json=BODY)).status_code == 200
+            dq.side_effect = None
+            dq.return_value = business
+            assert (await caller.get(DAILY + QUERY)).status_code == 200
 
     asyncio.run(scenario())
 
 
-def test_historical_execution_preserves_complete_result_and_analysis_identity(product):
-    _, client, _, hq = product
-    services = Services(DAY, AFTER)
-    result = case.execute_historical_relative_value(
-        "IM", DAY, AFTER, calendar_service=services, futures_service=services,
-    )
-    from ui_http.products.calendar_spread_relative_value.projection import historical_response
-
-    hq.side_effect = None
-    hq.return_value = result
-    response = client.post(HISTORY, json=BODY)
-    assert response.status_code == 200, response.text
-    assert response.json() == historical_response(result).model_dump(mode="json")
-    assert response.json()["request"]["operation"] == "query_historical_relative_value"
-    hq.assert_called_once_with(
-        "IM", DAY, AFTER, metric="annualized_spread_ratio", histogram_edges=None,
-    )
-
-
 def test_daily_execution_streamed_body_and_response_bounds(product, monkeypatch):
-    _, client, dq, _ = product
+    _, client, dq = product
     error(client.post(
         EXECUTION, content=iter([b" " * 8192] * 3),
         headers={"Content-Type": "application/json"},
@@ -936,7 +643,7 @@ def test_daily_execution_streamed_body_and_response_bounds(product, monkeypatch)
 def test_daily_reference_projection_all_states(
     product, path, availability, reason, category, close,
 ):
-    _, client, query, _ = product
+    _, client, query = product
     original = daily(Services())
     reference = daily_product.DailyUnderlyingIndexReference(
         "000852.SH", DAY, close, availability, reason, category,
@@ -1004,7 +711,7 @@ def test_daily_reference_rejects_bad_association_and_states(field, value):
 def test_online_reference_defects_cannot_be_200(product, path, defect):
     from types import SimpleNamespace
 
-    _, client, query, _ = product
+    _, client, query = product
     result = daily(Services())
     if defect == "null":
         result = replace(result, underlying_index=None)
@@ -1022,7 +729,7 @@ def test_online_reference_defects_cannot_be_200(product, path, defect):
     error(request_path(client, path), 500, "internal_error")
 
 
-def test_daily_reference_openapi_omission_non_null_and_historical_unchanged():
+def test_daily_reference_openapi_omission_and_non_null():
     schemas = create_app().openapi()["components"]["schemas"]
     daily_schema = next(v for v in schemas.values() if v.get("title") == "DailyResponse")
     assert "underlying_index" not in daily_schema["required"]
@@ -1033,16 +740,13 @@ def test_daily_reference_openapi_omission_non_null_and_historical_unchanged():
     assert set(reference["required"]) == {
         "index_code", "trade_date", "close", "availability", "reason_code", "failure_category",
     }
-    for schema in schemas.values():
-        if schema.get("title") in {"HistoricalResponse", "Day", "DaySummary"}:
-            assert "underlying_index" not in schema["properties"]
 
 
 @pytest.mark.parametrize("path", [DAILY, EXECUTION])
 def test_formal_reference_acquisition_permissions(product, path):
     from test_calendar_spread_daily_index import ReferenceServices
 
-    _, client, query, _ = product
+    _, client, query = product
     fake = ReferenceServices(cold=("sse", "index"))
     query.side_effect = lambda code, day: fake.run(execution=path == EXECUTION)
     response = request_path(client, path)
@@ -1061,7 +765,7 @@ def test_formal_reference_acquisition_permissions(product, path):
 def test_daily_spot_online_projection_and_internal_evidence_boundary(product, path):
     from test_calendar_spread_daily_index import ReferenceServices
 
-    _, client, query, _ = product
+    _, client, query = product
     result = ReferenceServices().run()
     query.side_effect = None
     query.return_value = result

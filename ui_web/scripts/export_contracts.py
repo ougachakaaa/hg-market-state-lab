@@ -104,31 +104,6 @@ def create_auth_app() -> FastAPI:
     })
 
 
-def create_research_app() -> FastAPI:
-    return create_projection({
-        "/research/publications",
-        "/research/publications/{publication_id}",
-        "/research/publications/{publication_id}/analyses/{analysis_id}",
-        "/research/publications/{publication_id}/views/{view_id}",
-    })
-
-
-def create_research_catalog_app() -> FastAPI:
-    return create_projection({
-        "/research/capabilities",
-        "/research/capabilities/{id}",
-    })
-
-
-def create_futures_basis_app() -> FastAPI:
-    return create_projection({
-        "/research/futures-basis/preflight",
-        "/research/futures-basis/runs",
-        "/research/futures-basis/runs/{run_id}",
-        "/research/futures-basis/runs/{run_id}/report",
-    })
-
-
 def create_backtesting_app() -> FastAPI:
     return create_projection({
         "/backtesting/futures-roll/preflight",
@@ -144,10 +119,6 @@ def create_calendar_spread_daily_app() -> FastAPI:
     })
 
 
-def create_calendar_spread_relative_value_app() -> FastAPI:
-    return create_projection({"/research/calendar-spread-relative-value/query"})
-
-
 def create_annualized_basis_distribution_app() -> FastAPI:
     path = "/research/v2/futures-basis/annualized-basis-distribution"
     return create_projection({path, path + "/metadata"})
@@ -158,32 +129,15 @@ CONTRACTS: tuple[tuple[str, Callable[[], FastAPI], Path], ...] = (
      WEB_UI_ROOT / "src/features/annualized_basis_distribution/api/annualizedBasis.openapi.json"),
     ("Futures Calendar Spread", create_calendar_spread_daily_app,
      WEB_UI_ROOT / "src/features/futures_calendar_spread/api/calendarSpread.openapi.json"),
-    ("Calendar Spread Relative Value", create_calendar_spread_relative_value_app,
-     WEB_UI_ROOT / "src/features/calendar_spread_relative_value/api/relativeValue.openapi.json"),
     (
         "Backtesting",
         create_backtesting_app,
         WEB_UI_ROOT / "src/features/backtesting/api/backtesting.openapi.json",
     ),
     (
-        "Futures Basis Research",
-        create_futures_basis_app,
-        WEB_UI_ROOT / "src/features/futures_basis_research/api/futuresBasis.openapi.json",
-    ),
-    (
         "Application Authentication",
         create_auth_app,
         WEB_UI_ROOT / "src/app/auth/api/auth.openapi.json",
-    ),
-    (
-        "Research Publication",
-        create_research_app,
-        WEB_UI_ROOT / "src/features/research_explorer/api/research.openapi.json",
-    ),
-    (
-        "Research Catalog",
-        create_research_catalog_app,
-        WEB_UI_ROOT / "src/features/research_catalog/api/catalog.openapi.json",
     ),
     (
         "MO Option Chain",

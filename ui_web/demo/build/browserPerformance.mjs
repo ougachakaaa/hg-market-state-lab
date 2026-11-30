@@ -7,7 +7,7 @@ import { chromium } from 'playwright'
 import { previewDemo } from './preview.mjs'
 import { assertRouteResult } from './browserAcceptance.mjs'
 
-export async function measurePerformance(outputRoot, evidenceRoot, initialRoute = '/research') {
+export async function measurePerformance(outputRoot, evidenceRoot, initialRoute = '/data') {
   const server = await previewDemo(0, { outputRoot })
   let browser
   try {
@@ -57,11 +57,10 @@ export async function measurePerformance(outputRoot, evidenceRoot, initialRoute 
         requests: [...requests], ...timings })
     }
     const navigate = route => page.evaluate(route => { location.hash = '#' + route }, route)
-    assert.ok(['/data', '/research'].includes(initialRoute))
-    await step('cold-' + (initialRoute === '/data' ? 'data' : 'research') + '-overview', () => page.goto(base + '#' + initialRoute), initialRoute)
-    if (initialRoute === '/research') await step('data-overview', () => navigate('/data'), '/data')
-    await step('research-overview', () => navigate('/research'), '/research')
-    await step('open-basis', () => navigate('/research/futures-basis'), '/research/futures-basis')
+    assert.ok(['/data', '/backtesting'].includes(initialRoute))
+    await step('cold-overview', () => page.goto(base + '#' + initialRoute), initialRoute)
+    if (initialRoute !== '/data') await step('data-overview', () => navigate('/data'), '/data')
+    await step('open-daily-spread', () => navigate('/data/futures-calendar-spread'), '/data/futures-calendar-spread')
     await step('open-M1', () => navigate('/backtesting/futures-roll-long'), '/backtesting/futures-roll-long')
     await step('select-Q1', async () => {
       await page.getByRole('combobox', { name: '已计算策略结果' }).click()
@@ -69,8 +68,8 @@ export async function measurePerformance(outputRoot, evidenceRoot, initialRoute 
       const q1 = await import('../bundles/expiry_to_Q1_v1.json', { with: { type: 'json' } })
       await page.getByTestId('backtest-result').getByText((q1.default.result.summary.gross_return * 100).toFixed(1) + '%', { exact: true }).waitFor()
     }, '/backtesting/futures-roll-long')
-    await step('return-basis', () => navigate('/research/futures-basis'), '/research/futures-basis')
-    await step('return-research-overview', () => navigate('/research'), '/research')
+    await step('return-daily-spread', () => navigate('/data/futures-calendar-spread'), '/data/futures-calendar-spread')
+    await step('return-data-overview', () => navigate('/data'), '/data')
     const evidence = { browser: browser.version(), viewport: '1440x1000', network: 'loopback, no throttling or interception',
       cache: 'fresh browser context then same-document navigation; HTTP cache enabled',
       sizes: 'Resource Timing transferSize includes HTTP overhead; encoded/decoded body sizes exclude headers. Identity encoding is uncompressed. File gzip estimates are not network transfers.',

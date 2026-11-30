@@ -26,7 +26,7 @@ Kernel 只在完整目标确定后协调缓存与执行；Dataset 拥有事实�
 
 ## 1. Ownership 与 persistence boundary
 
-DataLake = **Shared Kernel + Autonomous Datasets + Provider Infrastructure**。Kernel 提供通用领域模型、Application Use Cases、Outbound Ports 与持久化机制；Dataset 是拥有独立事实语义的自治领域边界，通过 Composition 发布自己的 Public Application Service；Provider 提供跨 Dataset 的外部请求执行能力。具体 DataSet 持久缓存并管理来自外部 Source 的 reusable source facts；persistence 是可重建 cache，不维护 schema migration。DataLake 不拥有 Snapshot Product semantics、Preparation、analysis-ready computation、Research、Modeling、HTTP 或 UI，也不接管 Snapshot 产品已声明的 Raw Artifact。Research / Snapshot consumers 只经已发布 public boundary 接入。V1 的 Research 选择与调用权限由 [V1 Research UPSTREAM](../market_research/UPSTREAM.md) 拥有。[V2](../market_research_v2/ARCHITECTURE.md) 在各 Case 声明所选 Dataset 与公共操作。
+DataLake = **Shared Kernel + Autonomous Datasets + Provider Infrastructure**。Kernel 提供通用领域模型、Application Use Cases、Outbound Ports 与持久化机制；Dataset 是拥有独立事实语义的自治领域边界，通过 Composition 发布自己的 Public Application Service；Provider 提供跨 Dataset 的外部请求执行能力。具体 DataSet 持久缓存并管理来自外部 Source 的 reusable source facts；persistence 是可重建 cache，不维护 schema migration。DataLake 不拥有 Snapshot Product semantics、Preparation、analysis-ready computation、Research、Modeling、HTTP 或 UI，也不接管 Snapshot 产品已声明的 Raw Artifact。Research / Snapshot consumers 只经已发布 public boundary 接入。[V2](../market_research_v2/ARCHITECTURE.md) 在各 Case 声明所选 Dataset 与公共操作。
 
 ```text
 DataLake

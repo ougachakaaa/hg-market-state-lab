@@ -9,11 +9,10 @@ try {
  let requests = 0
  page.on('request', r => { if (/fetch|xhr/.test(r.resourceType())) requests++ })
  const base = `http://127.0.0.1:${server.httpServer.address().port}/hg-market-state-lab/`
- for (const [route, count] of [['research/futures-basis', 3], ['backtesting/futures-roll-long', 2]]) {
+ for (const [route, count] of [['backtesting/futures-roll-long', 2]]) {
   await page.goto(base + '#/' + route)
   await page.locator('.nsewdrag').first().waitFor()
-  if (count === 3) await page.waitForFunction(() => document.querySelectorAll('section[aria-label="Date events"]').length === 3)
-  const plots = count === 3 ? page.locator('[data-testid="history-charts"] .js-plotly-plot') : page.locator('.js-plotly-plot')
+  const plots = page.locator('.js-plotly-plot')
   const markers = () => plots.evaluateAll(els => els.map(el => ({ shapes: el.layout.shapes, annotations: el.layout.annotations, data: el.data })))
   const before = await markers()
   await verifyDateEvents(page, count)

@@ -4,15 +4,6 @@ Start agents at [AGENTS.md](AGENTS.md). [Architecture](ARCHITECTURE.md) routes t
 canonical Task / Run / Gate / storage contracts. This guide supplies usage only.
 Approved Tasks enter through the [Task catalog](tasks/README.md).
 
-**Historical Return Observation status:** its Task-local recorders implement
-G1, G3, G4 and G5, and deterministic fixture acceptance remains supported. A fresh
-end-to-end run of that Task against the current backend is blocked at G1 because repository
-HTTP now requires authentication while Task V1's readiness and discovery contracts are
-anonymous.
-Existing Runs and retained results remain readable historical evidence. See the
-[Task compatibility entry](tasks/historical_return_observation/ARCHITECTURE.md#current-operational-compatibility)
-before attempting that Task. Do not bypass authentication.
-
 **Futures Basis Monitor status:** its G2 Task-local runtime and deterministic tests
 are implemented; live acceptance has not been performed. Follow its
 [Task entry](tasks/equity_index_futures_basis_monitor/ARCHITECTURE.md) for the separate

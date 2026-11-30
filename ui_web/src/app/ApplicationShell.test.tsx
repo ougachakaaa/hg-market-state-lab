@@ -8,17 +8,18 @@ afterEach(cleanup)
 it('orders areas and directly exposes implemented studies with selection and collapse', () => {
   const navigate = vi.fn()
   const { container, rerender } = render(<AppUiProvider>
-    <ApplicationShell strategies={strategyRoutesFixture} path="/research/futures-basis" href={path => path} navigate={navigate}
+    <ApplicationShell strategies={strategyRoutesFixture} path="/research/v2/futures-basis/annualized-basis-distribution" href={path => path} navigate={navigate}
       header={null}>Study</ApplicationShell>
   </AppUiProvider>)
   const menu = screen.getByRole('menu', { name: '业务导航' })
   expect([...menu.children].map(item => item.textContent)).toEqual([
-    '策略', expect.stringContaining('日常数据'), expect.stringContaining('研究'), expect.stringContaining('回测'),
+    '日常数据', expect.stringContaining('研究 V2'), '回测', '策略',
   ])
-  expect(container.querySelector('.ant-menu-item-selected')?.textContent).toBe('历史基差研究')
-  expect(screen.queryByText('DESCRIPTIVE RESEARCH')).toBeNull()
+  expect(container.querySelector('.ant-menu-item-selected')?.textContent).toBe('Annualized Basis Distribution')
+  expect(screen.getByRole('link', { name: '研究 V2' }).getAttribute('href')).toBe('/research/v2')
+  expect(screen.getByRole('link', { name: 'Futures Basis' }).getAttribute('href')).toBe('/research/v2/futures-basis')
   fireEvent.click(screen.getByRole('link', { name: '研究总览' }))
-  expect(navigate).toHaveBeenCalledWith('/research')
+  expect(navigate).toHaveBeenCalledWith('/research/v2')
   fireEvent.click(screen.getByRole('button', { name: '折叠导航' }))
   expect(screen.getByRole('button', { name: '展开导航' }).getAttribute('aria-expanded')).toBe('false')
   fireEvent.click(screen.getByRole('button', { name: '展开导航' }))
@@ -30,23 +31,21 @@ it('orders areas and directly exposes implemented studies with selection and col
 it('composes arbitrary header/content and receives runtime-specific navigation hrefs', () => {
   const navigate = vi.fn()
   const { container, rerender } = render(<AppUiProvider>
-    <ApplicationShell strategies={strategyRoutesFixture} path="/research/publications" href={path => `#${path}`} navigate={navigate}
+    <ApplicationShell strategies={strategyRoutesFixture} mode="static" path="/data/mo-option-chain" href={path => `#${path}`} navigate={navigate}
       header={<span>Anonymous disclosure</span>}><h1>Injected content</h1></ApplicationShell>
   </AppUiProvider>)
   expect(screen.getByText('Anonymous disclosure')).toBeTruthy()
   expect(screen.getByRole('heading', { name: 'Injected content' })).toBeTruthy()
-  expect(container.querySelector('.ant-menu-item-selected')).toBeNull()
-  expect(screen.getByText('Research Explorer')).toBeTruthy()
-  const breadcrumb = screen.getByRole('link', { name: '研究' })
-  expect(breadcrumb.getAttribute('href')).toBe('#/research')
+  expect(container.querySelector('.ant-menu-item-selected')?.textContent).toBe('MO Option Chain')
+  const breadcrumb = screen.getByRole('link', { name: '日常数据' })
+  expect(breadcrumb.getAttribute('href')).toBe('#/data')
   fireEvent.click(breadcrumb)
-  expect(navigate).toHaveBeenCalledWith('/research')
-  expect(screen.queryByRole('link', { name: 'Research Explorer' })).toBeNull()
+  expect(navigate).toHaveBeenCalledWith('/data')
   rerender(<AppUiProvider>
-    <ApplicationShell strategies={strategyRoutesFixture} path="/research/publications" href={path => path} navigate={navigate}
+    <ApplicationShell strategies={strategyRoutesFixture} path="/data/mo-option-chain" href={path => path} navigate={navigate}
       header={<span>Production identity</span>}><h1>Other content</h1></ApplicationShell>
   </AppUiProvider>)
-  expect(screen.getByRole('link', { name: '研究' }).getAttribute('href')).toBe('/research')
+  expect(screen.getByRole('link', { name: '日常数据' }).getAttribute('href')).toBe('/data')
   expect(screen.queryByText('Anonymous disclosure')).toBeNull()
   expect(screen.getByText('Production identity')).toBeTruthy()
 })
@@ -69,7 +68,7 @@ it('groups Backtesting overview and instance with matching icon roles and breadc
 })
 
 it('keeps a source link in the shared header', () => {
-  const { container } = render(<ApplicationShell strategies={strategyRoutesFixture} path="/research" href={path => path} navigate={vi.fn()} header={null}>Study</ApplicationShell>)
+  const { container } = render(<ApplicationShell strategies={strategyRoutesFixture} path="/data" href={path => path} navigate={vi.fn()} header={null}>Study</ApplicationShell>)
   const link = screen.getByRole('link', { name: '查看源码（GitHub）' })
   expect(link.getAttribute('href')).toBe('https://github.com/ougachakaaa/hg-market-state-lab')
   expect(link.getAttribute('target')).toBe('_blank')
@@ -78,7 +77,7 @@ it('keeps a source link in the shared header', () => {
 })
 
 it.each(['production', 'static'] as const)('bounds %s workspace scrolling to Content and navigation', mode => {
-  const { container } = render(<ApplicationShell strategies={strategyRoutesFixture} mode={mode} path="/research" href={path => path} navigate={vi.fn()} header={null}>Long content</ApplicationShell>)
+  const { container } = render(<ApplicationShell strategies={strategyRoutesFixture} mode={mode} path="/data" href={path => path} navigate={vi.fn()} header={null}>Long content</ApplicationShell>)
   const root = container.firstElementChild as HTMLElement
   expect(['100vh', '100dvh']).toContain(root.style.height)
   expect(root.style.minHeight).toBe('0px')
@@ -94,12 +93,12 @@ it.each(['production', 'static'] as const)('bounds %s workspace scrolling to Con
 })
 
 it('shows Calendar Spread in both admitted runtimes', () => {
-  const props = { strategies: strategyRoutesFixture, path: '/research' as const, href: (path: string) => path, navigate: vi.fn(), header: null, children: 'Content' }
+  const props = { strategies: strategyRoutesFixture, path: '/data' as const, href: (path: string) => path, navigate: vi.fn(), header: null, children: 'Content' }
   const { rerender } = render(<ApplicationShell {...props} />)
-  expect(screen.getByRole('link', { name: '历史跨期相对价值研究' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Futures Calendar Spread' })).toBeTruthy()
   rerender(<ApplicationShell {...props} mode="static" />)
-  expect(screen.getByRole('link', { name: '历史跨期相对价值研究' })).toBeTruthy()
-  expect(screen.getByRole('link', { name: '历史基差研究' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Futures Calendar Spread' })).toBeTruthy()
+  expect(screen.queryByRole('menuitem', { name: '研究 V2' })).toBeNull()
 })
 
 it('renders strategy titles and breadcrumb from the graph-derived routes', () => {

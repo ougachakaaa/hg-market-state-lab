@@ -11,7 +11,7 @@ not a parallel inventory or release verdict here.
 ```text
 ui_web/
   research-map/       Strategy Research Map TypeScript types and build-time validation
-  src/                Online Web and shared Presentation, including formal offline reader
+  src/                Online Web and shared Presentation
   demo/
     runtime/          one anonymous read-only composition and static loading
     bundles/          one manifest and independently hashed Result bundles

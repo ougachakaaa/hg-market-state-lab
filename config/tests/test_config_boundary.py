@@ -14,8 +14,9 @@ BUSINESS_PACKAGES = frozenset(
     {
         "data_lake",
         "data_snapshot",
-        "market_research",
         "market_algorithms",
+        "market_backtesting",
+        "market_research_v2",
         "market_statistics",
         "ui_cli",
         "ui_http",
@@ -31,9 +32,9 @@ def production_sources() -> list[Path]:
         *sorted((REPO_ROOT / "data_lake/datasets").glob("*/src")),
         REPO_ROOT / "data_lake/experiments",
         REPO_ROOT / "data_snapshot/src",
-        REPO_ROOT / "market_research/src",
-        REPO_ROOT / "market_research/scripts",
         REPO_ROOT / "market_algorithms/src",
+        REPO_ROOT / "market_backtesting/src",
+        REPO_ROOT / "market_research_v2/src",
         REPO_ROOT / "market_statistics/src",
         REPO_ROOT / "ui_http/src",
         REPO_ROOT / "ui_cli",
@@ -134,9 +135,9 @@ def test_local_configuration_is_ignored_and_the_template_is_tracked() -> None:
         for path in (
             ".env",
             "data_snapshot/.env",
+            "market_research_v2/.env",
             "config/.env",
             "ui_http/.env",
-            "market_research/.env",
             "arbitrary/deep/directory/.env",
         )
     ]

@@ -12,12 +12,6 @@ run lifecycle, runtime result store, owner boundary and read semantics for the
 belongs to `ui_web` (WP7). This document does not define the HTTP DTO/OpenAPI or the Web
 layout, and does not own Policy, Core, Performance, Inputs or Result semantics.
 
-The design deliberately reuses operational principles validated by
-[W1 R01-A online application](../../../market_research/descriptive/cases/futures_basis/ONLINE_APPLICATION.md),
-but never its run identity, storage, result profile or business semantics. It is not
-Research Publication, a ResearchPlan/Job/BatchResult, a Workbench Run, or a generic
-durable execution framework.
-
 ## Scope and non-goals
 
 The first online release accepts exactly one case, one product, one inclusive
@@ -27,7 +21,7 @@ validated `futures_roll_long_result_v1` result and no partial result.
 No queue, message broker, scheduler, Celery/Redis, database migration, distributed
 execution, list/cancel/delete/retry API, production SLA or automatic cleanup is
 introduced. The disposable runtime store is application state, not market facts,
-Research evidence, Publication or Workbench history.
+Research results or Workbench history.
 
 ## Semantic request
 
@@ -274,7 +268,7 @@ Explicitly deferred or out of scope for W2 v1:
   startup interruption;
 - a separate online evidence/replay endpoint (the result carries the evidence summary;
   the full package/replay belongs to WP4);
-- Publication admission, Research Explorer admission and Workbench Run integration;
+- Workbench Run integration;
 - production deployment, public ingress, trusted-proxy client IP handling, Nginx/Docker
   packaging, SLA claims.
 

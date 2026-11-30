@@ -65,39 +65,14 @@ CSI1000IMBasisHistoryResult
 
 ## 5. Public Python boundary
 
-`market_research` 依赖的是本产品公开的 application request/result boundary：
-
-```text
-market_research
-    ↓
-CSI1000 IM Basis History public application service
-    ↓
-CSI1000IMBasisHistoryResult
-```
-
-Public module 暴露 semantic request/result types、可注入 Source client 的 application service，以及下述 production-ready execution entry。Research 不得导入：
-
-```text
-Source or Capture internals
-Raw Artifact readers or paths
-product-private Preparation
-output/... persistence layout
-ui_http / FastAPI / HTTP DTO
-```
-
-该 public boundary 必须提供由本 Snapshot 产品拥有的 production-ready execution/composition entry。调用方只提供 `CSI1000IMBasisHistoryRequest` 语义请求并接收 `CSI1000IMBasisHistoryResult` 或已分类 application failure；entry 自行完成现有 Snapshot Source boundary 规定的 credential loading、Tushare client 创建与 service composition。Research study-local CLI 不得知道或接收 `TUSHARE_TOKEN`、`TushareApi` 或 Capture implementation。
-
-Production-ready entry 从 product-owned public module 暴露为：
-
-```python
-run_csi1000_im_basis_history(
-    request: CSI1000IMBasisHistoryRequest,
-) -> CSI1000IMBasisHistoryResult
-```
-
-不得要求 Research 通过 `data_snapshot.sources` 构造 client，也不得借此建立 generic service container、dependency-injection framework 或跨产品 composition framework。Credential 与 Source-client creation failure 必须在本产品 application boundary 转换为 `CSI1000IMBasisHistoryError`，供 consumer 呈现为 classified application failure。
-
-V1 result 可以完全 request-scoped + in-memory，不要求 persisted final artifact 或 HTTP endpoint。
+Consumers provide a `CSI1000IMBasisHistoryRequest` and receive a
+`CSI1000IMBasisHistoryResult` or a classified `CSI1000IMBasisHistoryError`.
+The product publishes its semantic types, application service with injectable
+Source client, and the composed `run_csi1000_im_basis_history(request)` entry.
+The composed entry owns credential loading, Source client construction and failure
+classification. Consumers access the public service for facts and results. Source,
+Capture, Raw persistence and private Preparation remain product internals.
+The result is request-scoped and may be held in memory.
 
 ## 6. Success and failure
 

@@ -2,11 +2,7 @@
 
 ## 定位与边界
 
-`market_research_v2/` 拥有同名 Python namespace，是新增金融研究的默认模块。它使用仓库根 Python 项目，独立定义研究模型、执行接口、结果与存储边界。V2 禁止导入 V1、通过 V1 获取金融计算能力或建立版本兼容层。
-
-[仓库硬退役目标](../ARCHITECTURE.md#market-research-v1-硬退役目标)完成后，V2 成为唯一金融研究模块，目录及 namespace 沿用现有身份。现行 Study、Case、计算、结果和同次执行的 Sample Traceability 继续适用。Annualized Basis Distribution 沿用 Python、HTTP 与 Online Workspace 交付。V1 业务能力退出，其契约在切换前继续适用于 V1 运行时。
-
-V2 优先用简单的标量统计回答有价值的金融问题，由真实研究需求推动计算能力和架构演进。先在 Case 内完成研究闭环，多个真实 Case 出现明确的金融计算或数据准备复用需求后，再考虑在 Study 内或跨 Study 提取共享能力。
+`market_research_v2/` 拥有同名 Python namespace，是仓库唯一的金融研究模块。它使用仓库根 Python 项目，拥有 Case 的研究语义、执行接口、结果和同次执行的 Sample Traceability。Annualized Basis Distribution 通过 Python、HTTP 和 Online Workspace 交付。
 
 ## Study 与 Case
 
@@ -25,7 +21,7 @@ Case 是最小的独立金融研究业务单元，可以独立执行。每个 Ca
 ## 公共依赖
 
 - [DataLake](../data_lake/ARCHITECTURE.md) 提供原始市场事实。Case 仅消费已发布的 Dataset 公共接口及其允许的操作，禁止直接访问内部 Repository、SQLite 或 Provider。
-- [Statistics](../market_statistics/ARCHITECTURE.md) 提供业务无关的公共数值 API，现有方法为 Quantile、IntervalCount、Mean、EmpiricalPercentile、PopulationVariance 和 Gaussian KDE。Case 构造合法数值样本并保留其金融上下文。Statistics 拥有数值计算契约，独立于 Research V1、V2、DataLake 与 UI。
+- [Statistics](../market_statistics/ARCHITECTURE.md) 提供业务无关的公共数值 API，现有方法为 Quantile、IntervalCount、Mean、EmpiricalPercentile、PopulationVariance 和 Gaussian KDE。Case 构造合法数值样本并保留其金融上下文。Statistics 拥有数值计算契约，独立于 Research V2、DataLake 与 UI。
 
 ## 专题与延期范围
 

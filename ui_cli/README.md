@@ -130,11 +130,6 @@ poetry run lab datalake export tushare_equity_index_options --product-codes IO H
 
 上述命令可直接在 Bash 或 PowerShell 运行。首次 ensure 可补齐所需 Calendar；coverage/export 只读，Calendar prerequisite 未完整时明确失败。查看各 Dataset 参数可使用 `lab datalake ensure <dataset-id> --help`。
 
-### Research status
-
-Research execution and Study discovery are retired. No replacement Research CLI
-is published; see the [Research authority](../market_research/ARCHITECTURE.md).
-
 ## 错误与自动化
 
 正常结果与 incomplete result 的退出行为因 operation 而异。shell / automation caller 应使用 process exit code，不解析人类可读消息；完整映射见 [CLI exit-code contract](ARCHITECTURE.md#operation-behavior-与-exit-codes)。

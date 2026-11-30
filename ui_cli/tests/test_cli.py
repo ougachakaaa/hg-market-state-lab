@@ -53,7 +53,7 @@ def test_repository_cli_does_not_import_owning_module_implementation() -> None:
             elif isinstance(node, ast.ImportFrom) and node.module is not None:
                 imported.append(node.module)
     assert not any(
-        name.split(".", maxsplit=1)[0] in {"market_research", "data_snapshot", "ui_http"}
+        name.split(".", maxsplit=1)[0] in {"market_research_v2", "data_snapshot", "ui_http"}
         and name != "ui_http.auth"
         for name in imported
     )

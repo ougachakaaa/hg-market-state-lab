@@ -37,30 +37,20 @@ An approved active user and correctly configured serving app are prerequisites.
 Collector validates required fields, formal types, canonical dates and date order, then
 calls only published HTTP operations. Backend retains final trading-day, instrument,
 availability and strategy-rule decisions. Collector imports no business service,
-Repository, Publication Reader, Research Executor, DataLake or Backtesting Core.
+owning module internals.
 
 For Run products submit the formal body once, poll the owned Run until terminal, then
-fetch and validate the complete report/result. Preflight is advisory and optional, with
+fetch and validate the complete Backtesting result. Preflight is advisory and optional, with
 ready=false preserving the formal submit policy. Failed/interrupted Runs and unavailable
 results fail collection. A lost submit response is an explicit failure requiring operator
 resolution because POST is non-idempotent. Never blindly resubmit. Polling has an explicit
 finite operator-configurable deadline and bounded interval. Timeout leaves active data
 untouched. GET failures are reported with safe HTTP status/kind and require explicit retry.
 
-MO responses are stored complete. Basis and Backtesting validate the complete HTTP envelope
-and associations before extracting immutable request and data. Static adapters pass
-`{request, report: result}` or `{request, result}` to existing embedded validators.
-Premium passes the raw body to `validatePremiumPlane` and uses its returned presentation
-wrapper only in memory.
-
-Catalog collects list and every listed detail. Publications follows `after` exactly as
-returned, from the first page with limit=50 through a null next_cursor, including a final
-empty page when returned. Repeated cursors, duplicate identities, failed detail reads or
-changing/inconsistent references fail capture. Fetch each Manifest and every Analysis and
-View it references, sequentially to respect existing reader capacity. Validate each full
-HTTP response before extracting its DTO. No Store snapshot isolation is inferred from
-pagination. Collection should target a quiescent Store; association checks reject observed
-inconsistency. Empty results are recorded truthfully.
+Daily and both MO responses are stored complete. Backtesting validates the full HTTP
+envelope and associations before extracting its immutable request and result. The static
+adapter supplies `{request, result}` to the feature validator. Premium passes the raw
+body to `validatePremiumPlane` and uses its returned wrapper in memory.
 
 ## Dataset update transaction
 
@@ -95,7 +85,7 @@ export described in the [Bundle interface](../BUNDLES.md#offline-admission-inter
 It validates a quiescent local dataset without Collector or serving dependencies.
 DDB-03 implements Collector locking, pending-transaction recovery and candidate staging.
 DDB-04 implements coordinated snapshot admission and Vite integration. The default
-build admits the current nine-Bundle dataset and fails closed on missing/corrupt input.
+build admits the current five-Bundle dataset and fails closed on missing/corrupt input.
 
 ### Node Build coordination constraint
 
@@ -145,7 +135,7 @@ Manifest identity, release admission or the requirement to validate all Bundles.
 Both source and private snapshot run independent DDB-02 Preflight. Source admission
 preserves path/reparse protections across copying. Admission verifies Registry, Manifest,
 complete membership, deterministic exact bytes, SHA-256, envelopes, Presets and feature
-Result contracts. Catalog details and Publication reference closure remain mandatory.
+Result contracts.
 Bundle admission owns packaging/integrity; feature validators own formal Result semantics.
 Failure reports a safe Bundle/stage diagnostic before Vite. No repair or generation occurs.
 
@@ -168,12 +158,9 @@ artifact, without hot reload. No backend, collection, remote push, Actions build
 or Pages publication is needed.
 
 Run `npm run demo:test:browser` after the build for local Playwright review. It starts
-temporary loopback previews and closes them afterward, checks the fixed Demo routes and Graph-derived Strategy routes
-and existing interactions, and checks Research Overview at 1280, 1024 and 768px.
-Focused checks cover full disclosure, horizontal containment, card alignment,
-Production-mode shared Presentation and Chinese/unbroken-English stress inputs in
-a test-only harness. Screenshots are saved to ignored `.build/demo-review/`.
-Production coverage here verifies Presentation, not authenticated backend flows.
+a temporary loopback preview, checks all fixed and Graph-derived static routes, and
+exercises navigation, result loading, failure/retry and static network isolation.
+Screenshots and acceptance output are saved to ignored `.build/demo-review/`.
 For isolated acceptance, `previewDemo(port, { outputRoot })` and
 `verifyBrowser(url, { outputRoot, reviewRoot })` consume the chosen build without
 rebuilding or replacing developer output. `localReview.mjs --output-root <root>`
@@ -210,17 +197,13 @@ requirements. DDB-05 owns their integration with existing deploy tooling.
 Release specializes this build contract through [deployment authority](../../deploy/ARCHITECTURE.md).
 The root personal-study policy supersedes former authorization gates.
 
-## WP7 synchronous captures and coordinated extension
+## Daily capture and selected replacement
 
-Calendar Spread uses the two complete HTTP 200 DTOs specified by
-[its integration contract](../CALENDAR_SPREAD.md#wp7-delivery-contract).
-Repeated `--only` arguments select a set in one candidate transaction. Unselected
-files must match the existing Manifest hashes before copying. Selected Bundles may be
-replaced across a formal contract upgrade without admitting their obsolete payloads;
-the complete replacement candidate must pass current admission. This also applies during
-seven-to-nine membership extension. Independent complete candidate admission remains
-mandatory; no partial membership is allowed by Build or Preflight. Response schema
-validation precedes feature-owned association validation and payload reference retention.
+The [Daily integration contract](../CALENDAR_SPREAD.md) defines the synchronous GET capture.
+Repeated `--only` arguments select a set in one transaction. Unselected bytes must match
+their Manifest hashes before copying. Selected files can be replaced across a formal
+contract update. The entire candidate must pass current independent admission before
+promotion. Response schema validation precedes feature-owned association validation.
 
 ### Explicit loading measurements
 

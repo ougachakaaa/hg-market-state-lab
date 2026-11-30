@@ -36,7 +36,7 @@ def imports(path: Path, source_root: Path) -> set[str]:
 def test_datalake_has_no_consumer_dependencies() -> None:
     forbidden = {
         "data_snapshot",
-        "market_research",
+        "market_research_v2",
         "market_modeling",
         "ui_http",
         "ui_cli",
@@ -108,7 +108,7 @@ def test_experiments_are_not_packaged_or_formal_dependencies() -> None:
                for p in manifest["tool"]["poetry"]["packages"])
     roots = [SOURCE, *PROVIDERS.glob("*/src"), *DATASETS.glob("*/src"), ROOT / "ui_cli",
              ROOT / "ui_http/src", ROOT / "data_snapshot/src",
-             *(ROOT / "market_research").glob("**/src")]
+             *(ROOT / "market_research_v2").glob("**/src")]
     for source_root in roots:
         for path in source_root.rglob("*.py"):
             if "tests" in path.parts:
@@ -123,7 +123,7 @@ def test_no_consumer_imports_datalake_internals() -> None:
         "ui_cli",
         "ui_http/src",
         "data_snapshot/src",
-        *(path.relative_to(ROOT).as_posix() for path in (ROOT / "market_research").glob("**/src")),
+        *(path.relative_to(ROOT).as_posix() for path in (ROOT / "market_research_v2").glob("**/src")),
     ):
         scan_root = ROOT / directory
         source_root = ROOT if directory == "ui_cli" else scan_root

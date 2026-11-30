@@ -7,12 +7,6 @@ directory containing `runs.sqlite3`; the default remains the ignored Backtesting
 runtime directory. Old Run directories are ignored without migration or deletion.
 Native Windows and local Linux/WSL use the same single-process implementation;
 platform verification limits are recorded in [W2 storage](market_backtesting/cases/futures_roll_long/ONLINE_STORAGE.md#platform-verification-boundary).
-W1 Online uses a versioned database under `LAB_FUTURES_BASIS_RUN_ROOT`. See
-[Futures Basis storage](market_research/descriptive/cases/futures_basis/ONLINE_STORAGE.md).
-Publication exclusively uses `<LAB_RESEARCH_PUBLICATION_ROOT>/publications.sqlite3`;
-configure the directory root explicitly. Legacy files are ignored and never deleted.
-W2 storage cutover is not a production deployment declaration.
-
 本文档只描述当前本地开发环境与操作方式，不是架构、CLI、产品或 HTTP 语义 authority。Repository-level Python runtime invariant 与仓库级路由见 [ARCHITECTURE.md](ARCHITECTURE.md)，canonical CLI interface 与 delegation 见 [lab authority](ui_cli/ARCHITECTURE.md)，产品语义从 [data_snapshot/CAPABILITIES.md](data_snapshot/CAPABILITIES.md) 进入，HTTP transport contract 从 [ui_http HTTP catalog](ui_http/HTTP_PRODUCTS.md) 进入。
 
 正式 console command 是 `lab`，由根 canonical Python project 安装。以下命令在 repository root 的 Poetry environment 中运行；help discovery 与完整 workflow 见 [lab usage guide](ui_cli/README.md)（usage-only，不是 authority）。
@@ -48,8 +42,6 @@ process environment > repository-root .env > built-in defaults
 | `LAB_AUTH_MODE` | `local`（默认）、`loopback-http` 或 `production` |
 | `LAB_AUTH_ORIGIN` | 认证模式必填的 browser-facing origin |
 | `LAB_AUTH_DB_PATH` | 可选，Auth SQLite 绝对路径；默认 `ui_http/data/auth.sqlite3` |
-| `LAB_RESEARCH_PUBLICATION_ROOT` | 可选，Publication storage 绝对路径 |
-| `LAB_FUTURES_BASIS_RUN_ROOT` | 可选，Futures Basis Online Run Store 基础目录的绝对路径，默认 `market_research/.runtime/futures_basis_online/` |
 
 首次准备：
 
@@ -112,7 +104,6 @@ bash scripts/market-lab.sh stop    # 从另一终端停止两个服务
 
 `start` 分别检查 Python 环境与 frontend 依赖，只修复缺失或与 `package-lock.json` 不一致的部分；两者都完整时不重复执行 Poetry 安装或 `npm ci`。frontend 修复前会检测仍占用 `ui_web/node_modules` 的仓库进程；`npm ci` 因 Windows 文件占用失败时，错误会报告被阻塞的路径与可能的进程，并将完整安装输出保存到 `ui_http/data/one-click/`。手工 bootstrap 仍可运行 `.\.codex\scripts\setup.ps1`；只修复一侧时可用 `-Dependencies python` 或 `-Dependencies frontend`。
 
-Publication uses independent portable SQLite on native Windows. Configure the absolute directory `LAB_RESEARCH_PUBLICATION_ROOT` explicitly. Legacy Publication files are ignored without migration or deletion. Only operator-controlled local filesystems and the existing single-process deployment are supported. Platform verification limits are recorded in [Publication storage platform boundary](market_research/PUBLICATION_STORAGE.md#platform-verification-boundary).
 
 显式启用 `loopback-http` 时，在网页注册，然后在仓库根目录的另一个终端运行 `poetry run lab auth pending`，取得用户 ID 后运行 `poetry run lab auth approve <user-id>`，再返回网页登录。若在 process environment 或根 `.env` 设置了 `LAB_AUTH_DB_PATH`，审批终端也必须使用相同的值。
 
@@ -160,7 +151,7 @@ poetry run python -c 'import secrets; print(secrets.token_urlsafe(32))'
 `lab serve backend` 从 repository root 使用当前 Python interpreter 前台执行 `ui_http/scripts/api.py`。`lab serve frontend` 在 `ui_web/` 前台执行系统解析到的 npm `run dev`；首次启动前需在 `ui_web/` 自行执行 `npm install`。两个命令继承标准输入输出、传递子进程退出码，Ctrl+C 结束前台进程。缺少启动前提时明确报错，不自动修复环境。
 
 
-`ui_web/` 是独立 npm project，使用 Vite + React + TypeScript。Node.js 需满足当前 Vite 要求（20.19+ 或 22.12+）。`npm run dev` 在 `http://127.0.0.1:5173/` 提供 Online Workspace 及其研究、日常数据和回测页面，与 `doctor` 的本地诊断地址一致；`npm run build` 执行 TypeScript 检查及 production build，`npm run lint` 运行 Oxlint，`npm run test` 运行前端测试。Vite dev proxy 将 frontend origin 的 `/api/research/*` 去除 `/api` 前缀后转发到 `http://127.0.0.1:8011`，并原样转发 `/auth`、`/mo-option-chain`、`/mo-option-premium-plane`，不需要 backend CORS policy。默认 provider 已接入真实读取链路；具体响应取决于目标日期与 Source 数据。
+`ui_web/` 是独立 npm project，使用 Vite + React + TypeScript。Node.js 需满足当前 Vite 要求（20.19+ 或 22.12+）。`npm run dev` 在 `http://127.0.0.1:5173/` 提供 Online Workspace 及其研究、日常数据和回测页面，与 `doctor` 的本地诊断地址一致；`npm run build` 执行 TypeScript 检查及 production build，`npm run lint` 运行 Oxlint，`npm run test` 运行前端测试。Vite dev proxy 将 frontend origin 的 `/api/research/v2/*` 去除 `/api` 前缀后转发到 `http://127.0.0.1:8011`，并原样转发 `/auth`、`/mo-option-chain`、`/mo-option-premium-plane`，不需要 backend CORS policy。默认 provider 已接入真实读取链路；具体响应取决于目标日期与 Source 数据。
 
 ### 浏览器注册、审批与登录
 
@@ -168,7 +159,7 @@ poetry run python -c 'import secrets; print(secrets.token_urlsafe(32))'
 2. 另一个终端从仓库根执行 `poetry run lab serve frontend`，打开 `http://127.0.0.1:5173/`。始终使用 `127.0.0.1`，不与 `localhost` 混用。
 3. 点击 Register，输入 username/password 并提交；202 只表示等待审批，不会登录。输入规则见 [Auth authority](ui_http/AUTHENTICATION.md#2-user-identity-and-persistence)。
 4. Operator 从仓库根执行 `poetry run lab auth pending`，读取申请 ID，再执行 `poetry run lab auth approve <user-id>`。
-5. 返回 Login，使用已审批账号登录。默认进入策略研究地图（`/roadmap`），可切换 MO Option Chain、MO Premium Plane 或 Research Explorer；MO 页面选择日期才发起行情请求。行情仍依赖其 Source 配置和数据可用性。
+5. 返回 Login，使用已审批账号登录。默认进入策略研究地图（`/roadmap`），可切换 MO Option Chain、MO Premium Plane 或研究 V2；MO 页面选择日期才发起行情请求。行情仍依赖其 Source 配置和数据可用性。
 6. 刷新时由 `/auth/me` 检查 HttpOnly Cookie 恢复身份。Logout 期间卸载业务页面；成功返回登录，失败显示重试退出。登录过期的业务 401 同样返回登录。
 
 所有浏览器请求走相对 URL 和 Vite 同源代理，不直接调用 `:8011`，无需 CORS 或本地认证绕过。
@@ -201,43 +192,15 @@ poetry run python -c 'import secrets; print(secrets.token_urlsafe(32))'
 
 日常 ensure 不刷新已有 success，不保证 provider-current freshness；无需通过重建缓存例行更新历史事实。运行验收使用系统临时存储并重定向内部 Composition 路径，不把 token 或 storage path 加入 public request，不对默认用户缓存做试验。历史 V1 验收记录由 Git history 保留；当前验证按受影响模块的 Agent rules 执行。
 
-Research publishes an independent [Python Observation API](market_research/README.md)
-for index Trailing Return, a reusable scalar Sample Converter and independent Result
-Association, Single Job and Batch execution, using this same root environment. Deterministic
-public API acceptance runs with `poetry run python market_research/tests/job_execution_example.py`
-and `poetry run python market_research/tests/batch_execution_example.py`.
-There is no Research execution CLI command. The previous Study CLI is retired.
+### Research V2
 
-### Futures Basis Research
-
-登录后从 Research Workspace 选择 R01-A 并打开 Futures Basis Research，或从侧栏进入
-`/research/futures-basis`。显式选择 IM / IC / IF / IH、开始日期和结束日期，再点击
-Generate Research。Run ID 写入 URL；刷新和浏览器前进/后退会重新读取服务器状态。
-在线 consumer 可用不代表 Provider / Cache Ready。离线报告仍通过既有本地生成入口交付。
-
-确定性在线浏览器验收：在 `ui_web/` 执行 `npm run test:futures-basis-online-browser`。
-它使用临时 Auth / Run Store 和 synthetic public services，经过真实 Cookie、Vite、FastAPI
-和 Plotly，不访问真实行情或默认缓存。端口和 Chromium 前提同下文 Auth/Research 测试。
-`npm run test:futures-basis-report-browser` 无参数时自动生成合成离线报告并验证；也保留
-显式传入已有报告目录的用法。交互契约见
-[Web feature](ui_web/src/features/futures_basis_research/ARCHITECTURE.md)。
-
-#### Run Store 切换验收
-
-1. 确认实际 `LAB_FUTURES_BASIS_RUN_ROOT` 和仍可能使用旧库的后端。正常停掉已确认的旧写入者及其自动重启来源。无法确认时停止切换。
-2. 用普通文件读取记录旧数据库和 `-journal`、`-wal`、`-shm` 的存在性、长度和 SHA-256。
-3. 启动当前后端，检查 `futures_basis_initialization_succeeded` 中的 `active_run_version` 和[当前库路径](market_research/descriptive/cases/futures_basis/ONLINE_STORAGE.md#ownership-location-and-initialization)。以已认证用户选一个缓存齐备的短窗口，依次调用 Preflight、提交 Run、轮询至完成并读取 Report。用已知旧 ID 查状态和报告，应均返回 `run_not_found`。
-4. 复核旧文件清单、长度和 SHA-256。若初始化失败，先查 `futures_basis_initialization_failed` 的 `stage`、`category`、`sqlite_code` 和 `action`。
+从 Online Workspace 的「研究 V2」进入 Futures Basis Study，打开 Annualized Basis Distribution。
+研究请求、结果与样本追溯见 [Case authority](market_research_v2/studies/futures_basis/annualized_basis_distribution/ARCHITECTURE.md)。
+本地浏览器验收使用隔离的合成输入。需要真实数据和性能验收时使用单独的显式运行。
 
 ### Daily Data Copy / Export browser acceptance
 
 在 `ui_web/` 执行 `npm run test:daily-data-copy-export-browser`，Chromium、系统库与空闲端口要求同 Auth browser smoke。脚本经过真实注册、审批、登录与应用页面，使用独立 synthetic providers 和临时 Auth 库，验证真实 Clipboard、CSV download、presentation independence 与 failure/stale lifecycle。下载文件和 `acceptance.json` 保留在输出所示的系统临时目录；认证材料删除，服务和浏览器关闭。成功路径不 mock Clipboard 或 download。
-
-### Research Explorer
-
-登录后选择 Research Explorer，浏览 Publication 列表并按需翻页；选择 Publication 查看声明 scope 和 Jobs，再选择 Analysis 检查原始结果、Coverage 与 provenance。点击 quantile、count 或 frequency 才读取对应 View。浏览不会执行 Research；服务端验证容量不足时可手动重试。
-
-真实浏览器合成数据验收：在 `ui_web/` 执行 `npm run test:research-browser`，需要 Playwright Chromium 及系统运行库、空闲的 5173 和 8011 端口。脚本建立临时 Auth 数据库和合成 Publication Store，不访问真实行情。
 
 ## Local Demo UI review
 
@@ -289,7 +252,7 @@ An unsupported diagnostic is NOT VERIFIED; it does not stop ordinary development
 Explicit diagnostic collection/execution, from repository root:
 
 ```powershell
-poetry run pytest --diagnostics -m diagnostic data_lake data_snapshot/tests market_research/tests market_backtesting/tests market_algorithms/tests market_statistics/tests ui_http/tests ui_web/tests/deploy
+poetry run pytest --diagnostics -m diagnostic data_lake data_snapshot/tests market_backtesting/tests market_algorithms/tests market_statistics/tests ui_http/tests ui_web/tests/deploy
 ```
 
 From ui_web: `npm run test:diagnostics`. To list without running, use
@@ -316,13 +279,7 @@ requires its own Release Gate, CI artifact verification and online browser accep
 a normal development check passing is not a release PASS. Follow the
 [Release Runbook](ui_web/demo/release/RUNBOOK.md), not a full development checklist.
 
-### Explicit Research live verification
+### Explicit integrated verification
 
-Only on explicit request, from repository root with configured Source access, use
-`poetry run python market_research/tests/live_e2e_acceptance.py --live --output <output.json>`
-for scalar Trailing Return, or
-`poetry run python market_research/tests/segmentation_live_e2e.py --live --long --output <output.json>`
-for Price Segmentation. Both isolate Dataset storage; never experiment on user caches.
-These commands do not establish live HTTP, provider freshness or general market readiness.
 Backtesting reproduction and the Windows/WSL integrated harness enter
 [case Evidence](market_backtesting/cases/futures_roll_long/EVIDENCE.md#explicit-integrated-verification).

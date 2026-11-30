@@ -84,5 +84,4 @@ build warning; bundling/layout redesign and offline packaging are outside WP1.
 
 `ChartView` accepts optional `minPlotHeight` (default 320 CSS pixels) for the V2
 plot frame, independently of missing/event disclosure height. This is frontend
-sizing only, not a new Visualization semantic field. The offline report uses a
-larger frame so same-date event annotations leave room for all four legends.
+sizing. The owning feature may choose a larger frame for its chart interactions.

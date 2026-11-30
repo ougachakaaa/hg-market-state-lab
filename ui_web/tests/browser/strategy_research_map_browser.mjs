@@ -104,7 +104,9 @@ async function verifyGraph(page) {
   await waitForActiveEdges(page, map, basisStudy)
   await heading(inspector(page), '统计分析计划').waitFor()
   await heading(inspector(page), '研究结论').waitFor()
-  await inspector(page).getByRole('link', { name: 'Static Demo 描述性结果捕获' }).waitFor()
+  const source = inspector(page).getByRole('link', { name: 'Annualized Basis Distribution Case' })
+  await source.waitFor()
+  assert.match(await source.getAttribute('href'), /market_research_v2\/studies\/futures_basis\/annualized_basis_distribution\/ARCHITECTURE\.md$/)
   await screenshot(page, 'study')
   await inspector(page).getByRole('button', { name: '基差变化贡献', exact: true }).click()
   await inspectorTitle(page, 'dimension-futures-long-basis').waitFor()
@@ -173,7 +175,7 @@ function multiStrategyFixture() {
   for (const source of [shared, secondSource]) {
     source.evidence = 'accepted'
     source.conclusion = review
-    source.references = shared.references
+    source.references = [{ kind: 'result', target: 'repository', label: '合成测试引用', value: 'ui_web/demo/bundles/expiry_to_M1_v1.json' }]
   }
   fixture.nodes.push(
     { ...strategy, id: 'strategy-planned-example', title: '规划中测试策略',
@@ -228,7 +230,7 @@ async function verifyMultipleStrategies(page, base, fixture) {
   await nodeById(page, 'finding-browser-example').press('Enter')
   await heading(inspector(page), '合成测试发现').waitFor()
   await waitForActiveEdges(page, fixture, 'finding-browser-example')
-  assert.equal(await inspector(page).getByRole('link', { name: 'Static Demo 描述性结果捕获' }).count(), 2)
+  assert.equal(await inspector(page).getByRole('link', { name: '合成测试引用' }).count(), 2)
   await screenshot(page, 'multi-strategy')
 
   await strategyLink(page, second).click()
@@ -296,7 +298,6 @@ async function verifyLinks(page) {
   const target = path => mode === 'static' ? `#${path}` : path
   const locations = [
     [strategyId, '查看日常数据', '/data', '数据总览'],
-    [basisStudy, '查看历史基差研究', '/research/futures-basis', 'Futures Basis Research'],
     [baselineId, '查看期货展期做多回测', '/backtesting/futures-roll-long', '期货展期做多回测'],
   ]
   for (const [node, label, path, title] of locations) {
@@ -309,8 +310,6 @@ async function verifyLinks(page) {
     await page.goBack()
     await heading(page, '策略研究地图').waitFor()
   }
-  await page.goto(mode === 'static' ? new URL('#/research', page.url()).href : new URL('/research', page.url()).href)
-  await heading(page, '研究总览').waitFor()
   await page.goto(mode === 'static' ? new URL('#/backtesting', page.url()).href : new URL('/backtesting', page.url()).href)
   await heading(page, '回测总览').waitFor()
 }
@@ -347,6 +346,7 @@ try {
     const origin = 'http://127.0.0.1:5173'
     const env = { ...process.env, LAB_AUTH_MODE: 'loopback-http', LAB_AUTH_ORIGIN: origin,
       LAB_AUTH_JWT_SECRET: randomBytes(32).toString('base64url'), LAB_AUTH_DB_PATH: resolve(temporary, 'auth.sqlite3'),
+      LAB_BACKTESTING_RUN_ROOT: resolve(temporary, 'runs'), LAB_BROWSER_VITE_CACHE: resolve(temporary, 'vite-cache'),
       LAB_BROWSER_API_ORIGIN: `http://127.0.0.1:${backendPort}` }
     harness = onlineHarness(env, root, resolve(web, '.build/strategy-research-map-acceptance'))
     const backend = harness.start('poetry', ['run', 'python', '-m', 'uvicorn', '--app-dir', 'ui_http/tests',
@@ -387,12 +387,12 @@ try {
     await verifyLinks(page)
     await page.getByRole('button', { name: '退出登录' }).click()
     await page.getByRole('button', { name: '登录', exact: true }).waitFor()
-    await page.goto(`${origin}/research`)
+    await page.goto(`${origin}/research/v2`)
     await page.getByRole('button', { name: '登录', exact: true }).waitFor()
-    assert.equal(await heading(page, '研究总览').count(), 0)
+    assert.equal(await heading(page, 'Market Research V2').count(), 0)
     await login()
-    await heading(page, '研究总览').waitFor()
-    assert.equal(new URL(page.url()).pathname, '/research')
+    await heading(page, 'Market Research V2').waitFor()
+    assert.equal(new URL(page.url()).pathname, '/research/v2')
     await page.getByRole('button', { name: '退出登录' }).click()
     await page.getByRole('button', { name: '登录', exact: true }).waitFor()
     const fixture = multiStrategyFixture()

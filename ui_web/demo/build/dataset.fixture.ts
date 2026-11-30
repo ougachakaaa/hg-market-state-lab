@@ -1,5 +1,4 @@
 import dailyCapture from '../bundles/calendar_spread_daily.json'
-import historicalCapture from '../bundles/calendar_spread_relative_value.json'
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,10 +8,7 @@ import { registry } from './registry'
 import presets from './presets.json'
 import { chain } from '../../src/features/mo_option_chain/testing/chainFixture'
 import { plane } from '../../src/features/mo_option_premium/testing/planeFixture'
-import { readerFixture } from '../../src/features/futures_basis_research/report/reader.fixture'
 import backtest from '../../src/features/backtesting/api/result.fixture.json'
-import { embeddedCatalog } from '../../src/features/research_catalog/testing/catalogFixture'
-import { embeddedPublicationSet } from '../../src/features/research_explorer/testing/publicationFixture'
 export async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'ddb02-test-only-'))
   const data = new Map<string, any>()
@@ -21,18 +17,8 @@ export async function fixture() {
     let result: unknown
     switch (entry.bundle_id) {
       case 'calendar_spread_daily': result = structuredClone(dailyCapture.result); break
-      case 'calendar_spread_relative_value': result = structuredClone(historicalCapture.result); break
       case 'chain': result = { ...structuredClone(chain), ...request }; break
       case 'premium': result = { ...structuredClone(plane), observation: { kind: 'trade_date', value: request.as_of } }; break
-      case 'basis': {
-        request = { ...request, case: 'futures_basis_v1', analysis_profile: 'r01a_standard_v2' }
-        const report = readerFixture()
-        report.request.observation = { ...report.request.observation, ...presets.basis.request }
-        result = report
-        break
-      }
-      case 'catalog': result = structuredClone(embeddedCatalog); break
-      case 'publications': result = structuredClone(embeddedPublicationSet); break
       default: {
         request = { ...request, case: 'futures_roll_long_v1' }
         result = { ...structuredClone(backtest), request }

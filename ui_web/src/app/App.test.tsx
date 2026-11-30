@@ -4,12 +4,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { StrictMode } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
+import { annualizedBasisPath, futuresBasisStudyPath, researchV2Path } from './routeInventory'
+import { metadata } from '../features/annualized_basis_distribution/testing/metadataFixture'
 import backtestFixture from '../features/backtesting/api/result.fixture.json'
 
 vi.mock('react-plotly.js', () => ({ default: () => <div data-testid="plot" /> }))
 
 const defaultStrategy = canonicalMap.nodes.find(node => node.kind === 'strategy')!
 const strategyPath = `/roadmap/${defaultStrategy.id}`
+const metadataPath = `/api${annualizedBasisPath}/metadata`
 const identity = { id: 'test-user', username: 'alice', status: 'active' }
 const response = (body: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(body), { status })
 function stubAuthenticatedFetch(fetch: (url: string, options?: RequestInit) => Promise<Response>) {
@@ -52,20 +55,20 @@ describe('workspace shell and authentication', () => {
     await submitLogin()
     await screen.findByRole('heading', { name: '策略研究地图' })
     const navigation = screen.getByRole('menu', { name: '业务导航' })
-    expect(within(navigation).getAllByRole('menuitem')[0].textContent).toBe('策略')
+    expect(within(navigation).getAllByRole('menuitem')[0].textContent).toBe('日常数据')
     expect(window.location.pathname).toBe(strategyPath)
   })
 
   it('restores deep route, navigates with history and logs out', async () => {
     window.history.replaceState(null, '', '/backtesting/futures-roll-long')
     stubAuthenticatedFetch(vi.fn((url: string) => Promise.resolve(url === '/auth/me' ? response(identity)
-      : url === '/api/research/capabilities' ? response([]) : response(null, 204))))
+      : response(null, 204))))
     render(<App />)
     await screen.findByRole('heading', { name: /期货展期做多回测/ })
     expect(window.location.pathname).toBe('/backtesting/futures-roll-long')
-    fireEvent.click(screen.getByRole('menuitem', { name: '研究' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '研究 V2' }))
     fireEvent.click(screen.getByRole('menuitem', { name: '研究总览' }))
-    expect(window.location.pathname).toBe('/research')
+    expect(window.location.pathname).toBe(researchV2Path)
     await act(async () => { window.history.replaceState(null, '', '/backtesting/futures-roll-long'); window.dispatchEvent(new PopStateEvent('popstate')) })
     await waitFor(() => expect(screen.getByRole('heading', { name: /期货展期做多回测/ })).toBeTruthy())
     fireEvent.click(screen.getByRole('button', { name: '退出登录' }))
@@ -78,7 +81,6 @@ describe('workspace shell and authentication', () => {
     stubAuthenticatedFetch(vi.fn((url: string) => {
       if (url === '/auth/me') return Promise.resolve(unauthorized())
       if (url === '/auth/login') return Promise.resolve(response(identity))
-      if (url === '/api/research/capabilities') return Promise.resolve(response([]))
       if (url === '/auth/logout' && logoutAttempts++ === 0) return Promise.reject(new TypeError('offline'))
       return Promise.resolve(response(null, 204))
     }))
@@ -112,17 +114,17 @@ describe('local online access', () => {
   })
 
   it('waits for mode and opens a deep link without requesting an identity', async () => {
-    window.history.replaceState(null, '', '/research/publications')
+    window.history.replaceState(null, '', annualizedBasisPath)
     const mode = deferred<Response>()
     const fetch = vi.fn((url: string) => url === '/auth/mode' ? mode.promise
-      : Promise.resolve(response({ data: [], next_cursor: null })))
+      : Promise.resolve(response(metadata)))
     vi.stubGlobal('fetch', fetch)
     render(<App />)
     expect(screen.getByText('正在检查工作区访问状态…')).toBeTruthy()
-    expect(window.location.pathname).toBe('/research/publications')
+    expect(window.location.pathname).toBe(annualizedBasisPath)
     expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/auth/mode'])
     mode.resolve(response('local'))
-    await screen.findByText('Publication Store 为空。')
+    await screen.findByRole('heading', { name: 'Annualized Basis Distribution' })
     expect(screen.getByText('本地模式')).toBeTruthy()
     expect(screen.queryByRole('button', { name: '登录' })).toBeNull()
     expect(screen.queryByRole('button', { name: '退出登录' })).toBeNull()
@@ -131,38 +133,38 @@ describe('local online access', () => {
       window.dispatchEvent(new PopStateEvent('popstate'))
     })
     await screen.findByRole('heading', { name: '回测总览' })
-    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/auth/mode', '/api/research/publications'])
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/auth/mode', metadataPath])
   })
 
   it('shows a retryable access failure when a local business request returns 401', async () => {
-    window.history.replaceState(null, '', '/research/publications')
+    window.history.replaceState(null, '', annualizedBasisPath)
     const fetch = vi.fn().mockResolvedValueOnce(response('local')).mockResolvedValueOnce(unauthorized())
       .mockResolvedValueOnce(response('local'))
-      .mockResolvedValueOnce(response({ data: [], next_cursor: null }))
+      .mockResolvedValueOnce(response(metadata))
     vi.stubGlobal('fetch', fetch)
     render(<App />)
     expect((await screen.findByRole('alert')).textContent).toContain('本地模式的业务请求意外返回 401')
     expect(screen.queryByRole('button', { name: '登录' })).toBeNull()
-    expect(screen.queryByRole('heading', { name: '研究结果浏览' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Annualized Basis Distribution' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '重试访问检查' }))
-    await screen.findByText('Publication Store 为空。')
-    expect(window.location.pathname).toBe('/research/publications')
+    await screen.findByRole('heading', { name: 'Annualized Basis Distribution' })
+    expect(window.location.pathname).toBe(annualizedBasisPath)
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-      '/auth/mode', '/api/research/publications', '/auth/mode', '/api/research/publications',
+      '/auth/mode', metadataPath, '/auth/mode', metadataPath,
     ])
   })
 })
 
 describe('integrated feature routes', () => {
-  it('opens all three pages and restores a direct Explorer URL', async () => {
+  it('opens all Daily pages and restores a direct Case URL', async () => {
     const fetch = vi.fn((url: string) => Promise.resolve(url === '/auth/me' ? response(identity)
-      : url === '/api/research/capabilities' ? response([]) : response({ data: [], next_cursor: null })))
+      : response(metadata)))
     stubAuthenticatedFetch(fetch)
     render(<App />)
-    await act(async () => { window.history.pushState(null, '', '/research/publications'); window.dispatchEvent(new PopStateEvent('popstate')) })
-    await screen.findByText('Publication Store 为空。')
-    expect(window.location.pathname).toBe('/research/publications')
-    expect(fetch.mock.calls.some(([url]) => url === '/api/research/publications')).toBe(true)
+    await act(async () => { window.history.pushState(null, '', annualizedBasisPath); window.dispatchEvent(new PopStateEvent('popstate')) })
+    await screen.findByRole('heading', { name: 'Annualized Basis Distribution' })
+    expect(window.location.pathname).toBe(annualizedBasisPath)
+    await waitFor(() => expect(fetch.mock.calls.some(([url]) => url === metadataPath)).toBe(true))
     fireEvent.click(screen.getByRole('menuitem', { name: '日常数据' }))
     fireEvent.click(screen.getByRole('menuitem', { name: '数据总览' }))
     expect(window.location.pathname).toBe('/data')
@@ -172,8 +174,8 @@ describe('integrated feature routes', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'MO Premium Plane' }))
     await screen.findByRole('heading', { name: 'MO 年化权利金平面' })
     expect(window.location.pathname).toBe('/data/mo-premium-plane')
-    await act(async () => { window.history.replaceState(null, '', '/research/publications'); window.dispatchEvent(new PopStateEvent('popstate')) })
-    await screen.findByRole('heading', { name: '研究结果浏览' })
+    await act(async () => { window.history.replaceState(null, '', annualizedBasisPath); window.dispatchEvent(new PopStateEvent('popstate')) })
+    await screen.findByRole('heading', { name: 'Annualized Basis Distribution' })
   })
 
   it('returns to the gate on a feature 401 and isolates its result', async () => {
@@ -188,8 +190,8 @@ describe('integrated feature routes', () => {
     expect(screen.queryByText('alice')).toBeNull()
   })
 
-  it('aborts a pending Explorer request on logout', async () => {
-    window.history.replaceState(null, '', '/research/publications')
+  it('aborts pending Research metadata on logout', async () => {
+    window.history.replaceState(null, '', annualizedBasisPath)
     const old = deferred<Response>()
     let signal: AbortSignal | undefined
     const fetch = vi.fn().mockResolvedValueOnce(response(identity))
@@ -201,34 +203,34 @@ describe('integrated feature routes', () => {
     fireEvent.click(screen.getByRole('button', { name: '退出登录' }))
     expect(signal?.aborted).toBe(true)
     await screen.findByRole('button', { name: '登录' })
-    old.resolve(response({ data: [{ publication_id: 'stale', status: 'success' }], next_cursor: null }))
-    expect(screen.queryByText('stale')).toBeNull()
+    old.resolve(response(metadata))
+    expect(screen.queryByRole('heading', { name: 'Annualized Basis Distribution' })).toBeNull()
   })
 
-  it('closes the workspace on a Catalog 401 and discards a late catalog result', async () => {
-    window.history.replaceState(null, '', '/research')
+  it('closes the workspace on an in-flight Research metadata 401', async () => {
+    window.history.replaceState(null, '', annualizedBasisPath)
     const old = deferred<Response>()
     const fetch = vi.fn().mockResolvedValueOnce(response(identity)).mockImplementationOnce(() => old.promise)
     stubAuthenticatedFetch(fetch)
     render(<App />)
-    await screen.findByRole('heading', { name: '研究总览' })
+    await screen.findByRole('heading', { name: 'Annualized Basis Distribution' })
     old.resolve(unauthorized())
     await screen.findByRole('button', { name: '登录' })
-    expect(screen.queryByRole('heading', { name: '价格分段研究' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Annualized Basis Distribution' })).toBeNull()
     expect(screen.queryByText('alice')).toBeNull()
   })
 
   it('restores the Workspace on direct reload and browser history', async () => {
-    window.history.replaceState(null, '', '/research')
+    window.history.replaceState(null, '', researchV2Path)
     stubAuthenticatedFetch(vi.fn((url: string) => Promise.resolve(url === '/auth/me' ? response(identity)
-      : url === '/api/research/capabilities' ? response([]) : response({ data: [], next_cursor: null }))))
+      : response(metadata))))
     render(<App />)
-    await screen.findByRole('heading', { name: '研究总览' })
-    await act(async () => { window.history.pushState(null, '', '/research/publications'); window.dispatchEvent(new PopStateEvent('popstate')) })
-    await screen.findByText('Publication Store 为空。')
-    await act(async () => { window.history.replaceState(null, '', '/research'); window.dispatchEvent(new PopStateEvent('popstate')) })
-    await screen.findByRole('heading', { name: '研究总览' })
-    expect(window.location.pathname).toBe('/research')
+    await screen.findByRole('heading', { name: 'Market Research V2' })
+    await act(async () => { window.history.pushState(null, '', annualizedBasisPath); window.dispatchEvent(new PopStateEvent('popstate')) })
+    await screen.findByRole('heading', { name: 'Annualized Basis Distribution' })
+    await act(async () => { window.history.replaceState(null, '', researchV2Path); window.dispatchEvent(new PopStateEvent('popstate')) })
+    await screen.findByRole('heading', { name: 'Market Research V2' })
+    expect(window.location.pathname).toBe(researchV2Path)
   })
 })
 
@@ -313,62 +315,27 @@ describe('authentication regressions across the workspace', () => {
   })
 })
 
-it('preserves the Futures Basis deep link through login and clears its result on logout', async () => {
-  const { readerFixture } = await import('../features/futures_basis_research/report/reader.fixture')
-  const id = 'a'.repeat(32)
-  window.history.replaceState(null, '', `/research/futures-basis?run_id=${id}`)
-  const data = readerFixture()
-  const request = { ...data.request.observation, case: 'futures_basis_v1', analysis_profile: 'r01a_standard_v2' }
-  let signedIn = false
-  stubAuthenticatedFetch(vi.fn((url: string) => {
-    if (url === '/auth/me') return Promise.resolve(signedIn ? response(identity) : unauthorized())
-    if (url === '/auth/login') { signedIn = true; return Promise.resolve(response(identity)) }
-    if (url === '/auth/logout') return Promise.resolve(response(null, 204))
-    if (url.endsWith('/report')) return Promise.resolve(response({ run_id: id, request, result_status: 'complete', data }))
-    return Promise.resolve(response({ run_id: id, request, status: 'COMPLETED', created_at: '2026-11-09T00:00:00Z', started_at: '2026-11-09T00:00:00Z', finished_at: '2026-11-09T00:00:01Z', result_available: true, result_status: 'complete', failure: null }))
-  }))
-  render(<App />)
-  await screen.findByRole('button', { name: '登录' }); await submitLogin()
-  await screen.findByText('Synthetic empty research')
-  expect(window.location.search).toBe(`?run_id=${id}`)
-  fireEvent.click(screen.getByRole('button', { name: '退出登录' }))
-  await screen.findByRole('button', { name: '登录' })
-  expect(screen.queryByText('Synthetic empty research')).toBeNull()
-})
-
-it('returns a restored Futures Basis run to the authentication gate on a protected 401', async () => {
-  window.history.replaceState(null, '', `/research/futures-basis?run_id=${'a'.repeat(32)}`)
-  const protectedReply = deferred<Response>()
-  const fetch = vi.fn((url: string) => url === '/auth/me' ? Promise.resolve(response(identity)) : protectedReply.promise)
-  stubAuthenticatedFetch(fetch)
-  render(<App />)
-  await screen.findByRole('heading', { name: 'Futures Basis Research' })
-  expect(fetch.mock.calls.some(([url]) => url.includes('/runs/'))).toBe(true)
-  await act(async () => { protectedReply.resolve(unauthorized()) })
-  await screen.findByRole('button', { name: '登录' })
-  expect(screen.queryByRole('heading', { name: 'Futures Basis Research' })).toBeNull()
-})
-
-describe('WP1 navigation composition', () => {
-  it('shows studies directly and retains the hidden Explorer route', async () => {
-    window.history.replaceState(null, '', '/research')
-    stubAuthenticatedFetch(vi.fn((url: string) => Promise.resolve(url === '/auth/me' ? response(identity)
-      : url === '/api/research/capabilities' ? response([]) : response({ data: [], next_cursor: null }))))
+describe('Workspace navigation composition', () => {
+  it('opens V2 overview and study and restores the Case path through history', async () => {
+    window.history.replaceState(null, '', researchV2Path)
+    const fetch = vi.fn((url: string) => Promise.resolve(url === '/auth/me' ? response(identity) : response(metadata)))
+    stubAuthenticatedFetch(fetch)
     const { container } = render(<App />)
-    const navigation = await screen.findByRole('menu', { name: '业务导航' })
-    expect(within(navigation).getByRole('menuitem', { name: '研究总览' })).toBeTruthy()
-    expect(within(navigation).getByRole('menuitem', { name: '历史基差研究' })).toBeTruthy()
-    expect(within(navigation).queryByRole('menuitem', { name: 'Research Explorer' })).toBeNull()
-    expect(within(navigation).queryByRole('menuitem', { name: 'DESCRIPTIVE RESEARCH' })).toBeNull()
-    expect(window.location.pathname).toBe('/research')
-    await act(async () => { window.history.pushState(null, '', '/research/publications'); window.dispatchEvent(new PopStateEvent('popstate')) })
-    await screen.findByRole('heading', { name: '研究结果浏览' })
-    expect(container.querySelectorAll('.ant-menu-item-selected')).toHaveLength(0)
-    expect(screen.getAllByText('Research Explorer')).toHaveLength(1)
+    await screen.findByRole('heading', { name: 'Market Research V2' })
+    fireEvent.click(screen.getByRole('link', { name: '打开 Futures Basis' }))
+    await screen.findByRole('heading', { name: 'Futures Basis' })
+    expect(window.location.pathname).toBe(futuresBasisStudyPath)
+    fireEvent.click(screen.getByRole('link', { name: '打开 Annualized Basis Distribution' }))
+    await screen.findByRole('heading', { name: 'Annualized Basis Distribution' })
+    expect(window.location.pathname).toBe(annualizedBasisPath)
+    expect(container.querySelector('.ant-menu-item-selected')?.textContent).toBe('Annualized Basis Distribution')
+    await act(async () => { window.history.back() })
+    await screen.findByRole('heading', { name: 'Futures Basis' })
+    expect(window.location.pathname).toBe(futuresBasisStudyPath)
   })
 
   it('keeps group toggles out of history and selects only the destination leaf', async () => {
-    window.history.replaceState(null, '', '/research')
+    window.history.replaceState(null, '', researchV2Path)
     stubAuthenticatedFetch(vi.fn((url: string) => Promise.resolve(url === '/auth/me' ? response(identity) : response([]))))
     const { container } = render(<App />)
     await screen.findByRole('button', { name: '退出登录' })
@@ -380,7 +347,7 @@ describe('WP1 navigation composition', () => {
     expect(screen.getByRole('button', { name: '退出登录' })).toBeTruthy()
     const historyLength = window.history.length
     fireEvent.click(screen.getByRole('menuitem', { name: '日常数据' }))
-    expect(window.location.pathname).toBe('/research')
+    expect(window.location.pathname).toBe(researchV2Path)
     expect(window.history.length).toBe(historyLength)
     fireEvent.click(screen.getByRole('menuitem', { name: '数据总览' }))
     expect(window.location.pathname).toBe('/data')
@@ -428,16 +395,16 @@ describe('authenticated Run navigation retention', () => {
         finished_at: '2026-11-09T00:00:02Z', result_available: true, failure: null,
       }))
       if (url === `${base}/result`) return Promise.resolve(response({ run_id: id, request: backtestFixture.request, data: backtestFixture }))
-      if (url.startsWith('/api/research/futures-basis/')) return Promise.resolve(unauthorized())
+      if (url === metadataPath) return Promise.resolve(unauthorized())
       return Promise.resolve(response([]))
     })
     stubAuthenticatedFetch(fetch)
     return fetch
   }
   async function openResearch() {
-    fireEvent.click(screen.getByRole('menuitem', { name: '研究' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '研究 V2' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: '研究总览' }))
-    await screen.findByRole('heading', { name: '研究总览' })
+    await screen.findByRole('heading', { name: 'Market Research V2' })
   }
 
   it('retains the real Backtesting page and Result without extra reads or POST', async () => {
@@ -470,17 +437,17 @@ describe('authenticated Run navigation retention', () => {
     await openResearch()
     if (boundary === 'logout') fireEvent.click(screen.getByRole('button', { name: '退出登录' }))
     else await act(async () => {
-      window.history.pushState(null, '', `/research/futures-basis?run_id=${'c'.repeat(32)}`)
+      window.history.pushState(null, '', annualizedBasisPath)
       window.dispatchEvent(new PopStateEvent('popstate'))
     })
     await screen.findByRole('button', { name: '登录' })
     // A fresh login without an explicit Run URL cannot inherit the old memory.
     await act(async () => {
-      window.history.replaceState(null, '', '/research')
+      window.history.replaceState(null, '', researchV2Path)
       window.dispatchEvent(new PopStateEvent('popstate'))
     })
     await submitLogin()
-    await screen.findByRole('heading', { name: '研究总览' })
+    await screen.findByRole('heading', { name: 'Market Research V2' })
     fireEvent.click(screen.getByRole('menuitem', { name: '回测' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: '期货展期做多回测' }))
     await screen.findByRole('heading', { name: /期货展期做多回测/ })

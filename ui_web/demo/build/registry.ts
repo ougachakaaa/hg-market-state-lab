@@ -1,31 +1,10 @@
 export const registry = [
   {
-    bundle_id: 'basis',
-    path: 'basis.json',
-    preset_id: 'basis',
-    result_contract: 'futures_basis_research:FuturesBasisReportResponse.data',
-    validator: 'validateEmbeddedReport',
-  },
-  {
     bundle_id: 'calendar_spread_daily',
     path: 'calendar_spread_daily.json',
     preset_id: 'calendar_spread_daily',
     result_contract: 'futures_calendar_spread:DailyResponse',
     validator: 'validateCalendarSpreadDaily',
-  },
-  {
-    bundle_id: 'calendar_spread_relative_value',
-    path: 'calendar_spread_relative_value.json',
-    preset_id: 'calendar_spread_relative_value',
-    result_contract: 'calendar_spread_relative_value:HistoricalResponse',
-    validator: 'validateCalendarSpreadRelativeValue',
-  },
-  {
-    bundle_id: 'catalog',
-    path: 'catalog.json',
-    preset_id: 'catalog',
-    result_contract: 'research:CapabilityDescription[]+CapabilityDescription',
-    validator: 'validateEmbeddedCatalog',
   },
   {
     bundle_id: 'chain',
@@ -54,13 +33,6 @@ export const registry = [
     preset_id: 'premium',
     result_contract: 'mo_option_premium:PremiumPlaneResponse',
     validator: 'validatePremiumPlane',
-  },
-  {
-    bundle_id: 'publications',
-    path: 'publications.json',
-    preset_id: 'publications',
-    result_contract: 'research_publication:PublicationList+Manifest+Analysis+ChartView',
-    validator: 'validateEmbeddedPublicationSet',
   },
 ] as const
 export type RegistryEntry = typeof registry[number]

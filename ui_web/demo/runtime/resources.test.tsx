@@ -3,39 +3,40 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { bundleStore, resource } from './resources'
 import { AsyncContent } from './AsyncContent'
 import { InvalidBundleError } from './dataAdapter'
+import { chain as chainFixture } from '../../src/features/mo_option_chain/testing/chainFixture'
 import { registry } from '../build/registry'
 import type { BundleLoaders } from './results'
 
 afterEach(cleanup)
-function catalog() {
-  const entry = registry.find(entry => entry.bundle_id === 'catalog')!
+function chain() {
+  const entry = registry.find(entry => entry.bundle_id === 'chain')!
   return { bundle_format: 'demo_bundle_v1', bundle_id: entry.bundle_id, preset_id: entry.preset_id,
-    result_contract: entry.result_contract, source: { kind: 'formal_http', description: 'Test-only source' }, request: {}, result: { list: [], details: [] } }
+    result_contract: entry.result_contract, source: { kind: 'formal_http', description: 'Test-only source' }, request: {}, result: { expiries: [] } }
 }
-function loaders(load = vi.fn(async () => ({ default: catalog() }))) {
-  return Object.fromEntries(registry.map(entry => [entry.bundle_id, entry.bundle_id === 'catalog' ? load : vi.fn(() => { throw new Error('unrelated consumer loaded') })])) as unknown as BundleLoaders
+function loaders(load = vi.fn(async () => ({ default: chain() }))) {
+  return Object.fromEntries(registry.map(entry => [entry.bundle_id, entry.bundle_id === 'chain' ? load : vi.fn(() => { throw new Error('unrelated consumer loaded') })])) as unknown as BundleLoaders
 }
 it('loads and validates only its consumer, sharing in-flight and completed adaptation', async () => {
-  const load = vi.fn(async () => ({ default: catalog() }))
+  const load = vi.fn(async () => ({ default: chain() }))
   const inputs = loaders(load)
   const store = bundleStore(inputs)
-  const adapt = vi.fn(() => ({ list: [], details: [] }))
-  const entry = store.get('catalog', adapt)
+  const adapt = vi.fn(() => chainFixture)
+  const entry = store.get('chain', adapt)
   expect(load).not.toHaveBeenCalled()
-  const a = entry.load(), b = store.get('catalog', adapt).load()
+  const a = entry.load(), b = store.get('chain', adapt).load()
   expect(a).toBe(b)
   const result = await a
-  expect(result.identity.id).toBe('catalog')
+  expect(result.identity.id).toBe('chain')
   expect(await entry.load()).toBe(result)
   expect(load).toHaveBeenCalledOnce()
   expect(adapt).toHaveBeenCalledOnce()
-  for (const [id, load] of Object.entries(inputs)) if (id !== 'catalog') expect(load).not.toHaveBeenCalled()
+  for (const [id, load] of Object.entries(inputs)) if (id !== 'chain') expect(load).not.toHaveBeenCalled()
 })
 it('rejects mismatched envelopes and invalid formal results without caching success', async () => {
-  const wrong = catalog(); wrong.bundle_id = 'basis' as 'catalog'
-  const load = vi.fn().mockResolvedValueOnce({ default: wrong }).mockResolvedValue({ default: catalog() })
+  const wrong = chain(); wrong.bundle_id = 'premium' as 'chain'
+  const load = vi.fn().mockResolvedValueOnce({ default: wrong }).mockResolvedValue({ default: chain() })
   const adapt = vi.fn(() => { throw new Error('/private/provider-details') })
-  const entry = bundleStore(loaders(load)).get('catalog', adapt)
+  const entry = bundleStore(loaders(load)).get('chain', adapt)
   await expect(entry.load()).rejects.toBeInstanceOf(InvalidBundleError)
   expect(adapt).not.toHaveBeenCalled()
   await expect(entry.load()).rejects.toBeInstanceOf(InvalidBundleError)

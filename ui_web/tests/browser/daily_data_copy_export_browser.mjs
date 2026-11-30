@@ -20,8 +20,7 @@ const temporary = await mkdtemp(resolve(tmpdir(), 'daily-data-auth-'))
 const env = { ...process.env, LAB_AUTH_MODE: 'loopback-http',
   LAB_AUTH_ORIGIN: origin,
   LAB_AUTH_JWT_SECRET: randomBytes(32).toString('base64url'),
-  LAB_AUTH_DB_PATH: resolve(temporary, 'auth.sqlite3'),
-  LAB_FUTURES_BASIS_RUN_ROOT: resolve(temporary, 'futures-basis-runs') }
+  LAB_AUTH_DB_PATH: resolve(temporary, 'auth.sqlite3'), LAB_BACKTESTING_RUN_ROOT: resolve(temporary, 'runs') }
 const processes = []
 let browser
 let page

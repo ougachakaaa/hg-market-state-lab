@@ -66,7 +66,7 @@ Service import 和 Operator 操作不能启动/构造 HTTP app、读取 JWT secr
 
 当前 frontend/API 采用 same-origin 交互，不需要 cross-site authenticated requests；部分既有 GET 会访问 Source 或写缓存，因此采用 Strict。已知约束：从外部站点导航进入时，首个跨站请求不携带该 Cookie，可能呈现未认证结果；MVP 不增加绕过或补救流程。Strict 不替代下文独立的 Origin/Referer 同源验证；G2 已实现 Cookie 与服务端同源检查，不引入 CSRF framework。
 
-每次成功的已认证 HTTP 请求在生成最终响应时，以当时 UTC 时间重新签发 3600 秒 JWT 并更新 Cookie。这里的成功为最终 HTTP 2xx；Research 在 200 中表达 failed/partial evidence 仍属于 HTTP 成功。请求入站时必须已持有效 JWT；不能用滑动续期挽救入站时已过期的请求。
+每次成功的已认证 HTTP 请求在生成最终响应时，以当时 UTC 时间重新签发 3600 秒 JWT 并更新 Cookie。这里的成功为最终 HTTP 2xx。请求入站时必须已持有效 JWT；不能用滑动续期挽救入站时已过期的请求。
 
 认证失败、同源失败、400/403/404/409/429、业务或 runtime 5xx、未认证公共请求均不续期。Renewal 不能只检查“存在 Cookie”，也不能在 dependency 验证通过时提前写 Cookie；只有最终成功响应可以提交续期。不得修改业务 DTO 或 error body。无 Refresh Token、token DB/session cache、撤销表、轮询或后台续期请求；持续有正常成功请求就持续滑动，无额外 absolute session lifetime。
 
@@ -139,12 +139,12 @@ Auth/access errors 使用独立 schema，固定形状为 `{"error":{"kind":"<kin
 认证模式的可观察处理顺序：
 
 1. 从可信连接解析 client IP；register/login 原子地预留 rate-limit slot，超限立即 429，不读大 body、不 hash、不写用户。
-2. Protected paths 通过 FastAPI Security 验证 JWT 与当前用户状态。无效身份在业务 validation、body parsing、依赖解析、Research preflight/guard 或任何 owning-module 调用前返回 401；只允许限额判断等廉价 transport 工作先行。
+2. Protected paths 通过 FastAPI Security 验证 JWT 与当前用户状态。无效身份在业务 validation、body parsing、依赖解析 或任何 owning-module 调用前返回 401；只允许限额判断等廉价 transport 工作先行。
 3. 所有有副作用的 HTTP methods 检查同源来源（public Auth POST 也包含在内），失败 403，无副作用。
 4. 执行有界 parsing / endpoint validation，然后才调用 Auth service 或 owning business boundary。
 5. 依据最终响应决定 Cookie 签发、清除或续期，添加 no-store；错误由 owning error handler 投影。
 
-Middleware 可拥有早期 transport gate、限额读取与响应 Cookie，但不能替代 FastAPI Security 的身份 contract。同一请求不应重复执行昂贵 verification；认证结果可存于 request scope。Auth errors 和 Auth RequestValidationError 由本模块 Auth handler 处理，不能落入当前 chain-default validation handler；已有 MO / Research error handlers 保留产品归属。
+Middleware 可拥有早期 transport gate、限额读取与响应 Cookie，但不能替代 FastAPI Security 的身份 contract。同一请求不应重复执行昂贵 verification；认证结果可存于 request scope。Auth errors 和 Auth RequestValidationError 由本模块 Auth handler 处理，不能落入当前 chain-default validation handler；产品 error handlers 保留各自归属。
 
 ## 5. Rate limits, client IP and browser security
 
@@ -170,15 +170,15 @@ SameSite 是额外防护，不能替代来源校验。不引入 CSRF session/tok
 
 ## 6. OpenAPI, CLI readiness and product reconciliation
 
-G2 在 composed runtime 和 product contract builders 中发布 Cookie security scheme、protected operation security requirement、公共操作的 `security: []`、Auth schemas 及真实 access failure responses；Auth envelope 用独立 component，与产品 error enum 分离。MO / Research request/response DTO、原 failure classification 和 Research HTTP bounds / process-wide execution guard 不变。
+G2 在 composed runtime 和 product contract builders 中发布 Cookie security scheme、protected operation security requirement、公共操作的 `security: []`、Auth schemas 及真实 access failure responses；Auth envelope 用独立 component，与产品 error enum 分离。产品各自拥有 request/response DTO、failure classification 和资源约束。
 
-离线 `.openapi()` 与 contract exporter 不通过实际 HTTP、不需要真实密码/secret、不创建默认用户库；它们发布两种认证模式使用的 security contract。认证模式的 HTTP schema/docs tests 必须使用显式合成认证，或在仅检查 schema 时直接 `.openapi()`；不得为现有匿名 TestClient 测试保留 bypass。Descriptive Research HTTP 仍无 Web consumer，继续不生成该产品的 Research TypeScript；单独的 [Online Futures Basis Research](products/futures_basis_research/http-contract.md) 是另一个 HTTP product，由自己的 frontend feature 拥有 generated OpenAPI/TypeScript，不改变这里的 Auth 语义。
+离线 `.openapi()` 与 contract exporter 不通过实际 HTTP、不需要真实密码/secret、不创建默认用户库；它们发布两种认证模式使用的 security contract。认证模式的 HTTP schema/docs tests 必须使用显式合成认证，或在仅检查 schema 时直接 `.openapi()`；不得为现有匿名 TestClient 测试保留 bypass。生成产物遵循 [Web contract feedback loop](../ui_web/contracts.md)。
 
-默认本机地址的 `lab doctor` 以有效 OpenAPI 200 识别 Local 就绪；认证模式的预期 401 Auth envelope 表示就绪且需要登录。一键启动器先核对 `/auth/mode`，再用无需行情 I/O 的 `GET /research/capabilities` 验证匿名 200 或认证 401。
+默认本机地址的 `lab doctor` 以有效 OpenAPI 200 识别 Local 就绪；认证模式的预期 401 Auth envelope 表示就绪且需要登录。一键启动器先核对 `/auth/mode`，再用无需行情 I/O 的 `GET /openapi.json` 验证匿名 200 或认证 401。
 
 G2 实际改变 OpenAPI 时更新已有 MO committed OpenAPI / TypeScript；G3 添加 application-owned Auth generated boundary，按 [Web contract authority](../ui_web/contracts.md) 覆盖全部 consumers。G0 只改 authority，禁止提前生成不存在的 routes 或手写 TypeScript schema。
 
-MO 的 auth non-goal 解释为“产品不拥有认证协议”，不再是运行时匿名承诺；Research 的 acquisition acknowledgment 继续是采集知情确认，不能替代认证。通过认证也不授予公网部署批准：Research execute 的路由暴露、可信代理、HTTPS 终止和正式入口防护仍须后续 Deployment Gate 决策。
+MO 的 auth non-goal 解释为“产品不拥有认证协议”，不再是运行时匿名承诺。通过认证也不授予公网部署批准：业务执行入口的路由暴露、可信代理、HTTPS 终止和正式入口防护仍须后续 Deployment Gate 决策。
 
 ## 7. Goals and acceptance gates
 
@@ -202,7 +202,7 @@ MO 的 auth non-goal 解释为“产品不拥有认证协议”，不再是运�
 
 - 注册 202 无 Cookie、重复不可枚举；pending/rejected/disabled/错误密码/未知用户统一登录失败；active 登录 200、me 200、logout 204。所有 failure statuses、JSON shape 和 Cookie attrs 符合本文。
 - 固定时钟验证 3600 秒 exp、边界过期、缺失/错误 claims、错误签名/算法、每个成功 2xx 的滑动、业务 200 partial renewal、所有失败不续期，以及 logout 清除优先。重启不保存 JWT/session cache。
-- 登录后 disable，旧 token 在下一请求失败；数据库故障 fail closed。未经认证的 malformed business POST 不解析/不执行，不调用市场 service、不取得 Research guard。
+- 登录后 disable，旧 token 在下一请求失败；数据库故障 fail closed。未经认证的 malformed business POST 不解析/不执行，不调用市场 service。
 - 认证模式下，所有 composed/product app、docs/schema 和新 route 均受保护；离线 schema 无需 secret 或 DB。缺失 key、不安全 production/local 配置和代理伪造均有 negative tests。
 - 滚动窗口/并发 slot/失败请求计数/重启限制、chunked oversize/字段边界、Origin/Referer 缺失/null/伪造与正常 dev origin 都有检查；先 limiter 后 hash，先 access 再业务。
 - 原 product DTO/errors/resource bounds/guard 的 tests 在认证上下文中继续通过；Auth validation 不污染 product errors。Doctor 识别 protected readiness；运行 HTTP/CLI 适用测试、Ruff/mypy、MO contract generation/freshness 和消费者检查。
@@ -218,7 +218,7 @@ MO 的 auth non-goal 解释为“产品不拥有认证协议”，不再是运�
 
 使用隔离数据库和合成密钥完成 browser → register → CLI pending/approve → login → 两个 MO surfaces → me/sliding → logout；另验 rejected/disabled、重复注册不改密码、超限、跨站拒绝、过期 401、所有 docs/schema 受保护、显式认证配置缺失时拒绝 serving、离线 export 不受影响。业务 provider 可用性与身份认证分别验证，不能用 auth 成功证明真实数据已可用。
 
-实际 HTTPS 配置下验证 Secure/SameSite/HttpOnly 和 no-store；loopback 模式验证不允许外网 bind。不需要为验收部署公网，但必须记录未完成的公网 Deployment Gate。Research 使用确定性 service fixture 验证认证先行且原 bounds/guard 保留，禁止通过验收对默认缓存执行高成本采集。
+实际 HTTPS 配置下验证 Secure/SameSite/HttpOnly 和 no-store；loopback 模式验证不允许外网 bind。不需要为验收部署公网，但必须记录未完成的公网 Deployment Gate。Research 使用确定性 service fixture 验证认证先行和执行容量约束，禁止通过验收对默认缓存执行高成本采集。
 
 G4 运行受影响 producer/consumer 的本地规则检查和有界 E2E，审阅完整 diff，报告实际执行证据、失败和限制。唯一明确 deferred concern 是部署拓扑/可信代理/公网暴露与入口防护；无状态 logout/concurrency、单进程 limiter、无恢复/重置能力是已接受的 MVP 限制，不据此暗中加入 session store、Redis 或新管理功能。
 

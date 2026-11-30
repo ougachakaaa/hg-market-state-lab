@@ -1,24 +1,9 @@
 {
   "bundles": [
     {
-      "bundle_id": "basis",
-      "path": "basis.json",
-      "sha256": "001597701ece9d25c9ddc1a4ad1ee8d3f67ee3a24fdff1bf12e1753ac7ecfb08"
-    },
-    {
       "bundle_id": "calendar_spread_daily",
       "path": "calendar_spread_daily.json",
       "sha256": "6c2c27f29e92ce0b354b9a7de135d27d8884f3fc1aae5fe7396da013bd24c85b"
-    },
-    {
-      "bundle_id": "calendar_spread_relative_value",
-      "path": "calendar_spread_relative_value.json",
-      "sha256": "9db5ae90643e5a8023a077c09db9b5165109725b1d95d5768a4e8a092e7c8c6f"
-    },
-    {
-      "bundle_id": "catalog",
-      "path": "catalog.json",
-      "sha256": "af90ab7ec17bce2bb24678b6a9a786fa6688d9a4bdff5ed8cb887b3ea2e7982d"
     },
     {
       "bundle_id": "chain",
@@ -39,11 +24,6 @@
       "bundle_id": "premium",
       "path": "premium.json",
       "sha256": "15dd54f4a51df1ad82232b11fde4d0b3cfadd7cd18d70f45c18b20324735dd41"
-    },
-    {
-      "bundle_id": "publications",
-      "path": "publications.json",
-      "sha256": "8957b3c07a8b7fa1cd1afd04ec2ffcb5aa444d38c047a8389a2cefe201c22024"
     }
   ],
   "manifest_format": "demo_manifest_v1"

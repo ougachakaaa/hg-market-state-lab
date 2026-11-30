@@ -23,16 +23,14 @@ libraries supply numerical implementations, never public semantic authority.
 
 ## Boundaries and dependency direction
 
-Consumers adapt their own data into the Statistics public numerical contract. Statistics does
-not consume Research ObservationSets or own their conversion, result association or
-interpretation. It does not understand consumer business identities, financial formulas,
-or Research Jobs, Batches and Executors.
+Consumers adapt their own facts and inputs to the public numerical contract.
+They own business context, sample selection and interpretation.
 
 ```text
-market_research → market_statistics public API → NumPy / approved numerical backend
+market_research_v2 → market_statistics public API → NumPy / approved numerical backend
 ```
 
-Statistics must not depend on `market_research`, `data_lake`, `data_snapshot`,
+Statistics must not depend on `market_research_v2`, `data_lake`, `data_snapshot`,
 `market_modeling` or inbound `ui_cli` / `ui_http` / `ui_web` modules. It does not
 acquire market inputs, access upstream storage, or perform upstream I/O. Generic numerical
 results do not automatically become market findings, production states or trading advice.
@@ -43,8 +41,7 @@ and calculation under explicitly defined method contracts.
 
 [Empirical Percentile](EMPIRICAL_PERCENTILE.md) owns the implemented midrank numerical
 method delivered by Calendar Spread WP3. It extends the existing public facade,
-Spec/Result unions, standalone validation and `compute` dispatch. Statistics remains
-business independent; Research population selection and application are outside WP3.
+Spec/Result unions, standalone validation and `compute` dispatch.
 
 ## Extension boundaries (STAT-07 and STAT-08)
 

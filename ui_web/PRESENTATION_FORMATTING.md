@@ -5,7 +5,7 @@
 共用的用户可见数值与时间格式策略。具体 feature 仍拥有其 metric、label、missing
 文案与 visual encoding；本文件只规定既有 fact 如何以文本和图表刻度呈现。
 
-Production、Static Demo 与 offline reader 共用同一策略。该策略不改变 wire
+Production 与 Static Demo 共用同一策略。该策略不改变 wire
 contract、原始数值、坐标、排序、null/zero/absence 语义、identity 或任何后端计算。
 
 ## 1. 时间
@@ -69,18 +69,9 @@ delta days、sessions、roll count、jobs/analyses counts、bytes 与同类计�
 
 ## 5. 例外
 
-Futures Basis Histogram 的分箱边界文本、对应边界 hover 和 X-axis tick labels
-允许使用足以区分相邻区间的显示精度。0.05 个百分点宽度采用 2 位百分数小数
-（如 0.05%、0.10%）；其余当前预设保持 1 位。该窄例外只服务该 feature 的
-展示性分箱边界，不扩大到常规金融比例、Mean/Quantile、Frequency、实际排除比例
-或其他 feature。负零仍归一为相应精度的零。只改变文本，不改变 raw edges、数值、
-排序或 category identity，也不得因格式化重新分箱。该例外属于已确认的 Distribution
-V2 行为，已由 WP3 实现；入口见
-[Distribution presentation](src/features/futures_basis_research/DISTRIBUTION.md)。
-
 [Annualized Basis Distribution](src/features/annualized_basis_distribution/ARCHITECTURE.md)
-的 Histogram 分箱区间文本及对应 hover 也适用边界精度例外。使用能区分相邻边界的最少百分数小数位，
-至少保留一位。当前基于分箱区间的 X 轴标签使用同一规则。Enhancement 的 Histogram 和 KDE 数值 X 轴按当前刻度间距选择能区分相邻显示值的百分数精度。
+的 Histogram 分箱区间文本及对应 hover 适用边界精度例外。使用能区分相邻边界的最少百分数小数位，
+至少保留一位。当前基于分箱区间的 X 轴标签使用同一规则。Histogram 和 KDE 数值 X 轴按当前刻度间距选择能区分相邻显示值的百分数精度。
 零点固定标为 `0%`，标签重叠时优先保留零点。格式化只改变文本，原始坐标、边界与分箱身份保持完整。
 
 以下内容不使用显示格式化，继续保留原始值或原始文本：
@@ -111,12 +102,9 @@ Shared helper 不携带产品语义，也不得改变原始 fact。
 | Surface | 时间 | 比例 | 非整数 / 整数 |
 | --- | --- | --- | --- |
 | Backtesting | Run `created_at` / `started_at` / `finished_at` 北京时间 | 收益、回撤、超额 1 位 % | 货币 2 位；roll count 整数 |
-| Futures Basis Research | preflight `checked_at`、Run `created_at` 北京时间 | basis ratio、frequency、probability 1 位 % | index points 2 位；counts 整数 |
 | Futures Calendar Spread | date-only | annualized spread ratio 1 位 % | spread points / close 2 位；DTE、delta days 整数 |
-| Calendar Spread Relative Value | date-only | metric ratio、percentile、frequency 1 位 % | metric points / close 2 位；N、DTE 整数 |
 | MO Option Chain | date-only | 无 | price / strike / spot / futures 2 位；counts 整数 |
 | MO Premium Plane | date-only | yield 1 位 % | points / price / strike 2 位；DTE 整数 |
-| Research Explorer | date-only | probability、frequency、coverage 1 位 % | 统计值按 unit；counts 整数 |
 
 历史 acceptance 文档记录当时行为，不因本策略回写；当前 authority、实现和可执行
 测试以本文件为准。

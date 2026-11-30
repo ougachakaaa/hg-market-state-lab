@@ -122,7 +122,7 @@ W2 owns real-contract selection, expiry-driven rolls and terminal closure throug
 [Strategy](cases/futures_roll_long/STRATEGY.md), within Core's generic single-position
 boundary. Input failures cannot become successful partial results. HTTP/Web consume
 producer-owned results without financial recomputation. Online execution state remains
-independent of Research Publication, Job/Batch and Workbench identities.
+independent of Research and Workbench identities.
 
 ## Status and verification
 

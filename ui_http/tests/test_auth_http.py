@@ -288,7 +288,7 @@ def test_wrong_signature_and_algorithms(client: TestClient, algorithm: str, key:
         "/docs/oauth2-redirect",
         "/mo-option-chain",
         "/mo-option-premium-plane",
-        "/research/capabilities",
+        "/research/v2/futures-basis/annualized-basis-distribution/metadata",
         "/auth/me",
         "/future",
     ],
@@ -301,18 +301,6 @@ def test_every_app_surface_is_default_deny(factory: Any, path: str) -> None:
         401,
         "authentication_required",
     )
-
-
-def test_authentication_precedes_body_parsing_and_research_guard(
-    client: TestClient,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def forbidden(*args: Any, **kwargs: Any) -> None:
-        raise AssertionError("Anonymous request entered Research execution")
-
-    monkeypatch.setattr("ui_http.products.research.endpoint.execute_batch", forbidden)
-    assert_error(client.post("/research/execute", content=b"{"), 401, "authentication_required")
-    assert_error(client.post("/research/preview", content=b"{"), 401, "authentication_required")
 
 
 @pytest.mark.parametrize(
@@ -575,7 +563,7 @@ def test_offline_schema_publishes_auth_and_security_without_secrets_or_storage(
                 if (method, path) in {
                     ("get", "/data/futures-calendar-spread"),
                     ("post", "/data/futures-calendar-spread/query"),
-                    ("post", "/research/calendar-spread-relative-value/query"),
+                    ("post", "/research/v2/futures-basis/annualized-basis-distribution"),
                 }:
                     assert "422" in operation["responses"]
                 else:

@@ -11,7 +11,6 @@ shared index_daily Source Capture
     → product-owned query-scoped Source facts
     → Index Daily History Analysis Preparation
     → public Python application result
-    → market_research
 ```
 
 本产品是独立的 request-scoped analysis-ready product，不读取 sibling product 的 Raw 或 final artifact。它的 public result 由本产品契约定义。

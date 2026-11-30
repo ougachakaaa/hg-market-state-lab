@@ -15,11 +15,11 @@ Production Web application 以 canonical Graph 的首个 Strategy 为登录后�
 ```text
 Strategy → Canonical Graph 中的各个 Strategy
 Daily Data → MO Option Chain / MO Premium Plane / Futures Calendar Spread（已实现）
-Research → Research Catalog & Workspace / Research Explorer（已实现）；Futures Basis Online Research / Calendar Spread Historical Relative Value（已实现 Web Consumer）
+Research V2 → Futures Basis Study → Annualized Basis Distribution（Online）
 Backtesting → Backtesting Overview / Futures Roll Long（WP7 Web Consumer 已实现）
 ```
 
-进入在线 Workspace 后默认进入首个策略的 `/roadmap/:strategyId`，不提供独立宣传首页。既有在线 feature 保持可访问且相互独立。Research Overview 是面向用户的 Research Study 导览，展示研究目的与独立 Web 页面的完成状态；不以 Capability readiness 推断完成状态。Research Explorer 是辅助成果浏览工具，保留正式路由，通过已知 URL 与浏览器历史访问，不作为 Study 或侧栏项目。Capability 发现继续由原 controller 与 validator 拥有。Futures Basis Online Research 已完成 WP8-B Web Consumer，并复用在线和离线共享 Reader。导航和 URL 由 [Workspace authority](workspace.md) 细化。
+进入 Online Workspace 后默认进入首个策略的 `/roadmap/:strategyId`。研究 V2、日常数据、回测和策略各自拥有交互入口。导航和 URL 见 [Workspace authority](workspace.md)。
 
 ## 2. Application Ownership
 
@@ -61,7 +61,7 @@ authentication gate and history adapter may remain mounted.
 
 ## 3. Feature Independence
 
-MO Option Chain、MO Premium Plane、Research Catalog、Research Explorer、Futures Basis Research 与 Backtesting 保持独立 frontend bounded contexts。它们不共享产品 identity、backend DTO、query state、presentation state 或 visualization semantics，也不从 sibling feature 的 response 或 local state 派生自己的事实。
+MO Option Chain、MO Premium Plane、Daily Calendar Spread、Annualized Basis Distribution 与 Backtesting 保持独立 frontend bounded contexts。它们不共享产品 identity、backend DTO、query state、presentation state 或 visualization semantics，也不从 sibling feature 的 response 或 local state 派生自己的事实。
 
 Application composition 不改变各 feature 的 backend dependencies，也不表示 backend products 存在业务耦合。切换 surface 时 feature state 的 React lifecycle 或持久化机制属于实现细节；无论采用何种机制，一个 feature 都不得读取、覆盖或重新解释另一个 feature 的 local state。
 
@@ -73,7 +73,7 @@ Application composition 不改变各 feature 的 backend dependencies，也不�
 
 认证 HTTP、用户状态、审批、Cookie、限流与同源协议唯一归 [Authentication MVP V1](../ui_http/AUTHENTICATION.md)。本节只拥有 application 交互和 gate；G3 已实现下述交互，G4 已完成本地跨层验收。
 
-Login / Registration 是 application-level 入口；普通登录进入默认策略的 `/roadmap/:strategyId`，直接访问已知深层页面且认证成功时保留该页面。用户可切换 Research Catalog、Research Explorer 和两个 MO feature；Futures Basis Research 已实现 Web Consumer。登录状态不属于各 feature 的 local query/presentation state，不经 sibling feature 共享；shell 不因此接管产品 query、DTO 或图表语义。
+Login / Registration 是 application-level 入口；普通登录进入默认策略的 `/roadmap/:strategyId`，直接访问已知深层页面且认证成功时保留该页面。登录状态不属于各 feature 的 local query/presentation state，不经 sibling feature 共享；shell 不因此接管产品 query、DTO 或图表语义。
 
 同一 Workspace 请求生命周期内，已取消的 feature 请求若仍返回 401，也必须关闭当前 gate。已关闭的旧生命周期不得影响后续打开的 Workspace。
 
@@ -117,17 +117,13 @@ must not implement global navigation fixation. This requirement specifies visibl
 behavior, not a particular positioning or CSS technique.
 
 Preserve navigation collapse/expansion, responsive breakpoints, selected and open
-menu state, Production routes and Static hash routes, report section links and
-`scrollIntoView`, feature-local horizontal scrolling and Plotly Zoom/Pan. Shell
+menu state, Production routes and Static hash routes, feature-local horizontal scrolling and Plotly Zoom/Pan. Shell
 layout must not change Backtesting Activity lifetime or authentication composition;
 login, logout and authentication pages retain their normal layout outside Workspace.
 
 ## Calendar Spread composition
 
-Calendar Spread has independent Daily and Historical Relative Value controllers under
-Production's authentication gate. Since WP7, shared navigation/overviews also expose
-the two admitted Static pages through formal Presentation, without online controllers.
-Both runtimes compose fixed Workspace routes and a Strategy route family derived
-from the same Graph. Composition supplies the runtime Strategy catalog to the shared
-Shell and route adapters. Demo's nine Bundles remain independently owned by
-[Demo authority](demo/ARCHITECTURE.md).
+Daily Calendar Spread uses the shared formal Presentation in both runtimes.
+Online owns the query controller. Static supplies the admitted Bundle to that
+Presentation. [Workspace](workspace.md) owns routes and navigation, and
+[Bundle authority](demo/BUNDLES.md) owns capture identities.

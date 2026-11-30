@@ -26,7 +26,7 @@ export function assertDemoAsset(bytes, name) {
   assert.ok(!/(?:^|\/)(?:tests?|fixtures?)(?:\/|\.)|\.fixture\./i.test(name), 'Test fixture')
   assert.ok(!/\.map$|\.(?:sqlite3?|db|parquet)$/.test(name), 'Source map/database')
   assert.ok(!/sourceMappingURL\s*=|\/home\/|\/Users\/|[A-Z]:\\Users\\/.test(text), 'Source map/private path')
-  assert.ok(!/TUSHARE_TOKEN|LAB_AUTH_JWT_SECRET|LAB_RESEARCH_PUBLICATION_ROOT/.test(text), 'Runtime configuration')
+  assert.ok(!/TUSHARE_TOKEN|LAB_AUTH_JWT_SECRET/.test(text), 'Runtime configuration')
 }
 export function verifyArtifact(root, receipt) {
   const files = inventory(root)

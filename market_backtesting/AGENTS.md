@@ -31,9 +31,9 @@
   Backtesting 禁止依赖两个 Research namespace，Core 不依赖 Market Algorithms。
 - 只通过 DataLake public Application Service 获取市场事实；不得访问 Dataset SQLite、
   private Repository、Source adapter、provider client 或建立第二套行情缓存/Provider。
-- 不得静默跳日、补价、猜测到期日、替换合约、reuse W1 basis/annualized basis，或在
+- 不得静默跳日、补价、猜测到期日、替换合约、将基差或年化基差当作回测收益，或在
   React/HTTP DTO 中重算金融结果。
-- Online run 是本 case 独立的应用执行状态；不得复用 W1 run identity/store，不得把它
+- Online run 是本 case 独立的应用执行状态；不得把它
   当作 Publication、ResearchPlan/Job/Batch 或 Workbench Run。
 - 涉及数据含义、输出结构、职责边界或 workflow 语义的变更，先更新 narrowest canonical
   authority，再修改实现；发现 authority 与代码不一致时必须显式 reconciliation。

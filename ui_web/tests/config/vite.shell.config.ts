@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { isAbsolute, relative } from 'node:path'
 import ts from 'typescript'
 import { mergeConfig, type Plugin } from 'vite'
-import { workspaceRoutes, workspaceAreas } from '../../src/app/routeInventory.ts'
+import { isStaticWorkspacePath, workspaceRoutes, workspaceAreas } from '../../src/app/routeInventory.ts'
 import { strategyRoutesFixture } from '../static/strategyRoutesFixture.ts'
 import demoConfig from './vite.static-base.ts'
 
@@ -50,8 +50,8 @@ function shellIsolation(): Plugin {
       this.emitFile({ type: 'asset', fileName: 'shell-routes.json', source: JSON.stringify({
         defaultPath: strategyRoutesFixture.defaultPath,
         routes: [
-          ...strategyRoutesFixture.entries.map(entry => ({ ...entry, area: 'strategy', sidebarVisible: true, icon: 'instance' })),
-          ...workspaceRoutes,
+          ...strategyRoutesFixture.entries.map(entry => ({ ...entry, area: 'strategy', icon: 'instance' })),
+          ...workspaceRoutes.filter(route => isStaticWorkspacePath(route.path)),
         ],
         areas: { strategy: { title: '策略' }, ...workspaceAreas },
       }) })

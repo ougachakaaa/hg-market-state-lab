@@ -29,9 +29,7 @@ LAB_AUTH_JWT_SECRET_ENV = "LAB_AUTH_JWT_SECRET"
 LAB_AUTH_MODE_ENV = "LAB_AUTH_MODE"
 LAB_AUTH_ORIGIN_ENV = "LAB_AUTH_ORIGIN"
 LAB_AUTH_DB_PATH_ENV = "LAB_AUTH_DB_PATH"
-LAB_RESEARCH_PUBLICATION_ROOT_ENV = "LAB_RESEARCH_PUBLICATION_ROOT"
 LAB_BACKTESTING_RUN_ROOT_ENV = "LAB_BACKTESTING_RUN_ROOT"
-LAB_FUTURES_BASIS_RUN_ROOT_ENV = "LAB_FUTURES_BASIS_RUN_ROOT"
 
 
 class ConfigError(Exception):
@@ -70,16 +68,8 @@ class AuthSettings(_RepositorySettings):
     lab_auth_db_path: str | None = None
 
 
-class PublicationSettings(_RepositorySettings):
-    lab_research_publication_root: str | None = None
-
-
 class BacktestingRunSettings(_RepositorySettings):
     lab_backtesting_run_root: str | None = None
-
-
-class FuturesBasisRunSettings(_RepositorySettings):
-    lab_futures_basis_run_root: str | None = None
 
 
 _SettingsT = TypeVar("_SettingsT", bound=_RepositorySettings)
@@ -130,16 +120,6 @@ def auth_settings() -> AuthSettings:
     return _load(AuthSettings)
 
 
-def publication_root() -> str | None:
-    """Return the optional Publication storage root."""
-    return _load(PublicationSettings).lab_research_publication_root
-
-
-def futures_basis_run_root() -> str | None:
-    """Return the optional case-owned run storage root."""
-    return _load(FuturesBasisRunSettings).lab_futures_basis_run_root
-
-
 def backtesting_run_root() -> str | None:
     """Return optional case-owned backtesting runtime root."""
     return _load(BacktestingRunSettings).lab_backtesting_run_root
@@ -156,9 +136,6 @@ __all__ = [
     "LAB_AUTH_MODE_ENV",
     "LAB_BACKTESTING_RUN_ROOT_ENV",
     "LAB_AUTH_ORIGIN_ENV",
-    "LAB_RESEARCH_PUBLICATION_ROOT_ENV",
-    "LAB_FUTURES_BASIS_RUN_ROOT_ENV",
-    "PublicationSettings",
     "REPO_ROOT",
     "TUSHARE_CALLS_PER_MINUTE_ENV",
     "TUSHARE_TOKEN_ENV",
@@ -166,8 +143,6 @@ __all__ = [
     "TushareTokenSettings",
     "auth_settings",
     "backtesting_run_root",
-    "publication_root",
-    "futures_basis_run_root",
     "tushare_calls_per_minute",
     "tushare_token",
 ]

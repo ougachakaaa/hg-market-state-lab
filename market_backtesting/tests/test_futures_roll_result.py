@@ -264,7 +264,7 @@ def test_portable_offline_reproduction(profile: str, monkeypatch: Any) -> None:
         "accounting",
         "performance",
         "result",
-        "superseded_slot_authority",
+        "foreign_slot_authority",
         "extra",
         "request",
         "auxiliary",
@@ -297,9 +297,9 @@ def test_evidence_tampering_rejected(fault: str) -> None:
         raw["performance"]["daily"][1]["drawdown"] = -0.5
     elif fault == "result":
         raw["result"]["summary"]["total_pnl"] = 123
-    elif fault == "superseded_slot_authority":
+    elif fault == "foreign_slot_authority":
         raw["result"]["evidence"]["slot_resolution_authority"] = (
-            "market_research/descriptive/cases/futures_basis/SLOT_RESOLUTION.md"
+            "market_algorithms/futures/CALENDAR_SPREAD.md"
         )
     elif fault == "extra":
         raw["replay"]["extra"] = "unknown"

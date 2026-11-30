@@ -26,7 +26,7 @@ HTTP owns transport and authentication. Business modules retain result semantics
 
 - Bundles contain a Demo envelope and complete formal business results. Run responses may
   supply their immutable request and complete result without the outer Run lifecycle.
-  Multiple formal DTOs may form a static assembly (SD-03).
+  The exported response shape follows its Registry contract (SD-03).
 - One active dataset has one Manifest and one JSON per registered Bundle, independently
   hashed and Git-tracked. Git history retains previous deliveries (SD-04).
 - Local generation is an explicit developer action using repository-root Python tooling,
@@ -42,7 +42,7 @@ HTTP owns transport and authentication. Business modules retain result semantics
 - Direct cutover maintains one current contract and dataset. DDB-00 retired Synthetic V1 and
   Public/Private V2. Future contract changes update the current delivery directly (SD-09).
   A current HTTP contract may explicitly admit historical field omission, as for the
-  [DD-02 Daily reference](CALENDAR_SPREAD.md#dd-02-additive-reference-compatibility-target);
+  [DD-02 Daily reference](CALENDAR_SPREAD.md#historical-field-omission);
   this does not introduce a second dataset or weaken required-field validation.
 
 The browser loads static resources and runs local presentation interactions. Business HTTP,
@@ -67,13 +67,12 @@ Its adapters reuse feature public validators and Presentation. Identity contains
 ID, Preset, contract and actual source description. Fixed pages and Graph-derived
 Strategy pages use hash routes. The default opens the first Strategy at
 `#/roadmap/:strategyId` using the same validated repository definition as Online.
-Explorer remains hidden from sidebar navigation.
+The Workspace authority lists the retained static routes.
 
-Build admits all nine Bundles before emitting separate static JS modules. The initial
+Build admits all five Bundles before emitting separate static JS modules. The initial
 application contains Shell/navigation and loader references, not all Result payloads or
 chart Presentations. Runtime loads only the selected consumer's Presentation, validator
-and Bundle. Research Overview consumes Catalog; Data/Backtesting overviews consume no
-Result; each business page consumes its own Bundle; Explorer consumes Publications.
+and Bundle. Daily Data and Backtesting overviews consume no Result. Each business page consumes its own Bundle.
 Backtesting initially consumes M1, loading Q1 only when selected. Route/component mapping
 belongs to runtime composition, not the Bundle Registry or Collector.
 
@@ -91,10 +90,3 @@ Build still rejects any invalid Bundle globally; deferred runtime validation nev
 relaxes whole-dataset admission, exact bytes, Manifest identity or release requirements.
 
 Release content requirements enter [Release Requirements](release/ARCHITECTURE.md).
-
-## Calendar Spread L1 integration
-
-[Calendar Spread integration](CALENDAR_SPREAD.md) adds two independent formal HTTP
-Result captures and consumes the WP6 public Presentations. The sole active dataset
-has nine Bundles. Runtime route identities follow the [Workspace authority](../workspace.md).
-Capture, identity and offline consumption requirements remain in that integration contract. No publication is implied or authorized.

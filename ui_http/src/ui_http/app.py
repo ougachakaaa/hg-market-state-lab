@@ -22,12 +22,6 @@ from .products.annualized_basis_distribution.endpoint import router as annualize
 from .products.backtesting.endpoint import install_contract as install_backtesting_contract
 from .products.backtesting.endpoint import router as backtesting_router
 from .products.backtesting.runtime import initialize as initialize_backtesting
-from .products.calendar_spread_relative_value.endpoint import router as relative_value_router
-from .products.futures_basis_research.endpoint import (
-    install_contract as install_futures_basis_contract,
-)
-from .products.futures_basis_research.endpoint import router as futures_basis_router
-from .products.futures_basis_research.runtime import initialize as initialize_futures_basis
 from .products.futures_calendar_spread.endpoint import router as spread_router
 from .products.futures_calendar_spread.transport import (
     PATHS as CALENDAR_SPREAD_PATHS,
@@ -66,11 +60,6 @@ from .products.mo_option_premium.errors import (
 from .products.mo_option_premium.errors import (
     REQUIRED_QUERY_PARAMS as PREMIUM_REQUIRED_QUERY_PARAMS,
 )
-from .products.research.endpoint import is_research_path
-from .products.research.endpoint import router as research_router
-from .products.research.errors import ResearchApiError
-from .products.research.errors import error_response as research_error_response
-from .products.research_publication.endpoint import router as publication_router
 
 TITLE = "hg-market-state-lab Market Snapshot API"
 VERSION = "0.1.0"
@@ -186,7 +175,6 @@ def contract_openapi(application: FastAPI) -> Callable[[], dict[str, Any]]:
 
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
-    initialize_futures_basis(application)
     initialize_backtesting(application)
     yield
 
@@ -217,10 +205,6 @@ def create_app() -> FastAPI:
     ) -> JSONResponse:
         if request.url.path in CALENDAR_SPREAD_PATHS:
             return calendar_spread_validation_response(exc)
-        if is_research_path(request.url.path):
-            return research_error_response(ResearchApiError(
-                "invalid_request", "Body must match the strict Research request schema.",
-            ))
         errors = [dict(error) for error in exc.errors()]
         detail = validation_detail(request, errors)
         param = validation_param(request, errors)
@@ -243,14 +227,9 @@ def create_app() -> FastAPI:
     install_auth(application, auth_routes=True)
     application.include_router(annualized_basis_router)
     application.include_router(spread_router)
-    application.include_router(relative_value_router)
     application.include_router(chain_router)
     application.include_router(premium_router)
-    application.include_router(research_router)
-    application.include_router(publication_router)
-    application.include_router(futures_basis_router)
     application.include_router(backtesting_router)
-    install_futures_basis_contract(application)
     install_backtesting_contract(application)
     return application
 

@@ -39,7 +39,7 @@ export function validateDemo(root, expected) {
     assert.ok(!/(?:^|\/)(?:tests?|testing|fixtures?)\/|\.fixture|collect(?:or)?|src\/shared\/http\/|src\/app\/(?:auth|App\.)/.test(id), 'Forbidden runtime dependency')
     assert.ok(!/src\/features\/[^/]+\/api\//.test(id) || /\/(validate[^/]*\.ts|[^/]+\.(openapi\.json|generated\.ts))$/.test(id), 'Business HTTP dependency')
     assert.ok(!/src\/features\/[^/]+\/page\//.test(id) || /Presentation\.tsx$/.test(id), 'Online page controller')
-    assert.ok(!/\/api\/(auth|backtesting|futuresBasis|research|optionChain|premiumPlane)\.ts|\/hooks\/(useBacktesting|usePreflight|useFuturesBasisResearch|useResearchCatalog|useResearchExplorer)\.ts/.test(id), 'Online controller')
+    assert.ok(!/\/api\/(auth|backtesting|optionChain|premiumPlane)\.ts|\/hooks\/(useBacktesting|usePreflight)\.ts/.test(id), 'Online controller')
   }
   return files
 }

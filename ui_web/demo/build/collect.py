@@ -215,7 +215,6 @@ class Collector:
         ids=(),
         expected_run=None,
         expected_request=None,
-        expected_result_status=None,
         timeout=None,
     ):
         path = route
@@ -248,7 +247,6 @@ class Collector:
             bytes=base64.b64encode(response.content).decode("ascii"),
             expectedRun=expected_run,
             expectedRequest=expected_request,
-            expectedResultStatus=expected_result_status,
         )
 
     def login(self, username, password):
@@ -261,7 +259,8 @@ class Collector:
         if current["id"] != identity["id"]:
             raise CollectionError("auth identity_mismatch")
 
-    def run(self, root, preset):
+    def run_backtest(self, preset):
+        root = "/backtesting/futures-roll/runs"
         accepted = self.request("post", root, body=preset)
         request = accepted["request"]
         if any(request.get(key) != value for key, value in preset.items()):
@@ -288,36 +287,22 @@ class Collector:
             if state["status"] not in ("PENDING", "RUNNING"):
                 raise CollectionError("run terminal_failure")
             time.sleep(min(self.poll_interval, max(0, deadline - time.monotonic())))
-        suffix = "/report" if root.startswith("/research/") else "/result"
         result = self.request(
             "get",
-            root + "/{run_id}" + suffix,
+            root + "/{run_id}/result",
             ids=ids,
             expected_run=run_id,
             expected_request=request,
-            expected_result_status=state.get("result_status"),
         )
         return reference(result, "request"), reference(result, "data")
 
     def capture(self, entry, preset):
         validator = entry["validator"]
-        if validator in ("validateEmbeddedReport", "validateEmbeddedBacktestResult"):
-            root = (
-                "/research/futures-basis/runs"
-                if validator == "validateEmbeddedReport"
-                else "/backtesting/futures-roll/runs"
-            )
-            return self.run(root, preset)
-        if validator in ("validateCalendarSpreadDaily", "validateCalendarSpreadRelativeValue"):
-            daily = validator == "validateCalendarSpreadDaily"
+        if validator == "validateEmbeddedBacktestResult":
+            return self.run_backtest(preset)
+        if validator == "validateCalendarSpreadDaily":
             result = self.request(
-                "get" if daily else "post",
-                "/data/futures-calendar-spread"
-                if daily
-                else "/research/calendar-spread-relative-value/query",
-                parameters=preset if daily else None,
-                body=None if daily else preset,
-                expected_request=preset,
+                "get", "/data/futures-calendar-spread", parameters=preset, expected_request=preset,
             )
             return preset, reference(result)
         if validator in ("validateOptionChain", "validatePremiumPlane"):
@@ -327,64 +312,7 @@ class Collector:
                 else "/mo-option-premium-plane"
             )
             return preset, reference(self.request("get", route, parameters=preset))
-        if validator == "validateEmbeddedCatalog":
-            listing = self.request("get", "/research/capabilities")
-            identities = listing["capabilities"]
-            if len(set(identities)) != len(identities):
-                raise CollectionError("catalog duplicate_identity")
-            details = [
-                reference(self.request("get", "/research/capabilities/{id}", ids=(("id", item),)))
-                for item in identities
-            ]
-            return preset, {"list": reference(listing), "details": details}
-        pages, manifests, analyses, views = [], [], [], []
-        cursors, publications = set(), set()
-        cursor = None
-        while True:
-            query = dict(preset)
-            if cursor is not None:
-                query["after"] = cursor
-            page = self.request("get", "/research/publications", parameters=query)
-            pages.append(reference(page))
-            for publication in page["publications"]:
-                if publication in publications:
-                    raise CollectionError("publications duplicate_identity")
-                publications.add(publication)
-                ids = (("publication_id", publication),)
-                manifest = self.request("get", "/research/publications/{publication_id}", ids=ids)
-                manifests.append(reference(manifest, "data"))
-                for analysis in manifest["analyses"]:
-                    detail = self.request(
-                        "get",
-                        "/research/publications/{publication_id}/analyses/{analysis_id}",
-                        ids=(*ids, ("analysis_id", analysis["id"])),
-                    )
-                    analyses.append(reference(detail, "data"))
-                    for view in analysis["views"]:
-                        detail = self.request(
-                            "get",
-                            "/research/publications/{publication_id}/views/{view_id}",
-                            ids=(*ids, ("view_id", view)),
-                        )
-                        views.append(
-                            {
-                                "publication_id": publication,
-                                "view_id": view,
-                                "view": reference(detail, "data"),
-                            }
-                        )
-            cursor = page["next_cursor"]
-            if cursor is None:
-                break
-            if cursor in cursors:
-                raise CollectionError("publications repeated_cursor")
-            cursors.add(cursor)
-        return preset, {
-            "pages": pages,
-            "manifests": manifests,
-            "analyses": analyses,
-            "views": views,
-        }
+        raise CollectionError("unsupported capture validator")
 
 
 def generate(bridge, collector, only=None, active=ACTIVE, work=WORK, authenticate=None):

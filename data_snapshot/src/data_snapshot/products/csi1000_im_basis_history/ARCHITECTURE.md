@@ -14,8 +14,6 @@ CSI1000 index daily facts
 deterministic historical Preparation
         ↓
 public application result
-        ↓
-market_research
 ```
 
 本产品不需要 MO option data，不输出统计 finding、future return、prediction、regime、signal 或 recommendation。

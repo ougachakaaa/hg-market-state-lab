@@ -63,7 +63,7 @@ def backend_ready(expected: str) -> bool:
         mode = connection.getresponse()
         if mode.status != 200 or json.loads(mode.read()) != expected:
             return False
-        connection.request("GET", "/research/capabilities")
+        connection.request("GET", "/openapi.json")
         access = connection.getresponse()
         if expected == "local":
             return access.status == 200

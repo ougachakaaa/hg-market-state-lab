@@ -23,7 +23,7 @@ try {
   // The artifact inventory is emitted from the formal workspaceRoutes, and drives
   // the route loop below. New registered routes must not require a second count.
   assert.equal(new Set(inventory.routes.map(route => route.path)).size, inventory.routes.length)
-  assert.ok(inventory.routes.some(route => route.path === '/research'))
+  assert.ok(inventory.routes.every(route => !route.path.startsWith('/research')))
   assert.ok(graph.projectModules.some(module => module.id === 'src/app/ApplicationShell.tsx'))
   assert.ok(graph.projectModules.some(module => module.id === 'src/app/DailyDataLanding.tsx'))
   assert.ok(graph.projectModules.every(module => !/auth|features|shared\/http|app\/App\.tsx|app\/routes\.ts/.test(module.id)))
@@ -70,11 +70,6 @@ try {
   }
   const choose = async path => {
     const route = inventory.routes.find(route => route.path === path)
-    if (!route.sidebarVisible) {
-      await page.goto(`${base}#${path}`)
-      await current(path)
-      return
-    }
     const collapsed = await page.getByRole('button', { name: '展开导航', exact: true }).isVisible()
     const scope = collapsed && route.area
       ? page.locator('.ant-menu-submenu-popup:visible') : page.getByRole('menu', { name: '业务导航' })
@@ -97,8 +92,8 @@ try {
     await page.reload()
     await current(route.path)
     const selected = page.locator('.ant-menu-item-selected')
-    assert.equal(await selected.count(), route.sidebarVisible ? 1 : 0)
-    if (route.sidebarVisible) assert.equal(await selected.textContent(), route.title)
+    assert.equal(await selected.count(), 1)
+    assert.equal(await selected.textContent(), route.title)
     if (route.icon === 'overview') assert.equal(await selected.locator('[data-icon="appstore"]').count(), 1)
     const source = page.getByRole('link', { name: '查看源码（GitHub）', exact: true })
     assert.equal(await source.count(), 1)
@@ -120,9 +115,6 @@ try {
   await current('/data')
   await page.getByRole('button', { name: '打开 MO Premium Plane' }).click()
   await current('/data/mo-premium-plane')
-  await choose('/research/publications')
-  await page.locator('.ant-breadcrumb').getByRole('link', { name: '研究', exact: true }).click()
-  await current('/research')
   pass('Shared Daily Landing, both product buttons, parent breadcrumbs and real Back/Forward')
   for (const hash of ['', '#unknown', '#/unknown', '#/backtesting?run_id=server']) {
     await page.goto(`${base}${hash}`)
@@ -133,20 +125,20 @@ try {
   pass('Empty/unknown hashes normalize; static routing discards server run_id')
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
-    await page.goto(`${base}#/research`)
-    await current('/research')
+    await page.goto(`${base}#/data`)
+    await current('/data')
     await page.getByRole('button', { name: width === 390 ? '展开导航' : '折叠导航', exact: true }).waitFor()
     // Explicit collapse/expand, then navigate all leaves in collapsed mode.
     if (width === 1440) await page.getByRole('button', { name: '折叠导航', exact: true }).click()
     for (const route of inventory.routes) await choose(route.path)
-    await choose('/research/publications')
-    await page.screenshot({ path: resolve(output, `explorer-collapsed-${width}.png`) })
+    await choose('/data/mo-premium-plane')
+    await page.screenshot({ path: resolve(output, `daily-collapsed-${width}.png`) })
     await page.getByRole('button', { name: '展开导航', exact: true }).click()
     await page.getByRole('button', { name: '折叠导航', exact: true }).waitFor()
-    await choose('/research/publications')
-    await page.screenshot({ path: resolve(output, `explorer-expanded-${width}.png`) })
+    await choose('/data/mo-premium-plane')
+    await page.screenshot({ path: resolve(output, `daily-expanded-${width}.png`) })
   }
-  pass('Collapsed/expanded desktop and narrow navigation keeps Explorer and every page accessible')
+  pass('Collapsed/expanded desktop and narrow navigation keeps every page accessible')
   await page.waitForLoadState('networkidle')
   assert.deepEqual(await context.cookies(), [])
   assert.deepEqual(evidence.errors, [])

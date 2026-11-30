@@ -36,7 +36,7 @@ export default defineConfig({
         ...backendProxy,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
-      '/api/research': {
+      '/api/research/v2': {
         ...backendProxy,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },

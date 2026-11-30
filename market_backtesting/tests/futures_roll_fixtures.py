@@ -446,7 +446,7 @@ def make_input(**kwargs: Any) -> FuturesRollInput:
 
 
 def performance_oracle_input(profile: str = "expiry_to_M1_v1") -> FuturesRollInput:
-    """Five artificial sessions with legal W1 entry/expiry universes; no real-calendar claim."""
+    """Five artificial sessions with legal entry/expiry universes; no real-calendar claim."""
     days = (JAN5, FEB5, FEB20, FEB25, date(2026, 2, 26))
     entry_months = ("202601", "202602", "202603", "202606")
     roll_months = ("202602", "202603", "202606", "202609")

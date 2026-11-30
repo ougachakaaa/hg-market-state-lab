@@ -117,7 +117,7 @@ def test_case_uses_only_authorized_public_slot_symbols() -> None:
 
 
 def test_backtesting_does_not_import_either_research_namespace() -> None:
-    research = {"market_research", "market_research_v2"}
+    research = {"market_research_v2"}
     for path in source_files():
         assert not any(name.split(".")[0] in research for name in imported_modules(path)), path
 
@@ -306,7 +306,7 @@ import sys
 class BlockBusiness(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
         blocked = {
-            'market_algorithms', 'market_research', 'market_research_v2', 'market_statistics',
+            'market_algorithms', 'market_research_v2', 'market_statistics',
             'data_lake', 'data_snapshot', 'ui_http',
         }
         if fullname.split('.')[0] in blocked:
@@ -329,7 +329,7 @@ import importlib.abc
 import sys
 class BlockResearch(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        if fullname.split('.')[0] in {'market_research', 'market_research_v2'}:
+        if fullname.split('.')[0] in {'market_research_v2'}:
             raise AssertionError('Case tried to load ' + fullname)
 sys.meta_path.insert(0, BlockResearch())
 from market_backtesting.cases.futures_roll_long import replay_futures_roll

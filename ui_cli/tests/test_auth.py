@@ -183,7 +183,7 @@ class BlockRuntime(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
         if fullname.split('.')[0] in {
             'fastapi', 'uvicorn', 'jwt', 'data_snapshot', 'data_lake',
-            'market_research', 'market_statistics', 'tushare',
+            'market_research_v2', 'market_statistics', 'tushare',
         } or fullname == 'ui_http.app':
             raise AssertionError('Forbidden runtime import: ' + fullname)
 sys.meta_path.insert(0, BlockRuntime())

@@ -1,5 +1,4 @@
 import { validateResult as validateDaily, type Query as DailyQuery } from '../../src/features/futures_calendar_spread/api/validateResult'
-import { validateResult as validateHistorical, type Query as HistoricalQuery } from '../../src/features/calendar_spread_relative_value/api/validateResult'
 import { createHash } from 'node:crypto'
 import { lstat, readdir, readFile, realpath } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
@@ -9,10 +8,7 @@ import presets from './presets.json'
 import { canonicalBytes, parseStrict } from './json'
 import { validateOptionChain } from '../../src/features/mo_option_chain/api/validateOptionChain'
 import { validatePremiumPlane } from '../../src/features/mo_option_premium/api/validatePremiumPlane'
-import { validateEmbeddedReport } from '../../src/features/futures_basis_research/api/validateResult'
 import { validateEmbeddedBacktestResult } from '../../src/features/backtesting/api/validateResult'
-import { validateEmbeddedCatalog } from '../../src/features/research_catalog/api/validateCatalog'
-import { validateEmbeddedPublicationSet } from '../../src/features/research_explorer/api/validateEmbeddedPublication'
 
 export class AdmissionError extends Error {
   bundleId: string
@@ -47,8 +43,7 @@ async function stage<T>(id: string, name: string, action: () => T | Promise<T>):
     // Never include Feature errors: some interpolate untrusted identifiers and payloads.
     const safe = new Set(['invalid_json', 'duplicate_key', 'unsafe_number', 'invalid_utf8', 'noncanonical_json',
       'invalid_object', 'invalid_fields', 'unsupported_format', 'invalid_identity', 'invalid_hash', 'invalid_manifest',
-      'unsafe_path', 'linked_path', 'unexpected_files', 'missing_file', 'preset_mismatch', 'incomplete_catalog',
-      'incomplete_publications', 'nonterminal_pages', 'repeated_cursor'])
+      'unsafe_path', 'linked_path', 'unexpected_files', 'missing_file', 'preset_mismatch'])
     const reason = error instanceof Error && safe.has(error.message) ? error.message : 'validation_failed'
     throw new AdmissionError(id, name, reason)
   }
@@ -118,10 +113,6 @@ function formalResult(entry: RegistryEntry, envelope: Record<string, unknown>): 
       requireCondition(equal(request, expected), 'preset_mismatch')
       validateDaily(result, actual as DailyQuery)
       break
-    case 'validateCalendarSpreadRelativeValue':
-      requireCondition(equal(request, expected), 'preset_mismatch')
-      validateHistorical(result, actual as HistoricalQuery)
-      break
     case 'validateOptionChain': {
       requireCondition(equal(request, expected), 'preset_mismatch')
       const data = validateOptionChain(result)
@@ -134,32 +125,7 @@ function formalResult(entry: RegistryEntry, envelope: Record<string, unknown>): 
       requireCondition(plane.observation.kind === 'trade_date' && plane.observation.value === actual.as_of && plane.option_product === actual.option_product && plane.price_type === actual.price_type, 'invalid_identity')
       break
     }
-    case 'validateEmbeddedReport': validateEmbeddedReport({ request, report: result }); break
     case 'validateEmbeddedBacktestResult': validateEmbeddedBacktestResult({ request, result }); break
-    case 'validateEmbeddedCatalog': {
-      requireCondition(equal(request, expected), 'preset_mismatch')
-      const payload = closed(result, ['list', 'details'])
-      const data = validateEmbeddedCatalog(payload as unknown as Parameters<typeof validateEmbeddedCatalog>[0])
-      requireCondition(data.capabilities.every(item => data.details.has(item.id) && equal(item, data.details.get(item.id))), 'incomplete_catalog')
-      break
-    }
-    case 'validateEmbeddedPublicationSet': {
-      requireCondition(equal(request, expected), 'preset_mismatch')
-      const payload = closed(result, ['pages', 'manifests', 'analyses', 'views'])
-      const data = validateEmbeddedPublicationSet(payload as unknown as Parameters<typeof validateEmbeddedPublicationSet>[0])
-      requireCondition(data.unembeddedCursor === null, 'nonterminal_pages')
-      const cursors = data.pages.map(page => page.next_cursor).filter(cursor => cursor !== null)
-      requireCondition(new Set(cursors).size === cursors.length, 'repeated_cursor')
-      for (const id of data.publicationIds) {
-        const manifest = data.manifests.get(id)
-        requireCondition(manifest, 'incomplete_publications')
-        for (const summary of manifest.analyses) {
-          requireCondition(data.analyses.get(id)?.has(summary.analysis_id), 'incomplete_publications')
-          for (const reference of summary.views) requireCondition(data.views.get(id)?.has(reference.view_id), 'incomplete_publications')
-        }
-      }
-      break
-    }
   }
 }
 

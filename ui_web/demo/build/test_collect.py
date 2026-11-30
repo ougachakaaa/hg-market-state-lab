@@ -55,10 +55,6 @@ class ControlledServer(BaseHTTPRequestHandler):
                 for key, value in state["presets"]["calendar_spread_daily"]["request"].items()
             }
             payload = state["fixtures"]["calendar_spread_daily"]
-        elif path == "/research/calendar-spread-relative-value/query":
-            assert method == "post" and not query
-            assert body == state["presets"]["calendar_spread_relative_value"]["request"]
-            payload = state["fixtures"]["calendar_spread_relative_value"]
         elif path == "/mo-option-chain":
             assert query == {
                 key: [value] for key, value in state["presets"]["chain"]["request"].items()
@@ -66,51 +62,12 @@ class ControlledServer(BaseHTTPRequestHandler):
             payload = state["fixtures"]["chain"]
         elif path == "/mo-option-premium-plane":
             payload = state["fixtures"]["premium"]
-        elif path == "/research/capabilities":
-            payload = state["fixtures"]["catalog"]["list"]
-        elif path.startswith("/research/capabilities/"):
-            payload = state["fixtures"]["catalog"]["details"][0]
-        elif path == "/research/publications":
-            if "after" not in query:
-                payload = {
-                    **state["fixtures"]["publications"]["pages"][0],
-                    "next_cursor": "opaque+/=? token",
-                }
-            else:
-                assert query["after"] == ["opaque+/=? token"]
-                payload = {
-                    "data": [],
-                    "next_cursor": "opaque+/=? token" if state.get("repeat_cursor") else None,
-                }
-        elif path.startswith("/research/publications/"):
-            publication = state["fixtures"]["publications"]
-            if "/analyses/" in path:
-                payload = {
-                    "data": next(
-                        item
-                        for item in publication["analyses"]
-                        if item["summary"]["analysis_id"] == path.split("/")[-1]
-                    )
-                }
-            elif "/views/" in path:
-                payload = {
-                    "data": next(
-                        item["view"]
-                        for item in publication["views"]
-                        if item["view_id"] == path.split("/")[-1]
-                    )
-                }
-            else:
-                payload = {"data": publication["manifests"][0]}
         elif path.endswith("/runs") and method == "post":
             state["submits"] += 1
             if state.get("lost_submit"):
                 self.close_connection = True
                 return
-            basis = path.startswith("/research/")
-            request = {**body, "case": "futures_basis_v1" if basis else "futures_roll_long_v1"}
-            if basis:
-                request["analysis_profile"] = "r01a_standard_v2"
+            request = {**body, "case": "futures_roll_long_v1"}
             identity = f"{state['submits']:032x}"
             state["runs"][identity] = request
             status = 202
@@ -123,14 +80,7 @@ class ControlledServer(BaseHTTPRequestHandler):
         elif "/runs/" in path:
             identity = path.split("/runs/")[1].split("/")[0]
             request = state["runs"][identity]
-            if path.endswith("/report"):
-                payload = {
-                    "run_id": identity,
-                    "request": request,
-                    "result_status": "complete",
-                    "data": state["fixtures"]["basis"],
-                }
-            elif path.endswith("/result"):
+            if path.endswith("/result"):
                 data = {**state["fixtures"]["backtest"], "request": request}
                 payload = {"run_id": identity, "request": request, "data": data}
             else:
@@ -147,15 +97,13 @@ class ControlledServer(BaseHTTPRequestHandler):
                     "result_available": complete,
                     "failure": None,
                 }
-                if path.startswith("/research/"):
-                    payload["result_status"] = "complete" if complete else None
-                    if run_status in ("FAILED", "INTERRUPTED"):
-                        payload["failure"] = {
-                            "stage": "input_preparation",
-                            "category": "upstream_operation",
-                            "dependency": "futures",
-                            "reason": "Controlled unavailable source.",
-                        }
+                if run_status in ("FAILED", "INTERRUPTED"):
+                    payload["failure"] = {
+                        "stage": "execution",
+                        "category": "interrupted" if run_status == "INTERRUPTED" else "upstream_operation",
+                        "dependency": None,
+                        "reason": "Controlled unavailable source.",
+                    }
         else:
             status = 404
         self.send_response(status)
@@ -221,16 +169,16 @@ class CollectionTests(unittest.TestCase):
         self.generate()
         collect.preflight(self.active)
         original = {item.name: item.read_bytes() for item in self.active.iterdir()}
-        self.assertEqual(self.server.state["submits"], 3)
+        self.assertEqual(self.server.state["submits"], 2)
         self.assertEqual(
             {request.get("strategy_profile") for request in self.server.state["runs"].values()},
-            {None, "expiry_to_M1_v1", "expiry_to_Q1_v1"},
+            {"expiry_to_M1_v1", "expiry_to_Q1_v1"},
         )
         self.generate()
         self.assertEqual(original, {item.name: item.read_bytes() for item in self.active.iterdir()})
-        self.generate("catalog")
+        self.generate("premium")
         for name, data in original.items():
-            if name not in ("catalog.json", "manifest.json"):
+            if name not in ("premium.json", "manifest.json"):
                 self.assertEqual((self.active / name).read_bytes(), data)
         actual_replace = collect.os.replace
         for interrupted_file in ("chain.json", "manifest.json"):
@@ -259,19 +207,14 @@ class CollectionTests(unittest.TestCase):
             self.generate("chain")
         self.assertFalse(self.active.exists())
         for status in (401, 403, 404, 409, 503):
-            self.server.state.update(error_path="/research/capabilities", error_status=status)
+            self.server.state.update(error_path="/mo-option-chain", error_status=status)
             with self.assertRaisesRegex(collect.CollectionError, f"status_{status}"):
                 self.generate()
             self.assertFalse(self.active.exists())
         self.server.state.pop("error_path")
-        self.server.state["repeat_cursor"] = True
-        with self.assertRaisesRegex(collect.CollectionError, "repeated_cursor"):
-            self.generate()
-        self.assertFalse(self.active.exists())
-
     def test_lost_submit_timeout_and_terminal(self):
-        entry = self.config["registry"][0]
-        preset = self.config["presets"]["basis"]["request"]
+        entry = next(row for row in self.config["registry"] if row["bundle_id"] == "expiry_to_M1_v1")
+        preset = self.config["presets"]["expiry_to_M1_v1"]["request"]
         self.server.state["lost_submit"] = True
         with self.assertRaisesRegex(collect.CollectionError, "submit_outcome_unknown"):
             self.collector.capture(entry, preset)
@@ -286,15 +229,7 @@ class CollectionTests(unittest.TestCase):
             with self.assertRaises(collect.CollectionError):
                 self.collector.capture(entry, preset)
 
-    def test_missing_details_and_actual_preflight_rejection(self):
-        for suffix in ("analyses/analysis-quantile", "views/quantile-id"):
-            self.server.state.update(
-                error_path="/research/publications/pub-static-one/" + suffix, error_status=404
-            )
-            with self.assertRaisesRegex(collect.CollectionError, "status_404"):
-                self.generate()
-            self.assertFalse(self.active.exists())
-        self.server.state.pop("error_path")
+    def test_rejects_invalid_candidate_and_corrupt_pending_recovery(self):
         self.generate()
         original = {item.name: item.read_bytes() for item in self.active.iterdir()}
         self.server.state["fixtures"]["chain"]["target_trade_date"] = "2026-11-10"
@@ -325,22 +260,22 @@ class CollectionTests(unittest.TestCase):
     def test_calendar_spread_atomic_selection_and_failure(self):
         self.generate()
         before = {item.name: item.read_bytes() for item in self.active.iterdir()}
-        selected = ["calendar_spread_daily", "calendar_spread_relative_value"]
+        selected = ["calendar_spread_daily", "chain"]
         self.server.state["calls"].clear()
         self.generate(selected)
         self.assertEqual(
             [call[1] for call in self.server.state["calls"]],
-            ["/data/futures-calendar-spread", "/research/calendar-spread-relative-value/query"],
+            ["/data/futures-calendar-spread", "/mo-option-chain"],
         )
         self.assertEqual(before, {item.name: item.read_bytes() for item in self.active.iterdir()})
         self.server.state.update(
-            error_path="/research/calendar-spread-relative-value/query", error_status=409
+            error_path="/mo-option-chain", error_status=409
         )
         with self.assertRaisesRegex(collect.CollectionError, "status_409"):
             self.generate(selected)
         self.assertEqual(before, {item.name: item.read_bytes() for item in self.active.iterdir()})
         self.server.state.pop("error_path")
-        # Reproduce the membership extension with only the seven prior captures.
+        # Reproduce the membership extension with a prior subset of retained captures.
         manifest = json.loads((self.active / "manifest.json").read_bytes())
         manifest["bundles"] = [
             row for row in manifest["bundles"] if row["bundle_id"] not in selected
@@ -355,7 +290,7 @@ class CollectionTests(unittest.TestCase):
             if name != "manifest.json":
                 self.assertEqual(data, (self.active / name).read_bytes())
         # A corrupted retained file cannot be blessed by a regenerated Manifest.
-        (self.active / "catalog.json").write_text("{}")
+        (self.active / "premium.json").write_text("{}")
         for identity in selected:
             (self.active / (identity + ".json")).unlink()
         with self.assertRaisesRegex(collect.CollectionError, "retained_file_integrity"):
@@ -364,8 +299,8 @@ class CollectionTests(unittest.TestCase):
     def test_selected_obsolete_payload_can_be_replaced(self):
         self.generate()
         original = {p.name: p.read_bytes() for p in self.active.iterdir()}
-        (self.active / "basis.json").write_text("{}")
-        self.generate("basis")
+        (self.active / "expiry_to_M1_v1.json").write_text("{}")
+        self.generate("expiry_to_M1_v1")
         collect.preflight(self.active)
         for name, data in original.items():
             self.assertEqual(data, (self.active / name).read_bytes())

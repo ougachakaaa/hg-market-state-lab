@@ -9,8 +9,8 @@ const root = fileURLToPath(new URL('../../', import.meta.url))
 export const mapLocation = 'docs/strategy-research/map.json'
 export const mapPath = resolve(root, mapLocation)
 export const schemaPath = resolve(root, 'docs/strategy-research/schema.json')
-const researchDirectory = /^(?:market_research|market_backtesting|docs\/strategy-research)\//
-const sourceDirectory = /^(?:docs\/strategy-research|market_research|market_backtesting|market_statistics|data_lake|data_snapshot)\//
+const researchDirectory = /^(?:market_research_v2|market_backtesting|docs\/strategy-research)\//
+const sourceDirectory = /^(?:docs\/strategy-research|market_research_v2|market_backtesting|market_statistics|data_lake|data_snapshot)\//
 
 function fail(message: string): never {
   throw new Error(`Strategy Research Map: ${message}`)
