@@ -88,6 +88,8 @@ Market Fact 用全部所需跨源价格字段汇总。Sample 用两条 Market Fa
 
 只保留目标相关记录和必要诊断。Artifact 不保存无关行情、凭证、GPT Request、Agent Session、Run ID 或历史校验次数。每个命中样本恰有一个校验结果，三态计数之和等于命中样本数。
 
+Artifact 使用严格 JSON。上游行中的 Pandas 缺失标记、非有限数值及 JSON 无法原生表示的数值或时间标量保留其可读表示。缺失和不可比价格仍保留字段诊断与 `UNVERIFIED` 判定。
+
 零命中是正常完整结果，跳过针对命中样本的额外行情读取。可归因到目标行情的来源不可用、缺失或不可比均记入相应字段诊断，保留所有命中样本及仍可完成的比对。即使存在 `MISMATCH` 或 `UNVERIFIED`，Pipeline 完整交付后也原子替换 `latest.json`。入口在替换成功后输出便于 Agent 读取的实际窗口、命中数、三态计数和 Artifact 路径。
 
 无效输入、Case 级失败、Pipeline 中断或 Artifact 构造与写入失败均属于本次执行失败。报告失败阶段及安全诊断，保留先前完整 Artifact（若存在），并明确说明它属于先前执行。输出目录仅持久保留最后一份完整 Artifact。

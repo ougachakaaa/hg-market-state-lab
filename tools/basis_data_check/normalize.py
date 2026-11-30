@@ -5,6 +5,9 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import NamedTuple
 
+import numpy as np
+import pandas as pd
+
 from .models import SourceRows
 
 OHLC = ("open", "high", "low", "close")
@@ -31,9 +34,13 @@ def trade_date(raw: object) -> date | None:
 
 
 def price(raw: object) -> Price:
-    if raw is None:
+    if raw is None or raw is pd.NA or raw is pd.NaT:
         return Price(raw, None, "missing_price")
-    if type(raw) not in (int, float, str, Decimal):
+    if isinstance(raw, np.datetime64 | np.timedelta64):
+        return Price(raw, None, "missing_price" if np.isnat(raw) else "invalid_price")
+    if type(raw) not in (int, float, str, Decimal) and not isinstance(
+        raw, np.integer | np.floating
+    ):
         return Price(raw, None, "invalid_price")
     try:
         value = Decimal(str(raw))

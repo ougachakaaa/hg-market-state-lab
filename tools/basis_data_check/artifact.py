@@ -9,6 +9,9 @@ from math import isfinite
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+import numpy as np
+import pandas as pd
+
 from .models import STATUSES, CheckError, MarketFact, Row, Selection, SourceRows
 
 LATEST = Path(__file__).resolve().parent / "output" / "latest.json"
@@ -54,6 +57,12 @@ def _records(source: dict[MarketFact, SourceRows]) -> list[Row]:
 
 
 def _json_value(value):
+    if value is pd.NA:
+        return "<NA>"
+    if isinstance(value, np.datetime64 | np.timedelta64):
+        return str(value)
+    if isinstance(value, pd.Timedelta):
+        return value.isoformat()
     if isinstance(value, date):
         return value.isoformat()
     if isinstance(value, Decimal):
@@ -61,6 +70,12 @@ def _json_value(value):
     if isinstance(value, float) and not isfinite(value):
         # Keep the pre-normalization spelling as evidence in strict JSON.
         return str(value)
+    if isinstance(value, np.floating) and not isinstance(value, float):
+        return str(value)
+    if isinstance(value, np.integer):
+        return int(value)
+    if isinstance(value, np.bool_):
+        return bool(value)
     if isinstance(value, dict):
         return {key: _json_value(item) for key, item in value.items()}
     if isinstance(value, list | tuple):

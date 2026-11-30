@@ -4,6 +4,7 @@ from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 
+import numpy as np
 import pandas as pd
 import pytest
 from tools.basis_data_check import artifact, compare, query
@@ -370,6 +371,51 @@ def test_failed_replace_preserves_latest_and_cleans_temporary(tmp_path, monkeypa
         artifact.replace_latest({"fresh": True}, path)
     assert path.read_text() == "previous"
     assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.parametrize(("raw", "serialized", "issue"), [
+    (float("nan"), "nan", "nonfinite_price"),
+    (float("inf"), "inf", "nonfinite_price"),
+    (np.float32("-inf"), "-inf", "nonfinite_price"),
+    (pd.NA, "<NA>", "missing_price"),
+    (pd.NaT, "NaT", "missing_price"),
+    (np.datetime64("NaT", "ns"), "NaT", "missing_price"),
+    (np.float32(100.2), "100.2", None),
+    (np.int64(100), 100, None),
+    (np.bool_(True), True, "invalid_price"),
+])
+def test_pandas_scalar_evidence_reaches_strict_artifact(tmp_path, raw, serialized, issue):
+    selected = samples()[:1]
+    original = evidence(query.plan(selected))
+    expected = 100.2 if isinstance(raw, np.float32) and issue is None else 100
+    original[FUTURES].records[0]["open"] = expected
+    external = dict(original)
+    external[FUTURES] = SourceRows({}, ({
+        **original[FUTURES].records[0],
+        "open": raw,
+        "observed_at": pd.Timestamp("2024-09-27 15:00:00"),
+        "elapsed": pd.Timedelta(seconds=1),
+    },))
+    comparison = compare.compare(selected, original, external)
+    path = tmp_path / "latest.json"
+    artifact.replace_latest(
+        artifact.build(Selection("IM", {}, selected), original, external, comparison), path,
+    )
+
+    def reject_non_json(token):
+        pytest.fail(f"Unexpected JSON constant: {token}")
+
+    payload = json.loads(path.read_text(), parse_constant=reject_non_json)
+    record = payload["external_data"][0]["records"][0]
+    assert record["open"] == serialized
+    assert record["observed_at"] == "2024-09-27T15:00:00"
+    assert record["elapsed"] == "P0DT0H0M1S"
+    field = payload["comparison"]["market_facts"][0]["fields"]["open"]
+    assert field["right_raw"] == serialized
+    assert field["right_issue"] == issue
+    assert field["status"] == payload["comparison"]["samples"][0]["status"] == (
+        "MATCH" if issue is None else "UNVERIFIED"
+    )
 
 
 def test_artifact_rejects_inconsistent_status_counts():
