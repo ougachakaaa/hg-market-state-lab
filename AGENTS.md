@@ -21,6 +21,8 @@ Repository-root operational Tasks / Runs / Gates and shared execution evidence e
 [workbench/AGENTS.md](workbench/AGENTS.md). Workbench is outside the business/interaction
 module taxonomy; continue into business authority only when an approved Task needs it.
 
+独立 Developer Tool 从 [Tools catalog](tools/README.md) 进入，再按任务读取对应 Tool 的契约。
+
 `_temp_docs/` 不属于 repository authority，不参与上述导航链。除非任务明确指定其中某个文件，否则不得读取、引用或把其内容当作项目事实；需要固化的内容必须先与当前 authority reconciliation，再写入正式 authority。
 
 ## Static Demo release routing
