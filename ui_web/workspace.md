@@ -47,6 +47,22 @@ Study，再打开 `/research/v2/futures-basis/annualized-basis-distribution`。�
 适用现行 Online Workspace 路径、登录门控、直接访问、重载和浏览器历史规则。
 年化基差研究的交互与展示由 [Web feature](src/features/annualized_basis_distribution/ARCHITECTURE.md) 定义。此链路只用于 Online Workspace。
 
+### Market Research V1 硬退役目标
+
+WP2 切换后，Online 一级导航按「日常数据」「研究 V2」「回测」「策略」排列。「研究 V2」拥有现有三条 Online 路径，侧栏结构为：
+
+```text
+研究 V2
+  ├── 研究总览                    /research/v2
+  └── Futures Basis              /research/v2/futures-basis
+      └── Annualized Basis Distribution
+                                  /research/v2/futures-basis/annualized-basis-distribution
+```
+
+Futures Basis Study 页面保留现有导览入口。面包屑、侧栏选中与展开状态、登录门控、深链接、重载和浏览器历史沿用现有规则。Static Demo 的一级导航为「日常数据」「回测」「策略」，仍由共享路由约束验证 Strategy Map 的 workspace references。
+
+`/research`、`/research/futures-basis`、`/research/calendar-spread-relative-value` 和隐藏的 `/research/publications` 在切换后从路由 inventory 移除，由现有 unknown-route handling 统一处理。`research_catalog`、`research_explorer`、`futures_basis_research`、`calendar_spread_relative_value` 的菜单、页面、客户端和生成契约随 WP2 整体退役。上方现行导航和下方 Run identity 规则在切换前仍适用。
+
 ## Production Run navigation identity
 
 Run navigation memory belongs to one browser tab and one online frontend

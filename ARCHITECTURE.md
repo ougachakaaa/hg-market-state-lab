@@ -17,6 +17,14 @@ disposable mutable Runs or relax their evidence, integrity or immutability contr
 
 本文件是 repository-level architecture authority，只定义仓库定位、顶层模块、模块职责边界、repository-level Python runtime ownership、顶层数据流及下层 authority 入口。产品契约、公式、HTTP DTO、workflow 与实现状态不属于本文件。
 
+## Market Research V1 硬退役目标
+
+WP1 确立目标架构。下方 canonical mapping、V1 upstream 权限、Publication storage 和现行交付入口继续描述当前系统，适用至 WP2 切换。WP2 的依赖清理、顺序和验收见 [临时实施计划](docs/market-research-v1-retirement.md)。
+
+- `market_research_v2/` 与 `market_research_v2` 是退役后唯一的金融研究目录与 Python namespace。`market_research/`、`market_research` 及其独立研究和交付能力整体退出；历史由 Git 保存。
+- Research、Backtesting 与 Daily Data 分别沿其 owning boundary 组合。Research Case 消费 DataLake 的公共市场事实和 Market Statistics 的公共数值 API。Backtesting case 消费 DataLake 公共事实和 Market Algorithms 的公开 Slots，Core 保持独立。Daily Data 消费 DataSnapshot 确定性产品，产品通过已授权的 DataLake 公共服务和 Market Algorithms 公共金融计算建立结果。
+- Market Algorithms 与 Market Statistics 各自拥有可复用公共 API。DataLake、DataSnapshot 及预留的 Market Modeling 保持独立，Modeling 可消费 analysis-ready artifacts。HTTP 和 Web 仍是交付边界。目标产品和页面由 [HTTP catalog](ui_http/HTTP_PRODUCTS.md) 与 [Workspace authority](ui_web/workspace.md) 分别定义。
+
 ## Naming and transition authority
 
 Top-level business and interaction modules belong to three families: `data_*` owns data acquisition, persistence, deterministic preparation and data products; `market_*` owns financial algorithms, research, statistical analysis, market-state modeling and strategy backtesting; `ui_*` owns CLI, HTTP and Web interaction/transport boundaries. A family grants no additional import permission and does not merge bounded modules.

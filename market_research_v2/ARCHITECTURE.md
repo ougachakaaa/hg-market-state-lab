@@ -4,6 +4,8 @@
 
 `market_research_v2/` 拥有同名 Python namespace，是新增金融研究的默认模块。它使用仓库根 Python 项目，独立定义研究模型、执行接口、结果与存储边界。V2 禁止导入 V1、通过 V1 获取金融计算能力或建立版本兼容层。
 
+[仓库硬退役目标](../ARCHITECTURE.md#market-research-v1-硬退役目标)完成后，V2 成为唯一金融研究模块，目录及 namespace 沿用现有身份。现行 Study、Case、计算、结果和同次执行的 Sample Traceability 继续适用。Annualized Basis Distribution 沿用 Python、HTTP 与 Online Workspace 交付。V1 业务能力退出，其契约在切换前继续适用于 V1 运行时。
+
 V2 优先用简单的标量统计回答有价值的金融问题，由真实研究需求推动计算能力和架构演进。先在 Case 内完成研究闭环，多个真实 Case 出现明确的金融计算或数据准备复用需求后，再考虑在 Study 内或跨 Study 提取共享能力。
 
 ## Study 与 Case

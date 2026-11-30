@@ -54,6 +54,10 @@ The Manifest records current bytes. Registry owns expected capability and requir
 | `expiry_to_M1_v1` | `backtesting` | `backtesting:FuturesRollResultResponse.data` | Immutable response request; result is full response data |
 | `expiry_to_Q1_v1` | `backtesting` | `backtesting:FuturesRollResultResponse.data` | Independent immutable response request and full response data |
 
+### Market Research V1 硬退役目标
+
+上表九个 Bundle 仍是当前工作树的正式数据集。WP2 从 Registry、Presets、Manifest 和 payload 移除 `basis`、`calendar_spread_relative_value`、`catalog`、`publications`，并同步移除其 Collector、静态页面、校验和发布要求。目标 Registry 只包含 `calendar_spread_daily`、`chain`、`premium`、`expiry_to_M1_v1`、`expiry_to_Q1_v1`。保留五份 payload 的字节及各自 SHA-256，确定性更新 Manifest 成员与相关配置。Research V2 继续仅通过 Online Workspace 交付。本次切换以已提交数据完成离线验收，现有 Pages 发布保持原样。
+
 Contract references are exact dispatch identities anchored to existing generated contracts,
 not remote URLs to fetch during build. Basis/Backtesting Presets contain the formal submit
 body. Their Bundle requests contain the richer immutable identity returned by HTTP.

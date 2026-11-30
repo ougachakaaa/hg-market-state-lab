@@ -22,3 +22,13 @@ replace the frozen Run artifacts or authorize another execution.
 current repository HTTP authentication. Read its [current operational compatibility](historical_return_observation/ARCHITECTURE.md#current-operational-compatibility)
 before a new Run. Existing Runs and historical results remain valid evidence. This
 restriction does not apply to the Futures Basis Task, which uses public Python services.
+
+## Market Research V1 retirement target
+
+The catalog above describes the current Task definitions. WP2 retires
+`historical_return_observation` and its Task-local scripts, authority, committed
+results, fixtures, tests and registration references. Its runtime uses the V1 Research
+HTTP and Python contracts. Keep the independent Workbench framework and
+`equity_index_futures_basis_monitor`, whose runtime consumes DataSnapshot's public
+basis product and DataLake's public Trade Calendar service. Existing local Run evidence
+is outside the retirement cleanup.

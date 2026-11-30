@@ -38,3 +38,13 @@ Quantile, current Percentile and nonempty matching-stage comparison. All history
 strictly before evaluation. Small matching-stage populations retain their warnings.
 These additional content predicates never change business availability definitions.
 Histogram remains optional and is rendered only when actually captured.
+
+## Market Research V1 retirement target
+
+The current release rules apply through WP2 cutover. At cutover, requirements and
+their closed schema follow the five retained [Bundles](../BUNDLES.md#market-research-v1-硬退役目标).
+Compare the two Backtesting Bundle daily date sequences directly. Each result must
+still satisfy its formal session window and count, request bounds, expected coverage
+endpoints, ordered and unique dates, complete producer coverage, and visualization
+date domain. Keep the existing Daily, Chain and Premium content checks. Local release
+preflight validates the existing retained payloads without collecting data or publishing.
