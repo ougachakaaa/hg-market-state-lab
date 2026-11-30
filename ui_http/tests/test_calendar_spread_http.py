@@ -207,7 +207,8 @@ def test_daily_execution_duplicate_and_malformed_json(product, raw, param):
 )
 def test_daily_execution_media_type(product, headers):
     _, client, dq = product
-    error(client.post(EXECUTION, content=json.dumps(DAILY_BODY), headers=headers), 400, "invalid_request")
+    response = client.post(EXECUTION, content=json.dumps(DAILY_BODY), headers=headers)
+    error(response, 400, "invalid_request")
     dq.assert_not_called()
 
 

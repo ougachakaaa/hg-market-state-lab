@@ -100,7 +100,9 @@ class ControlledServer(BaseHTTPRequestHandler):
                 if run_status in ("FAILED", "INTERRUPTED"):
                     payload["failure"] = {
                         "stage": "execution",
-                        "category": "interrupted" if run_status == "INTERRUPTED" else "upstream_operation",
+                        "category": (
+                            "interrupted" if run_status == "INTERRUPTED" else "upstream_operation"
+                        ),
                         "dependency": None,
                         "reason": "Controlled unavailable source.",
                     }
@@ -212,8 +214,11 @@ class CollectionTests(unittest.TestCase):
                 self.generate()
             self.assertFalse(self.active.exists())
         self.server.state.pop("error_path")
+
     def test_lost_submit_timeout_and_terminal(self):
-        entry = next(row for row in self.config["registry"] if row["bundle_id"] == "expiry_to_M1_v1")
+        entry = next(
+            row for row in self.config["registry"] if row["bundle_id"] == "expiry_to_M1_v1"
+        )
         preset = self.config["presets"]["expiry_to_M1_v1"]["request"]
         self.server.state["lost_submit"] = True
         with self.assertRaisesRegex(collect.CollectionError, "submit_outcome_unknown"):

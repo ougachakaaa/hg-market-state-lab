@@ -147,7 +147,8 @@ def test_runtime_failed_factory_not_retried_or_disabling_siblings(monkeypatch):
             assert response.status_code == 503
             assert response.json()["error"]["kind"] == "unavailable"
             assert "secret-token" not in response.text
-        assert client.get("/research/v2/futures-basis/annualized-basis-distribution/metadata").status_code == 200
+        response = client.get("/research/v2/futures-basis/annualized-basis-distribution/metadata")
+        assert response.status_code == 200
     assert factory.call_count == 1
 
 

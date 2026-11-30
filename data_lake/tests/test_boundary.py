@@ -123,7 +123,10 @@ def test_no_consumer_imports_datalake_internals() -> None:
         "ui_cli",
         "ui_http/src",
         "data_snapshot/src",
-        *(path.relative_to(ROOT).as_posix() for path in (ROOT / "market_research_v2").glob("**/src")),
+        *(
+            path.relative_to(ROOT).as_posix()
+            for path in (ROOT / "market_research_v2").glob("**/src")
+        ),
     ):
         scan_root = ROOT / directory
         source_root = ROOT if directory == "ui_cli" else scan_root

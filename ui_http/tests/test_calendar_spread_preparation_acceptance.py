@@ -1,4 +1,4 @@
-"""WP3: actual HTTP/Product/Research/DataLake services and SQLite, controlled Source only.
+"""Actual HTTP, Daily Product and DataLake services with SQLite and a controlled Source.
 
 Dataset-private composition seams are test facilities, never consumer APIs.
 """
@@ -6,7 +6,6 @@ Dataset-private composition seams are test facilities, never consumer APIs.
 from collections import Counter
 from datetime import date, timedelta
 from time import perf_counter
-
 
 from data_lake.adapters.outbound.sqlite import Repository
 from data_lake.datasets.tushare_equity_index_futures._service import (

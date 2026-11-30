@@ -46,7 +46,7 @@ it('formats producer summary and mounts the compact report with both existing V2
   expect(screen.getByText('1.8%')).toBeTruthy()
   expect(screen.queryByRole('table')).toBeNull()
   fireEvent.click(screen.getByText('策略规则与收益口径'))
-  expect(screen.getByText(/未考虑手续费、滑点、保证金与融资成本/)).toBeTruthy()
+  expect(screen.getByText(/^使用固定初始指数等效名义本金，理想收盘价成交，未考虑手续费、滑点、保证金与融资成本。/)).toBeTruthy()
 })
 
 it('shows Run timestamps in Beijing time', () => {

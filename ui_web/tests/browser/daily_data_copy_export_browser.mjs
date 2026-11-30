@@ -20,7 +20,8 @@ const temporary = await mkdtemp(resolve(tmpdir(), 'daily-data-auth-'))
 const env = { ...process.env, LAB_AUTH_MODE: 'loopback-http',
   LAB_AUTH_ORIGIN: origin,
   LAB_AUTH_JWT_SECRET: randomBytes(32).toString('base64url'),
-  LAB_AUTH_DB_PATH: resolve(temporary, 'auth.sqlite3'), LAB_BACKTESTING_RUN_ROOT: resolve(temporary, 'runs') }
+  LAB_AUTH_DB_PATH: resolve(temporary, 'auth.sqlite3'), LAB_BACKTESTING_RUN_ROOT: resolve(temporary, 'runs'),
+  LAB_BROWSER_API_ORIGIN: backendOrigin, LAB_BROWSER_VITE_CACHE: resolve(temporary, 'vite-cache') }
 const processes = []
 let browser
 let page
@@ -60,9 +61,9 @@ try {
   }
   const backend = start('poetry', ['run', 'python', '-m', 'uvicorn', '--app-dir', 'ui_http/tests',
     'http_support.daily_data_browser_app:create_app', '--factory', '--host', '127.0.0.1', '--port', String(backendPort), '--no-proxy-headers'])
-  const configPath = resolve(temporary, 'vite.config.mjs')
-  await writeFile(configPath, `import react from '${resolve(root, 'ui_web/node_modules/@vitejs/plugin-react/dist/index.js')}'; export default { plugins: [react()], optimizeDeps: { entries: [${JSON.stringify(resolve(root, 'ui_web/index.html'))}] }, server: { host: '127.0.0.1', proxy: Object.fromEntries(['/auth', '/mo-option-chain', '/mo-option-premium-plane'].map(path => [path, '${backendOrigin}'])) } }`)
-  const frontend = start(process.execPath, ['node_modules/vite/bin/vite.js', '--strictPort', '--port', String(frontendPort), '--config', configPath], resolve(root, 'ui_web'))
+  const frontend = start(process.execPath, ['node_modules/vite/bin/vite.js',
+    '--config', 'tests/config/vite.browser.config.ts', '--strictPort', '--port', String(frontendPort)],
+  resolve(root, 'ui_web'))
   await ready(`${backendOrigin}/auth/me`, backend, 401)
   await ready(`${origin}/`, frontend, 200)
   browser = await chromium.launch({ headless: true,
