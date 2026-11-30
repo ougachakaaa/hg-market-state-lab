@@ -16,6 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from http_support.auth import ORIGIN, PASSWORD, authenticated_client
+from lab_config import LAB_AUTH_MODE_ENV
 from market_backtesting.cases.futures_roll_long import (
     FuturesRollApplicationError,
     FuturesRollOnlineError,
@@ -496,6 +497,57 @@ def test_foreign_unknown_malformed_and_busy_privacy(product):
             assert hidden.content == missing.content == malformed.content
     finally:
         endpoint._RESULT_DELIVERY_PERMIT.release()
+
+
+def test_local_workspace_run_lifecycle_and_authenticated_isolation(product, monkeypatch):
+    app, application, authenticated, root, services = product
+    api = "http://127.0.0.1:8011"
+    peer = ("127.0.0.1", 54000)
+
+    with monkeypatch.context() as local_mode:
+        local_mode.setenv(LAB_AUTH_MODE_ENV, "local")
+        local_app = create_app()
+        local_app.state.backtesting_application = application
+        with TestClient(local_app, base_url=api, client=peer, headers={"Origin": api}) as local:
+            rejected = local.post(RUNS, json=BODY, headers={"Origin": "https://external.example"})
+            assert_error(rejected, 403, "origin_forbidden")
+            with monkeypatch.context() as readonly:
+                for service in services:
+                    readonly.setattr(service, "ensure", Mock(side_effect=AssertionError))
+                response = local.post(BASE + "/preflight", json=BODY)
+            assert response.status_code == 200, response.text
+            assert response.json()["ready"]
+            assert "set-cookie" not in response.headers
+            assert run_count(root) == 0
+
+            accepted = local.post(RUNS, json=BODY)
+            assert accepted.status_code == 202, accepted.text
+            assert accepted.json()["status"] == "PENDING"
+            assert "set-cookie" not in accepted.headers
+            local_run_id = accepted.json()["run_id"]
+            assert terminal(local, local_run_id)["status"] == "COMPLETED"
+
+    authenticated_run_id = complete(authenticated)
+    anonymous = TestClient(app, base_url=ORIGIN, headers={"Origin": ORIGIN})
+    assert_error(anonymous.post(RUNS, json=BODY), 401, "authentication_required")
+
+    with monkeypatch.context() as local_mode:
+        local_mode.setenv(LAB_AUTH_MODE_ENV, "local")
+        restarted_app = create_app()
+        restarted_app.state.backtesting_application = create_futures_roll_online_application(
+            root=root, service=fake_services()[0]
+        )
+        with TestClient(restarted_app, base_url=api, client=peer) as local:
+            for suffix in ("", "/result"):
+                local_path = f"{RUNS}/{local_run_id}{suffix}"
+                response = local.get(local_path)
+                assert response.status_code == 200, response.text
+                assert response.json()["run_id"] == local_run_id
+                assert "set-cookie" not in response.headers
+                assert "local-workspace" not in response.text
+                assert_error(authenticated.get(local_path), 404, "run_not_found")
+                foreign_path = f"{RUNS}/{authenticated_run_id}{suffix}"
+                assert_error(local.get(foreign_path), 404, "run_not_found")
 
 
 @pytest.mark.parametrize("permit", ["http", "store"])

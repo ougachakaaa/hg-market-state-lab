@@ -50,7 +50,7 @@ second semantic validator.
 
 ## Read-only readiness assessment
 
-`preflight` is an authenticated, read-only operation over the same semantic request.
+`preflight` is a read-only operation over the same semantic request.
 It never creates a run, calls `ensure`, performs Source I/O or writes a cache. It
 evaluates exact-window Calendar/Futures/Index coverage/export where those public
 read-only facts are available, and reports per-dependency status plus limitations.
@@ -75,11 +75,12 @@ A run has a server-generated opaque `run_id`: 128-bit rendered as 32 lowercase h
 characters. It contains no product, date, owner, sequence or filesystem information;
 clients must not parse it. A malformed ID is treated as not found before storage access.
 
-Each run binds an immutable request and an `owner_scope` supplied by the authenticated
-`ui_http` boundary. The owner is an application privacy key, not a second
-authentication mechanism. It is stored only in server-owned metadata and is never
-returned by a status, result, error or Web projection. Unknown, malformed and foreign
-run IDs all classify as `run_not_found`, so existence is not disclosed.
+Each run binds an immutable request and an `owner_scope` supplied by the
+access-controlled `ui_http` boundary. The scope identifies either an authenticated
+account or the local workspace and stays stable across server restarts. The application
+uses it as a privacy key and stores it only in server-owned metadata. Status, result,
+error and Web projections omit it. Unknown, malformed and foreign run IDs all classify
+as `run_not_found`, including when the Run belongs to the other access mode.
 
 Execution states:
 
@@ -250,11 +251,11 @@ integrated verification commands belong to [Evidence](EVIDENCE.md#explicit-integ
 
 Auth and access:
 
-- every operation uses the existing authenticated Cookie/Auth gate; no anonymous
-  health, bypass or alternate access path is created;
+- every operation passes the existing AccessGate, which applies the configured
+  local loopback or authenticated Cookie policy;
 - unsafe methods require the existing same-origin check;
-- all authenticated responses are no-store;
-- owner isolation is enforced by this application, with Auth supplying the identity;
+- all responses are no-store;
+- this application enforces owner isolation using the scope supplied by HTTP;
 - HTTP Auth errors are handled before business validation/invocation;
 - no new user, role, approval, token or session mechanism is introduced.
 
