@@ -46,7 +46,7 @@ lower_ratio ≤ annualized_basis_rate0 ≤ upper_ratio
 
 ## 样本筛选与远期样本
 
-1. **候选准入**：按 [Data](DATA.md) 的六项原因排除，得到有效观察。
+1. **候选准入**：按 [Data](DATA.md) 的五项原因排除，得到有效观察。合法价格产生非有限派生值时执行失败。
 2. **DTE 作用域**：`min_dte ≤ dte0 ≤ max_dte`（缺省方向不限）。不入围的样本计数为 `dte_excluded_count`，不是数据排除；通过的样本构成基准组介入集合。
 3. **Basis 条件**：在基准组介入集合上判定闭区间条件。不满足的样本计数为 `basis_rejected_count`，不是数据排除；满足者构成条件组介入集合，是基准组介入集合的子集。
 4. **终点与收益**：对基准组介入集合中的每条样本按 [Data](DATA.md) 确定 `terminal_trade_date` 并执行终点准入；通过者为有效远期样本，身份为 `(contract_code, entry_trade_date, forward_horizon)`。收益只对有效远期样本计算：
@@ -67,8 +67,8 @@ index_return       = (S1 − S0) / S0
 ## 恒等与数值验证
 
 - 每条有效远期样本必须满足 `futures_return = basis_contribution + index_contribution`，由 Case 在样本层验证，容差为绝对 `1e-12`（decimal ratio）。超出容差属于结果验证失败，返回 `calculation_failed`，不调整样本、不裁剪、不改用其他口径。
-- `basis0`、`basis1`、两个归因分量、`index_return` 必须可由保留的 `F0`、`S0`、`F1`、`S1` 重算；价格与计算值来自同一次观察构造。
-- 所有参与计算的输入价格必须是有限正数；任何计算出的收益、分量或 Basis 非有限时，该样本在构造阶段已按准入或终点原因排除，剩余样本出现非有限派生值属于 `calculation_failed`。
+- `basis0`、`basis1`、两个归因分量与 `index_return` 必须可由同次执行的 `F0`、`S0`、`F1`、`S1` 重算。
+- 参与计算的输入价格必须是有限正数。合法价格产生非有限的基差、收益或归因值时返回 `calculation_failed`。
 - `index_return` 只作指数自身涨跌幅描述，分母是 `S0`；它不进入归因恒等式，不与 `index_contribution` 求和，也不得代替 `index_contribution` 参与 Attribution 统计。
 - 年化 Basis 只在介入条件中使用。`annualized_basis_rate0` 的变化量不是基差收益，Case 不计算也不展示「年化基差变化」作为任何收益分量。
 
@@ -116,7 +116,7 @@ excess_mean(futures_return) = excess_mean(basis_contribution) + excess_mean(inde
 
 ## 资源上限
 
-- `forward_horizon` 不超过 250 个 CFFEX 交易日。
+- `forward_horizon` 必须在 1..250 内，越界为 `invalid_request`。
 - 同次执行最多构造 50,000 条基准组介入样本（即需要终点判定的样本）。超过时在数值计算前返回 `resource_limit_exceeded`，提示缩小介入区间、调整 DTE 或减少合约范围；不返回截断结果。
 - 本 Case 单组执行不设组合数量上限；Parameter Sweep 的组合数量上限由 [Execution](../../../execution/ARCHITECTURE.md) 拥有。
 

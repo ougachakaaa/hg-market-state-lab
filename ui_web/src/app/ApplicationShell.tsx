@@ -1,7 +1,7 @@
 import { GithubOutlined, AppstoreOutlined, DatabaseOutlined, ExperimentOutlined, HistoryOutlined, FileTextOutlined, MenuFoldOutlined, MenuUnfoldOutlined, ApartmentOutlined } from '@ant-design/icons'
 import { Breadcrumb, Button, Flex, Layout, Menu, Typography, theme, type MenuProps } from 'antd'
 import { useState, type ReactNode } from 'react'
-import { annualizedBasisPath, futuresBasisStudyPath, isFixedWorkspacePath, researchV2Path, workspaceRoutes, workspaceAreas, type WorkspacePath, type NavigationIcon } from './routeInventory'
+import { annualizedBasisPath, forwardReturnPath, futuresBasisStudyPath, isFixedWorkspacePath, researchV2Path, workspaceRoutes, workspaceAreas, type WorkspacePath, type NavigationIcon } from './routeInventory'
 import type { StrategyRoutes } from './strategyRoutes'
 
 const futuresBasisGroup = 'area:research-v2-futures-basis'
@@ -30,7 +30,7 @@ export default function ApplicationShell({ path, navigate, href, header, childre
   const route = workspaceRoutes.find(route => route.path === path)
   const area = route?.area
   const group = strategy ? strategyGroup.key : `area:${area}`
-  const groups = path === futuresBasisStudyPath || path === annualizedBasisPath ? [group, futuresBasisGroup] : [group]
+  const groups = path === futuresBasisStudyPath || path === annualizedBasisPath || path === forwardReturnPath ? [group, futuresBasisGroup] : [group]
   const [openKeys, setOpenKeys] = useState<string[]>(groups)
   const openGroups = (keys: string[]) => [...new Set([...keys, ...groups])]
   const [popupKeys, setPopupKeys] = useState<string[]>([])
@@ -101,7 +101,7 @@ export default function ApplicationShell({ path, navigate, href, header, childre
               onClick={toggleSidebar}>{collapsed ? '展开' : '折叠'}</Button>
             <Breadcrumb style={{ minWidth: 0, overflowWrap: 'anywhere' }} items={[
               ...(strategy ? [{ title: strategyGroup.title }] : area ? [{ title: path === area ? workspaceAreas[area].title : breadcrumbLink(area, workspaceAreas[area].title) }] : []),
-              ...(path === annualizedBasisPath ? [{ title: breadcrumbLink(futuresBasisStudyPath, 'Futures Basis') }] : []),
+              ...(path === annualizedBasisPath || path === forwardReturnPath ? [{ title: breadcrumbLink(futuresBasisStudyPath, 'Futures Basis') }] : []),
               { title: strategy?.title ?? route?.title },
             ]} />
           </Flex>

@@ -1,7 +1,7 @@
 import { strategyRoutesFixture as strategies } from '../../tests/static/strategyRoutesFixture'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { annualizedBasisPath, futuresBasisStudyPath, researchV2Path, workspaceRoutes, isFixedWorkspacePath, isStaticWorkspacePath } from './routeInventory'
+import { annualizedBasisPath, forwardReturnPath, futuresBasisStudyPath, researchV2Path, workspaceRoutes, isFixedWorkspacePath, isStaticWorkspacePath } from './routeInventory'
 import { useWorkspaceRoute } from './routes'
 import { hashWorkspacePath, staticHref, useHashRoute } from '../../demo/runtime/hashRoutes'
 
@@ -10,10 +10,10 @@ afterEach(() => { cleanup(); window.history.replaceState(null, '', '/') })
 describe('canonical routes and runtime adapters', () => {
   it('declares the fixed routes and excludes V2 from the Static runtime', () => {
     expect(workspaceRoutes.map(route => route.path)).toEqual([
-      researchV2Path, futuresBasisStudyPath, annualizedBasisPath, '/data',
+      researchV2Path, futuresBasisStudyPath, annualizedBasisPath, forwardReturnPath, '/data',
       '/data/mo-option-chain', '/data/mo-premium-plane', '/data/futures-calendar-spread', '/backtesting', '/backtesting/futures-roll-long',
     ])
-    expect(new Set(workspaceRoutes.map(route => route.path)).size).toBe(9)
+    expect(new Set(workspaceRoutes.map(route => route.path)).size).toBe(workspaceRoutes.length)
     for (const route of workspaceRoutes) {
       expect(isFixedWorkspacePath(route.path)).toBe(true)
       expect(hashWorkspacePath(staticHref(route.path), strategies)).toBe(isStaticWorkspacePath(route.path) ? route.path : strategies.defaultPath)
@@ -21,7 +21,7 @@ describe('canonical routes and runtime adapters', () => {
     expect(workspaceRoutes.filter(route => isStaticWorkspacePath(route.path))).toHaveLength(6)
     expect(isFixedWorkspacePath('/unknown')).toBe(false)
     expect(workspaceRoutes.filter(route => route.area === researchV2Path).map(route => route.path))
-      .toEqual([researchV2Path, futuresBasisStudyPath, annualizedBasisPath])
+      .toEqual([researchV2Path, futuresBasisStudyPath, annualizedBasisPath, forwardReturnPath])
   })
 
   it('preserves Backtesting run identity on mount, same-page navigation and history', () => {

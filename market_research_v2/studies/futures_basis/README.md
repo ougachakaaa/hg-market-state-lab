@@ -10,7 +10,7 @@
 ## Case
 
 - [Annualized Basis Distribution](annualized_basis_distribution/ARCHITECTURE.md) 比较单一股指期货品种在多个日期和 DTE 窗口下的年化基差分布。已提供同步执行及 Online Workspace 入口。
-- [Basis Conditional Forward Return & Attribution](conditional_forward_return/ARCHITECTURE.md) 以初始年化基差为介入条件，研究固定持有周期内的期货远期收益、Basis / Index 收益来源、可比基准增量与参数敏感性。语义已锁定；单组研究与参数组合执行按后续工作包交付。
+- [Basis Conditional Forward Return & Attribution](conditional_forward_return/ARCHITECTURE.md) 以初始年化基差为介入条件，研究固定持有周期内的期货远期收益、Basis / Index 收益来源、可比基准增量与参数敏感性。单组研究提供同步执行与 Online Workspace 入口。参数组合执行按后续工作包交付。
 
 ## 初始研究方向
 

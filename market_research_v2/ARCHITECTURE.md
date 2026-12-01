@@ -2,7 +2,7 @@
 
 ## 定位与边界
 
-`market_research_v2/` 拥有同名 Python namespace，是仓库唯一的金融研究模块。它使用仓库根 Python 项目，拥有 Case 的研究语义、执行接口、结果和同次执行的 Sample Traceability。Annualized Basis Distribution 通过 Python、HTTP 和 Online Workspace 交付；Basis Conditional Forward Return & Attribution 已锁定研究语义与参数组合契约，运行时交付按后续工作包推进。
+`market_research_v2/` 拥有同名 Python namespace，是仓库唯一的金融研究模块。它使用仓库根 Python 项目，拥有 Case 的研究语义、执行接口、结果和同次执行的 Sample Traceability。Annualized Basis Distribution 通过 Python、HTTP 和 Online Workspace 交付；Basis Conditional Forward Return & Attribution 通过 Python、HTTP 和 Online Workspace 交付单组研究。参数组合契约已锁定，运行时交付按后续工作包推进。
 
 ## Study 与 Case
 

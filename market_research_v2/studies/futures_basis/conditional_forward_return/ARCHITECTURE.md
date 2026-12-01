@@ -60,7 +60,7 @@ futures_return  = basis_contribution + index_contribution
 - **单组研究**。用户配置研究品种、历史区间、年化 Basis 区间、初始 DTE 区间与持有周期；系统展示综合收益统计及分布、Basis / Index 收益归因、Benchmark 与增量收益、有效样本信息和原始样本追溯。
 - **参数组合研究**。用户为 Basis 区间、持有周期等参数定义多个候选值；系统展示 Parameter Result Table、Parameter Heatmap、Sensitivity Curve、Attribution Heatmap、样本数量与覆盖率、跨历史区间稳定性以及收益—风险关系。矩阵单元格必须可追溯到明确的参数组合及对应研究结果。
 
-本轮只定义业务展示语义与用户操作模型，不实现 UI，也不提前固化尚未验证的视觉布局。展示口径见 [Visualization](VISUALIZATION.md)。
+展示口径见 [Visualization](VISUALIZATION.md)，单组研究入口见 [Online Workspace feature](../../../../ui_web/src/features/conditional_forward_return/ARCHITECTURE.md)。
 
 ## 公共应用边界与交付阶段
 
@@ -70,14 +70,14 @@ futures_return  = basis_contribution + index_contribution
 - WP3 通过 [Execution](../../../execution/ARCHITECTURE.md) 交付参数组合执行、结果矩阵、参数敏感性与收益归因比较。
 - WP4 交付跨历史区间稳定性、共同样本比较、机会覆盖分析与专项验收。
 
-本 Authority 只锁定语义，不预建空壳模块、HTTP 契约、Web 组件或持久化结构。HTTP / Web 交付在对应阶段从其 [HTTP catalog](../../../../ui_http/HTTP_PRODUCTS.md) 与 Web feature 入口增加。
+单组执行由 [HTTP contract](../../../../ui_http/products/conditional_forward_return/http-contract.md) 与 Online Workspace 交付。
 
 ## 与既有 Authority 的 Reconciliation
 
 - **基差口径**。沿用 [Annualized Basis Distribution](../annualized_basis_distribution/ARCHITECTURE.md) 的 `Basis = 期货价格 − 指数参考价格`、`Basis Rate = Basis / 指数参考价格`、自然日 DTE、正 DTE 与 `365 / DTE` 简单线性年化，负值表示贴水。本 Case 固定使用 close 口径，不增加价格类型参数。
 - **样本单元不同**。sibling Case 的样本是单个合约日观测；本 Case 的样本是两点固定窗口路径，需要介入日与终点日两次同日配对。因此终点侧不能套用单点观测的取样语义，见下一条。
 - **覆盖与排除的分工**。sibling Case 将「未发布或缺失必要日线」整体归为 `coverage_insufficient`。本 Case 仍把 Dataset 覆盖不完整作为执行前置失败；但在已证明完整的指数窗口内，某个 CFFEX 开市日不存在同日普通指数日线属于市场日历边界，按可计数的样本排除处理，从而不必缩短窗口或填充行情。该 specialization 只适用于本 Case 的两点样本语义，不修改 sibling Case。
-- **介入区间上界**。sibling Case 允许显式结束日至当前自然日。本 Case 的每个介入日都需要完整的未来窗口，因此介入日期必须是已完成的、可证明可观测的 CFFEX 开市日；当本次执行需要证明观测上界、且显式结束日晚于该上界并仍包含开市日时，按参数非法处理。历史区间在终点已全部早于执行日时不需要证明观测上界，见 [Data](DATA.md)。
+- **介入区间上界**。sibling Case 允许显式结束日至当前自然日。本 Case 的每个介入日都需要完整的未来窗口，因此介入日期必须是已完成的、可证明可观测的 CFFEX 开市日；显式介入区间包含执行日的开市日时按参数非法处理。缺省结束日及需要观测上界的区间按 [Data](DATA.md) 解析。
 - **统计能力复用**。Mean、PopulationVariance、Type 7 Quantile 由 [Statistics](../../../../market_statistics/CONTRACT.md) 拥有。Positive Ratio 尚无对应公共方法，作为本 Case 的简单计数语义由 Case 拥有；若后续多个 Case 都需要阈值频率，应由 Statistics 定义独立方法，而不是在 Case 之间复制实现。
 - **执行边界**。Execution 只做业务无关的参数组合展开与汇总，不理解 Basis、Index、DTE、收益或归因。Parameter Sweep 不是独立金融 Case，也不重复定义任何金融计算。
 - **不恢复 Research V1**。本 Case 不引入通用 Observation / Conversion / Association 框架、通用 Factor Engine、多因子模型、自动参数优化、回测系统或 Research Run 持久化。
@@ -86,7 +86,6 @@ futures_return  = basis_contribution + index_contribution
 
 - **Positive Ratio / 阈值频率**：[Statistics](../../../../market_statistics/ARCHITECTURE.md) 尚无对应公共方法。V1 由本 Case 以计数语义实现，owner 仍是 Case；若出现第二个消费者，应由 Statistics 定义独立方法与失败语义。
 - **跨持有周期共同样本统计**：现有 Statistics 方法只接受一维样本，不提供多窗口联合口径。本 Case 在样本身份层构造共同样本，再对每个窗口分别提交普通描述统计，不新增 Statistics 方法；具体接口形态由后续稳健性工作包固定。
-- **HTTP / Web 契约**：本 Case 尚无传输与渲染 Authority，由实现阶段从 [HTTP catalog](../../../../ui_http/HTTP_PRODUCTS.md) 与 Web feature 入口建立，owner 分别是 `ui_http` 与 `ui_web`。
 - **逐日路径**：V1 不生成、也不持久化完整逐日路径。未来若需要路径形态研究，应由新的 Case 语义决策，而不是在现有 Result 上追加隐式字段。
 
 ## Authority 导航

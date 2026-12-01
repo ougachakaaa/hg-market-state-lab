@@ -7,7 +7,7 @@
 一次成功执行返回：
 
 - 上下文：`product`、`execution_date`、`annualization_days = 365`、`rate_unit = decimal_ratio`、`horizon_unit = cffex_trading_day`，以及四个收益序列的 unit（见 [Computation](COMPUTATION.md)）与各自平方的方差单位。
-- 解析后的 `entry_window`、`observation_upper_bound`（本次未证明观测上界时为 null）、`required_observation_window`（Calendar 与行情窗口的首末日期，见 [Data](DATA.md)）与 `forward_horizon`。
+- 解析后的 `entry_window`、`observation_upper_bound`（本次未证明观测上界时为 null）、`required_observation_window`（行情请求窗口，见 [Data](DATA.md)）与 `forward_horizon`。
 - 实际适用的 `basis_condition`（`lower_pp`、`upper_pp`、`lower_ratio`、`upper_ratio`）与 `dte_bounds`（缺省方向为 null）。
 - `coverage`：`calendar`、`futures`、`index` 三段窗口计数与完整标志，指数项带 `index_code`。
 - 共享介入诊断，以及 `conditional`、`benchmark`、`excess`、`trace`。
@@ -15,7 +15,7 @@
 ## 共享介入诊断
 
 - `candidate_count`：介入区间内的真实普通合约日候选数。
-- `entry_exclusions`：`outside_lifecycle`、`nonpositive_dte`、`invalid_futures_price`、`index_unavailable`、`invalid_index_price`、`nonfinite_rate` 六个计数。
+- `entry_exclusions`：`outside_lifecycle`、`nonpositive_dte`、`invalid_futures_price`、`index_unavailable`、`invalid_index_price` 五个计数。
 - `admissible_count = candidate_count − Σ entry_exclusions`。
 - `dte_excluded_count`、`dte_included_count`：按请求 DTE 区间筛选的计数，后者是基准组介入样本数，等于 `benchmark.entry_qualified_count`。
 - `cffex_open_date_count`：介入区间内由 Calendar 证明的 CFFEX 开市日数，作为机会覆盖率分母。
@@ -35,14 +35,13 @@
 | `distinct_qualified_entry_date_count` | 条件合格介入样本涉及的不同介入交易日数，是机会覆盖率与样本覆盖率的中间计数。 |
 | `entry_date_coverage` | `distinct_qualified_entry_date_count / cffex_open_date_count`；分母为零时为 null。 |
 | `forward_sample_coverage` | `distinct_entry_date_count / distinct_qualified_entry_date_count`；分母为零时为 null。 |
-| `entry_dte` | 条件合格介入样本的初始 DTE 最小值、中位数、最大值；无样本时为 null。 |
-| `entry_date_span` | 条件合格介入样本的首末介入日期；无样本时为 null。 |
-| `entry_count_by_year` | 按介入日期自然年的条件合格样本计数，年份升序；无样本时为空。 |
+| `entry_composition` | 介入合格样本的初始 DTE 最小值、中位数、最大值、介入日期首末值及按介入自然年升序的样本计数。 |
+| `retained_composition` | 最终有效远期样本使用相同的构成字段。 |
 | `status` | `ok`、`empty` 或 `statistics_failed`。 |
 | `statistics` | 四个序列的统计载荷，`ok` 时非空，其余状态为 null。 |
 | `statistics_failure` | `statistics_failed` 时给出失败方法与安全说明，其余状态为 null。 |
 
-`entry_dte`、`entry_date_span` 与 `entry_count_by_year` 用于披露条件组与基准组的 DTE 和历史时期构成差异，不能证明已经排除混杂因素。
+两组均提供两套构成。无样本时 DTE 和日期跨度为 null，年份计数为空。构成诊断用于披露差异，不能证明已排除混杂。
 
 ## 统计载荷
 
@@ -55,7 +54,7 @@
 
 ## 增量结果
 
-`excess` 在条件组与基准组均为 `ok` 时给出四个序列的 `excess_mean = conditional_mean − benchmark_mean`；否则为 null 并给出 `unavailable_reason`：`conditional_empty`、`conditional_statistics_failed`、`benchmark_empty` 或 `benchmark_statistics_failed`。
+两组均为 `ok` 时，`excess` 返回四个序列的均值差。否则 `excess` 为 null，`unavailable_reason` 为 `conditional_empty`、`conditional_statistics_failed`、`benchmark_empty` 或 `benchmark_statistics_failed`。两组同时不可用时优先报告条件组原因。
 
 - `excess_mean(futures_return)` 必须等于 `excess_mean(basis_contribution) + excess_mean(index_contribution)`，容差绝对 `1e-12`；不满足时整个执行按 `calculation_failed` 失败。
 - `index_return` 的增量只是描述性差异，不进入上述对账，也不得展示为归因来源。
@@ -71,7 +70,7 @@
 - 介入观察：`futures_close`、`index_close`、`basis`、`basis_rate`、`annualized_basis_rate`。
 - 条件成员：`conditional_member`。
 - 远期状态：`forward_status` 为 `retained` 或四个排除原因之一。
-- 有效样本载荷：`terminal_futures_close`、`terminal_index_close`、`terminal_basis`、`futures_return`、`basis_contribution`、`index_contribution`、`index_return`；被排除样本除已建立的 `terminal_trade_date` 外均为 null。
+- 有效样本载荷（四个收益字段归入 `returns`，排除行的 `returns` 为 null）：`terminal_futures_close`、`terminal_index_close`、`terminal_basis`、`futures_return`、`basis_contribution`、`index_contribution`、`index_return`；被排除样本除已建立的 `terminal_trade_date` 外均为 null。
 
 追溯由本次响应完整交付，前端在响应内分页。样本数与引用关系必须满足：基准组 `sample_count` 等于 `forward_status = retained` 的行数；条件组 `sample_count` 等于 `forward_status = retained` 且 `conditional_member = true` 的行数；条件组 retained 样本必须是基准组 retained 样本的子集。`trace` 最多 50,000 行；超过时按 [Computation](COMPUTATION.md) 的资源上限失败，不截断交付。
 
@@ -88,7 +87,7 @@
 
 ## 空样本与统计失败
 
-- **empty**：`sample_count = 0`，统计载荷与 `excess` 为 null，保留全部计数、覆盖率与空追溯；不返回零收益统计，不把空样本当作成功统计。
+- **empty** 的有效样本数为零，统计载荷为 null。保留所有计数和已构造的 trace，包括被排除的介入样本。条件组为空时，Benchmark 仍独立提供结果。
 - **statistics_failed**：`sample_count > 0`，该组统计载荷为 null，保留 `statistics_failure` 与完整追溯及排除诊断；另一组可以继续交付，`excess` 为 null。
 - 空样本与统计失败都不使整个执行失败。
 
@@ -97,7 +96,7 @@
 | 类别 | 含义 |
 | --- | --- |
 | `invalid_request` | 参数类型、枚举、布尔值、有限性、区间方向、日期可观测性或持有周期越界；含字段名与已知候选信息，不访问行情。 |
-| `resource_limit_exceeded` | 样本规模或持有周期超过 [Computation](COMPUTATION.md) 的上限；不返回截断结果。 |
+| `resource_limit_exceeded` | 合格 Benchmark 介入样本超过 50,000 条，执行失败且不截断结果。 |
 | `coverage_insufficient` | Calendar、Futures 或 Index 覆盖无法证明；带阶段 `calendar`、`futures` 或 `index`，返回可取得窗口与计数。 |
 | `upstream_unavailable` | DataLake 公共操作失败、view 或身份冲突、缺失本应存在的普通日线、损坏或不兼容缓存等无法形成合法观察的情形。 |
 | `calculation_failed` | 样本恒等式、统计载荷、增量对账或结果验证不成立；保留安全说明，不返回部分成功结果。 |

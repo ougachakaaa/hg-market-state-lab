@@ -22,6 +22,7 @@ from .products.annualized_basis_distribution.endpoint import router as annualize
 from .products.backtesting.endpoint import install_contract as install_backtesting_contract
 from .products.backtesting.endpoint import router as backtesting_router
 from .products.backtesting.runtime import initialize as initialize_backtesting
+from .products.conditional_forward_return.endpoint import router as forward_return_router
 from .products.futures_calendar_spread.endpoint import router as spread_router
 from .products.futures_calendar_spread.transport import (
     PATHS as CALENDAR_SPREAD_PATHS,
@@ -226,6 +227,7 @@ def create_app() -> FastAPI:
 
     install_auth(application, auth_routes=True)
     application.include_router(annualized_basis_router)
+    application.include_router(forward_return_router)
     application.include_router(spread_router)
     application.include_router(chain_router)
     application.include_router(premium_router)

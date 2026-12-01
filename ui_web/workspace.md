@@ -26,6 +26,7 @@ An online descriptor may be shown as discoverable after its online read consumer
 | `/research/v2` | Research overview |
 | `/research/v2/futures-basis` | Futures Basis Study |
 | `/research/v2/futures-basis/annualized-basis-distribution` | Annualized Basis Distribution Case |
+| `/research/v2/futures-basis/conditional-forward-return` | Basis Conditional Forward Return & Attribution Case |
 | `/backtesting` | Backtesting Overview |
 | `/backtesting/futures-roll-long?run_id=<opaque>` | Futures Roll Long; query identity restores the immutable server Run |
 
