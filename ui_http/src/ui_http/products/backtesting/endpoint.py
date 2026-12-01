@@ -20,6 +20,7 @@ from market_backtesting.cases.futures_roll_long import (
     OnlineRunStatus,
     validate_futures_roll_request,
 )
+from ui_http.auth import UserIdentity
 
 from .runtime import application
 from .schemas import (
@@ -220,6 +221,15 @@ def status_value(status: OnlineRunStatus) -> dict[str, Any]:
     return value
 
 
+def owner_scope(request: Request) -> str:
+    if getattr(request.state, "local_access_granted", False) is True:
+        return "local-workspace"
+    user: UserIdentity | None = getattr(request.state, "auth_user", None)
+    if user is None:
+        raise TransportError("internal_error")
+    return user.id
+
+
 @router.post(
     "/preflight",
     operation_id="preflight_futures_roll_backtest",
@@ -229,9 +239,10 @@ def status_value(status: OnlineRunStatus) -> dict[str, Any]:
 )
 async def preflight(request: Request) -> Response:
     body = await parse_request(request)
+    owner = owner_scope(request)
 
     def assess() -> Response:
-        result = application(request.app).preflight(body, request.state.auth_user.id)
+        result = application(request.app).preflight(body, owner)
         return serialize(
             FuturesRollPreflight, {**asdict(result), "ready": result.ready}, MAX_STATUS_BYTES
         )
@@ -249,9 +260,10 @@ async def preflight(request: Request) -> Response:
 )
 async def submit(request: Request) -> Response:
     body = await parse_request(request)
+    owner = owner_scope(request)
 
     def admit() -> Response:
-        accepted = application(request.app).submit(body, request.state.auth_user.id)
+        accepted = application(request.app).submit(body, owner)
         value = {
             key: item
             for key, item in asdict(accepted).items()
@@ -269,7 +281,8 @@ async def submit(request: Request) -> Response:
     responses=responses(*READ_ERRORS),
 )
 def get_run(run_id: str, request: Request) -> Response:
-    result = application(request.app).get_status(run_id, request.state.auth_user.id)
+    owner = owner_scope(request)
+    result = application(request.app).get_status(run_id, owner)
     return serialize(FuturesRollRun, status_value(result), MAX_STATUS_BYTES)
 
 
@@ -280,8 +293,8 @@ def get_run(run_id: str, request: Request) -> Response:
     responses=responses(*READ_ERRORS, "result_not_ready", "response_too_large", "read_busy"),
 )
 def get_result(run_id: str, request: Request) -> Response:
+    owner = owner_scope(request)
     app = application(request.app)
-    owner = request.state.auth_user.id
     state = app.get_status(run_id, owner)
     if state.status != "COMPLETED":
         raise FuturesRollOnlineError("result_not_ready")
