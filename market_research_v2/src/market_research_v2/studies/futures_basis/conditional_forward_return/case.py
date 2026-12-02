@@ -10,6 +10,7 @@ from data_lake.datasets.tushare_equity_index_futures import FuturesDailyRow
 from data_lake.datasets.tushare_index_daily import IndexDailyRow
 
 from . import data
+from .distribution import project_distribution, validate_chart
 from .models import (
     ANNUALIZATION_DAYS,
     MAX_HORIZON,
@@ -237,6 +238,7 @@ def _excess(conditional: Group, benchmark: Group) -> tuple[Returns | None, Exces
 def execute(request: ForwardReturnRequest) -> ForwardReturnResult:
     execution = data.today()
     condition = _validate(request, execution)
+    chart = validate_chart(request.chart)
     market = data.MarketData()
     dates = market.dates(
         request.start_date or data.LISTING[request.product],
@@ -296,4 +298,5 @@ def execute(request: ForwardReturnRequest) -> ForwardReturnResult:
         tuple(trace),
         dict(SERIES_UNITS),
         {series: f"{unit}_squared" for series, unit in SERIES_UNITS.items()},
+        distribution=project_distribution(trace, chart) if chart is not None else None,
     )

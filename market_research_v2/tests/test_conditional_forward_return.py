@@ -316,3 +316,137 @@ def test_metadata_is_read_only_and_end_defaults_to_proved_upper_bound(market):
     market.calls.clear()
     assert research.get_metadata().calendar_status == "coverage_insufficient"
     assert len(market.calls) == 1 and market.calls[0][0] == "export"
+
+
+@pytest.fixture
+def distribution_market(market):
+    market.futures = [
+        row("IM2406.CFX", FRIDAY, 100),
+        row("IM2407.CFX", FRIDAY, 110),
+        row("IM2408.CFX", FRIDAY, 105, expiry=date(2024, 6, 10)),
+        row("IM2406.CFX", TUESDAY, 100),
+        row("IM2407.CFX", TUESDAY, 99),
+    ]
+    market.index = [index(FRIDAY), index(TUESDAY)]
+    return replace(REQUEST, basis_upper_pp=0)
+
+
+@pytest.mark.parametrize("chart", [
+    research.ChartConfig("histogram"),
+    research.ChartConfig("histogram", bin_width_pp=2),
+    research.ChartConfig("kde"),
+    research.ChartConfig("kde", bandwidth_pp=2),
+])
+def test_distribution_uses_existing_trace_and_preserves_study(distribution_market, chart):
+    request = distribution_market
+    baseline = research.execute(request)
+    result = research.execute(replace(request, chart=chart))
+    assert baseline.distribution is None
+    assert replace(result, distribution=None) == baseline
+    projection = result.distribution
+    assert projection.chart_mode == chart.chart_mode
+    groups = projection.dimensions
+    for chart in (groups.futures_return, groups.basis_contribution, groups.index_contribution):
+        assert chart.conditional.status == chart.benchmark.status == "ok"
+        if projection.chart_mode == "histogram":
+            assert chart.bin_index_by_trace[-1] is None
+            assert all(index is not None for index in chart.bin_index_by_trace[:2])
+            assert sum(item.count for item in chart.benchmark.histogram) == 2
+            assert sum(item.count for item in chart.conditional.histogram) == 1
+            assert sum(item.frequency for item in chart.benchmark.histogram) == 1
+            assert sum(item.frequency for item in chart.conditional.histogram) == 1
+        else:
+            assert len(chart.kde_grid) == len(chart.conditional.kde_density) == 513
+            assert len(chart.benchmark.kde_density) == 513
+            assert min(chart.benchmark.kde_density) >= 0
+            assert chart.bin_index_by_trace is None
+
+
+@pytest.mark.parametrize(("chart", "field"), [
+    (research.ChartConfig("histogram", bin_width_pp=0), "bin_width_pp"),
+    (research.ChartConfig("histogram", bin_width_pp=True), "bin_width_pp"),
+    (research.ChartConfig("kde", bandwidth_pp=None), "bandwidth_pp"),
+    (research.ChartConfig("kde", bandwidth_pp=5e-324), "bandwidth_pp"),
+    (research.ChartConfig("kde", bandwidth_pp=10**400), "bandwidth_pp"),
+    (research.ChartConfig("kde", bin_width_pp=1), "bin_width_pp"),
+])
+def test_invalid_chart_precedes_data(market, chart, field):
+    with pytest.raises(research.ForwardReturnError) as raised:
+        research.execute(replace(REQUEST, chart=chart))
+    assert raised.value.param == field
+    assert not market.calls
+
+
+def test_chart_local_failures_and_empty_groups(distribution_market, monkeypatch):
+    from market_research_v2.studies.futures_basis.conditional_forward_return import distribution
+
+    request = distribution_market
+    baseline = research.execute(request)
+    original = distribution.compute
+    calls = []
+
+    def compute(sample, spec):
+        calls.append(spec)
+        if len(calls) == 2:
+            raise CalculationFailure(spec.method, "internal diagnostic")
+        return original(sample, spec)
+
+    monkeypatch.setattr(distribution, "compute", compute)
+    assert research.execute(request) == baseline
+    assert calls == []
+    result = research.execute(replace(request, chart=research.ChartConfig("kde")))
+    assert replace(result, distribution=None) == baseline
+    dimensions = result.distribution.dimensions
+    assert dimensions.futures_return.conditional.status == "ok"
+    assert dimensions.futures_return.benchmark.status == "chart_failed"
+    assert dimensions.futures_return.benchmark.kde_density is None
+    assert "internal diagnostic" not in dimensions.futures_return.benchmark.failure.detail
+    assert dimensions.basis_contribution.benchmark.status == "ok"
+
+    result = research.execute(replace(
+        request, basis_lower_pp=-999, basis_upper_pp=-900,
+        chart=research.ChartConfig("histogram", bin_width_pp=0.001),
+    ))
+    dimensions = result.distribution.dimensions
+    assert dimensions.futures_return.conditional.status == "empty"
+    assert dimensions.futures_return.benchmark.status == "chart_failed"
+    assert dimensions.futures_return.bin_index_by_trace is None
+    assert dimensions.index_contribution.benchmark.status == "ok"
+    assert dimensions.index_contribution.bin_index_by_trace == (0, 0, None)
+
+
+def test_exact_shared_edges_and_kde_budget(distribution_market, monkeypatch):
+    from market_research_v2.studies.futures_basis._distribution import bin_indices, histogram_edges
+    from market_research_v2.studies.futures_basis.conditional_forward_return import distribution
+
+    edges = histogram_edges(-0.5, 0.5, 0.25, 4)
+    assert edges == (-0.5, -0.25, 0.0, 0.25, 0.5)
+    assert bin_indices(edges + (0.5,), edges) == (0, 1, 2, 3, 3, 3)
+    request = distribution_market
+    baseline = research.execute(request)
+    trace = [baseline.trace[0]] * 50_000
+
+    def check_budget(sample, spec):
+        assert len(sample.values) == 50_000
+        assert len(spec.grid) == 171
+        raise CalculationFailure(spec.method, "budget probe")
+
+    monkeypatch.setattr(distribution, "compute", check_budget)
+    chart = distribution.validate_chart(research.ChartConfig("kde"))
+    result = distribution.project_distribution(trace, chart)
+    assert len(result.dimensions.futures_return.kde_grid) == 171
+    assert result.dimensions.futures_return.benchmark.status == "chart_failed"
+
+
+def test_unrepresentable_kde_grid_preserves_core(distribution_market, market):
+    market.futures[3] = replace(market.futures[3], close=112.5)
+    market.futures[4] = replace(market.futures[4], close=123.75)
+    request = distribution_market
+    baseline = research.execute(request)
+    chart = research.ChartConfig("kde", bandwidth_pp=1e-310)
+    result = research.execute(replace(request, chart=chart))
+    assert replace(result, distribution=None) == baseline
+    dimensions = result.distribution.dimensions
+    assert dimensions.futures_return.kde_grid is None
+    assert not dimensions.futures_return.kde_resolution_limited
+    assert dimensions.futures_return.conditional.status == "chart_failed"

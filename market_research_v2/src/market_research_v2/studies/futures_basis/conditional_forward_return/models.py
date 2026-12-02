@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import date
+from enum import Enum
 from typing import Literal
 
 type Product = Literal["IF", "IH", "IC", "IM"]
@@ -36,9 +37,29 @@ type ExcessReason = Literal[
 ]
 type StatisticsMethod = Literal["mean", "population_variance", "quantile"]
 
+type ChartMode = Literal["histogram", "kde"]
+
+DEFAULT_CHART_MODE: ChartMode = "histogram"
+DEFAULT_BIN_WIDTH_PP = 1.0
+DEFAULT_BANDWIDTH_PP = 1.0
+MAX_HISTOGRAM_BINS = 1_000
+MAX_TOTAL_HISTOGRAM_BINS = 3_000
+MAX_KDE_GRID_POINTS = 513
+MAX_KDE_CONTRIBUTIONS = 51_300_000
 MAX_SAMPLES = 50_000
 MAX_HORIZON = 250
 ANNUALIZATION_DAYS = 365
+
+
+class MissingChartParameter(Enum):
+    OMITTED = "omitted"
+
+
+@dataclass(frozen=True)
+class ChartConfig:
+    chart_mode: ChartMode
+    bin_width_pp: float | MissingChartParameter = MissingChartParameter.OMITTED
+    bandwidth_pp: float | MissingChartParameter = MissingChartParameter.OMITTED
 
 
 @dataclass(frozen=True)
@@ -51,6 +72,7 @@ class ForwardReturnRequest:
     end_date: date | None = None
     min_dte: int | None = None
     max_dte: int | None = None
+    chart: ChartConfig | None = None
 
 
 @dataclass(frozen=True)
@@ -116,6 +138,14 @@ class ForwardReturnMetadata:
     default_end_date: Literal["observation_upper_bound"] = "observation_upper_bound"
     basis_bounds_inclusive: bool = True
     dte_bounds_inclusive: bool = True
+    chart_modes: tuple[ChartMode, ...] = ("histogram", "kde")
+    default_chart_mode: ChartMode = DEFAULT_CHART_MODE
+    default_bin_width_pp: float = DEFAULT_BIN_WIDTH_PP
+    default_bandwidth_pp: float = DEFAULT_BANDWIDTH_PP
+    max_histogram_bins_per_dimension: int = MAX_HISTOGRAM_BINS
+    max_total_histogram_bins: int = MAX_TOTAL_HISTOGRAM_BINS
+    max_kde_grid_points: int = MAX_KDE_GRID_POINTS
+    max_kde_contributions: int = MAX_KDE_CONTRIBUTIONS
 
 
 @dataclass(frozen=True)
@@ -218,6 +248,54 @@ class DteBounds:
 
 
 @dataclass(frozen=True)
+class HistogramBin:
+    count: int
+    frequency: float
+
+
+@dataclass(frozen=True)
+class ChartFailure:
+    kind: Literal["domain_unavailable", "calculation_failed"]
+    detail: str
+
+
+@dataclass(frozen=True)
+class ChartGroup:
+    status: Literal["ok", "empty", "chart_failed"]
+    histogram: tuple[HistogramBin, ...] | None = None
+    kde_density: tuple[float, ...] | None = None
+    failure: ChartFailure | None = None
+
+
+@dataclass(frozen=True)
+class DimensionDistribution:
+    conditional: ChartGroup
+    benchmark: ChartGroup
+    histogram_edges: tuple[float, ...] | None = None
+    kde_grid: tuple[float, ...] | None = None
+    bin_index_by_trace: tuple[int | None, ...] | None = None
+    kde_resolution_limited: bool = False
+
+
+@dataclass(frozen=True)
+class DistributionDimensions:
+    futures_return: DimensionDistribution
+    basis_contribution: DimensionDistribution
+    index_contribution: DimensionDistribution
+
+
+@dataclass(frozen=True)
+class ForwardDistribution:
+    chart_mode: ChartMode
+    dimensions: DistributionDimensions
+    bin_width_pp: float | None = None
+    bin_width_ratio: float | None = None
+    bandwidth_pp: float | None = None
+    bandwidth_ratio: float | None = None
+    density_unit: Literal["inverse_decimal_ratio"] | None = None
+
+
+@dataclass(frozen=True)
 class ForwardReturnResult:
     product: Product
     execution_date: date
@@ -244,3 +322,4 @@ class ForwardReturnResult:
     annualization_days: int = ANNUALIZATION_DAYS
     rate_unit: Literal["decimal_ratio"] = "decimal_ratio"
     horizon_unit: Literal["cffex_trading_day"] = "cffex_trading_day"
+    distribution: ForwardDistribution | None = None
