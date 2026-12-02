@@ -39,7 +39,7 @@ Context 文件使用 `.json`、`application/json;charset=utf-8`、UTF-8 无 BOM�
 ## 3. Current-result Lifecycle
 
 - 只有当前成功、已校验结果允许复制与导出。Idle、loading、error/failure 或 contract-invalid response 不得暴露上一笔结果作为当前查询的复制或导出内容。
-- 新 query 开始或当前结果按 feature lifecycle 退出时，旧结果与对应 copy source 同时退出 current-result 状态。MO 页面保留日期清空即退出的既有行为；显式提交的 Calendar Spread 修改或清空 draft 日期不改变已提交结果身份。较早请求不得覆盖较新请求的 loading、success 或 failure。
+- 新 query 开始或当前结果按 feature lifecycle 退出时，旧结果与对应 copy source 同时退出 current-result 状态。MO 页面保留日期清空即退出的既有行为。Calendar Spread 依其[日期联动契约](src/features/futures_calendar_spread/ARCHITECTURE.md#online-history-and-day-selection)。较早请求不得覆盖较新请求的 loading、success 或 failure。
 - 当前结果身份来自已返回的响应；输入控件是 request intent，不能替代 response identity。
 - Presentation state 只改变展示，不影响 Raw / Context JSON 和 CSV 内容。复制与导出不得发起新 HTTP 请求或触发 backend recomputation。
 

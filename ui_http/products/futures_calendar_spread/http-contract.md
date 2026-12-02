@@ -2,7 +2,7 @@
 
 Specializes [HTTP ownership](../../ARCHITECTURE.md). Business semantics and
 classified failures belong to the [DataSnapshot Product](../../../data_snapshot/src/data_snapshot/products/futures_calendar_spread/ARCHITECTURE.md).
-Both operations delegate to the Product's public Python application.
+All operations delegate to the Product's public Python application.
 
 ## Operation and request
 
@@ -17,6 +17,38 @@ fallback is published. GET accepts no request body.
 The GET adapter invokes only the Product facade's `query_daily_spreads`. It never
 imports DataLake or sibling internals, resolves Slots, calls Ensure, selects
 prices or calculates metrics.
+
+## 历史读接口
+
+WP2 发布 `GET /data/futures-calendar-spread/history`，operationId
+`query_futures_calendar_spread_history`。请求仅接受一个必填 `product_code`
+（IF/IH/IC/IM），沿用单日 GET 的参数与请求体校验。Web gateway 路径增加 `/api` 前缀。
+路由只调用 Product facade 的 `query_basis_history`，业务规则归属
+[History](../../../data_snapshot/src/data_snapshot/products/futures_calendar_spread/HISTORY.md)。
+
+HTTP 200 发布独立的历史 DTO。以下字段及嵌套对象字段均必填：
+
+| 字段 | Wire 值 |
+| --- | --- |
+| `product_code`, `underlying_index_code` | 规范品种和标的完整代码 |
+| `read_window` | 含 `start_date`, `end_date` 的闭区间 |
+| `coverage_status` | `complete` 或 `partial` |
+| `calendar_covered_ranges` | 共同验证的闭区间数组，元素与 `read_window` 同形，升序且互不相邻 |
+| `cffex_open_dates` | 共同验证区间内已证实的 CFFEX 开市日期，升序唯一 |
+| `selectable_trade_dates` | 至少有一条有效历史观测的日期，升序唯一 |
+| `series` | 按完整 `contract_code` 升序的合约曲线，每项包含 `contract_code` 和非空 `observations` |
+
+`observations` 元素包含 `trade_date`, `futures_close`, `underlying_close`,
+`dte_days`, `signed_spread`, `annualized_spread_ratio`。同曲线日期唯一且升序，
+必须属于 `cffex_open_dates`。日期以 ISO YYYY-MM-DD 发布，DTE 为正整数，两侧 Close、
+点差及年化比例均为原精度有限 JSON 数字，没有 null 或填充行。无观测时
+`series` 和 `selectable_trade_dates` 均为空数组。覆盖状态仍按 Product 结果投影。
+历史 DTO 无内部证据、缓存标识或逐日单日结果。
+
+认证、`Cache-Control: no-store`、安全错误 envelope 和本文件的 worker/response 上限
+适用于该 GET。非法请求、上游故障、契约缺陷和容量错误沿用对应分类的状态码和安全映射。
+合法缓存缺口属于 200 的覆盖状态，无需将其映射为单日的 409。WP2 将实际 DTO 和状态加入
+正式 OpenAPI，更新本 feature 的生成产物。单日请求、响应及静态 Bundle 的验证形状继续有效。
 
 ## Explicit execution POST
 
@@ -98,7 +130,7 @@ Historical adapter recognizes its own V1 application error. Each adapter passes
 only the known `category` and optional `reason_code` into the existing Calendar
 Spread HTTP projection. Historical owns the business classification
 `statistical_failure`. The shared projector retains the existing 422 mapping
-and shared error DTO on all three routes. Unknown error types, unknown categories
+and shared error DTO on the Calendar Spread routes. Unknown error types, unknown categories
 and invalid category/reason pairings produce the existing safe `internal_error`.
 Business evidence and exception causes stay private.
 
@@ -111,7 +143,7 @@ router and its dependencies.
 
 ## WP5 transport bounds and projection
 
-All Calendar Spread routes (Daily GET, Daily POST and Historical POST) share a
+All Calendar Spread routes, including the planned Daily Data historical GET, share a
 process-wide nonblocking capacity of two in-flight workers (across app instances). A worker holds capacity through business
 query, DTO validation and complete serialization, including client cancellation.
 Saturation returns 503 `transport_busy`; there is no waiting business queue.
