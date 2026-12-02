@@ -80,6 +80,91 @@
         ],
         "type": "string"
       },
+      "ChartFailure": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "domain_unavailable",
+              "calculation_failed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "detail"
+        ],
+        "title": "ChartFailure",
+        "type": "object"
+      },
+      "ChartGroup": {
+        "properties": {
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChartFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "histogram": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HistogramBin"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Histogram"
+          },
+          "kde_density": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kde Density"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "empty",
+              "chart_failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ChartGroup",
+        "type": "object"
+      },
+      "ChartMode": {
+        "enum": [
+          "histogram",
+          "kde"
+        ],
+        "type": "string"
+      },
       "Composition": {
         "properties": {
           "entry_count_by_year": {
@@ -169,6 +254,96 @@
         "title": "Coverage",
         "type": "object"
       },
+      "DimensionDistribution": {
+        "properties": {
+          "benchmark": {
+            "$ref": "#/components/schemas/ChartGroup"
+          },
+          "bin_index_by_trace": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bin Index By Trace"
+          },
+          "conditional": {
+            "$ref": "#/components/schemas/ChartGroup"
+          },
+          "histogram_edges": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Histogram Edges"
+          },
+          "kde_grid": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kde Grid"
+          },
+          "kde_resolution_limited": {
+            "default": false,
+            "title": "Kde Resolution Limited",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "conditional",
+          "benchmark"
+        ],
+        "title": "DimensionDistribution",
+        "type": "object"
+      },
+      "DistributionDimensions": {
+        "properties": {
+          "basis_contribution": {
+            "$ref": "#/components/schemas/DimensionDistribution"
+          },
+          "futures_return": {
+            "$ref": "#/components/schemas/DimensionDistribution"
+          },
+          "index_contribution": {
+            "$ref": "#/components/schemas/DimensionDistribution"
+          }
+        },
+        "required": [
+          "futures_return",
+          "basis_contribution",
+          "index_contribution"
+        ],
+        "title": "DistributionDimensions",
+        "type": "object"
+      },
       "DteBounds": {
         "properties": {
           "max_dte": {
@@ -244,6 +419,78 @@
         ],
         "type": "string"
       },
+      "ForwardDistribution": {
+        "properties": {
+          "bandwidth_pp": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bandwidth Pp"
+          },
+          "bandwidth_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bandwidth Ratio"
+          },
+          "bin_width_pp": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bin Width Pp"
+          },
+          "bin_width_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bin Width Ratio"
+          },
+          "chart_mode": {
+            "$ref": "#/components/schemas/ChartMode"
+          },
+          "density_unit": {
+            "anyOf": [
+              {
+                "const": "inverse_decimal_ratio",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Density Unit"
+          },
+          "dimensions": {
+            "$ref": "#/components/schemas/DistributionDimensions"
+          }
+        },
+        "required": [
+          "chart_mode",
+          "dimensions"
+        ],
+        "title": "ForwardDistribution",
+        "type": "object"
+      },
       "ForwardExclusion": {
         "enum": [
           "horizon_not_observable",
@@ -256,6 +503,11 @@
       "ForwardReturnBody": {
         "additionalProperties": false,
         "properties": {
+          "bandwidth_pp": {
+            "gt": 0,
+            "title": "Bandwidth Pp",
+            "type": "number"
+          },
           "basis_lower_pp": {
             "title": "Basis Lower Pp",
             "type": "number"
@@ -263,6 +515,15 @@
           "basis_upper_pp": {
             "title": "Basis Upper Pp",
             "type": "number"
+          },
+          "bin_width_pp": {
+            "gt": 0,
+            "title": "Bin Width Pp",
+            "type": "number"
+          },
+          "chart_mode": {
+            "$ref": "#/components/schemas/ChartMode",
+            "default": "histogram"
           },
           "end_date": {
             "anyOf": [
@@ -405,6 +666,31 @@
           "calendar_status": {
             "$ref": "#/components/schemas/CalendarStatus"
           },
+          "chart_modes": {
+            "default": [
+              "histogram",
+              "kde"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ChartMode"
+            },
+            "title": "Chart Modes",
+            "type": "array"
+          },
+          "default_bandwidth_pp": {
+            "default": 1.0,
+            "title": "Default Bandwidth Pp",
+            "type": "number"
+          },
+          "default_bin_width_pp": {
+            "default": 1.0,
+            "title": "Default Bin Width Pp",
+            "type": "number"
+          },
+          "default_chart_mode": {
+            "$ref": "#/components/schemas/ChartMode",
+            "default": "histogram"
+          },
           "default_end_date": {
             "const": "observation_upper_bound",
             "default": "observation_upper_bound",
@@ -441,9 +727,29 @@
             "title": "Max Forward Horizon",
             "type": "integer"
           },
+          "max_histogram_bins_per_dimension": {
+            "default": 1000,
+            "title": "Max Histogram Bins Per Dimension",
+            "type": "integer"
+          },
+          "max_kde_contributions": {
+            "default": 51300000,
+            "title": "Max Kde Contributions",
+            "type": "integer"
+          },
+          "max_kde_grid_points": {
+            "default": 513,
+            "title": "Max Kde Grid Points",
+            "type": "integer"
+          },
           "max_samples": {
             "default": 50000,
             "title": "Max Samples",
+            "type": "integer"
+          },
+          "max_total_histogram_bins": {
+            "default": 3000,
+            "title": "Max Total Histogram Bins",
             "type": "integer"
           },
           "min_dte": {
@@ -494,7 +800,7 @@
         "title": "ForwardReturnMetadata",
         "type": "object"
       },
-      "ForwardReturnResult": {
+      "ForwardReturnResponse": {
         "properties": {
           "admissible_count": {
             "title": "Admissible Count",
@@ -524,6 +830,9 @@
           },
           "coverage": {
             "$ref": "#/components/schemas/Coverage"
+          },
+          "distribution": {
+            "$ref": "#/components/schemas/ForwardDistribution"
           },
           "dte_bounds": {
             "$ref": "#/components/schemas/DteBounds"
@@ -659,9 +968,10 @@
           "unavailable_reason",
           "trace",
           "series_units",
-          "variance_units"
+          "variance_units",
+          "distribution"
         ],
-        "title": "ForwardReturnResult",
+        "title": "ForwardReturnResponse",
         "type": "object"
       },
       "Group": {
@@ -782,6 +1092,24 @@
           "statistics_failure"
         ],
         "title": "Group",
+        "type": "object"
+      },
+      "HistogramBin": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "frequency": {
+            "title": "Frequency",
+            "type": "number"
+          }
+        },
+        "required": [
+          "count",
+          "frequency"
+        ],
+        "title": "HistogramBin",
         "type": "object"
       },
       "Product": {
@@ -1236,7 +1564,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForwardReturnResult"
+                  "$ref": "#/components/schemas/ForwardReturnResponse"
                 }
               }
             },

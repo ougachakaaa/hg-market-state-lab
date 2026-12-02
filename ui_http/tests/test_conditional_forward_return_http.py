@@ -41,6 +41,13 @@ def test_metadata_is_protected_and_projects_defaults(client, monkeypatch):
     meta = reply.json()
     assert meta["default_product"] == "IM" and meta["observation_upper_bound"] == "2024-06-07"
     assert meta["max_forward_horizon"] == 250
+    assert meta["chart_modes"] == ["histogram", "kde"]
+    assert meta["default_chart_mode"] == "histogram"
+    assert meta["default_bin_width_pp"] == meta["default_bandwidth_pp"] == 1
+    assert meta["max_histogram_bins_per_dimension"] == 1000
+    assert meta["max_total_histogram_bins"] == 3000
+    assert meta["max_kde_contributions"] == 51_300_000
+    assert meta["max_kde_grid_points"] == 513
     blocked = client.post(endpoint.PATH, json=BODY, headers={"Origin": "https://other.example"})
     assert blocked.status_code == 403
     schema = create_app().openapi()["paths"]
@@ -72,11 +79,22 @@ def test_execute_maps_parameters_and_serializes_empty_groups(client, monkeypatch
     )
     assert result.status_code == 200
     assert result.headers["Cache-Control"] == "no-store"
-    assert received == [endpoint.ForwardReturnRequest(-20, -15, 5, "IC", DAY, DAY, 3, 15)]
+    assert received == [
+        endpoint.ForwardReturnRequest(
+            -20, -15, 5, "IC", DAY, DAY, 3, 15, endpoint.ChartConfig("histogram")
+        )
+    ]
     body = result.json()
     assert body["conditional"]["status"] == body["benchmark"]["status"] == "empty"
     assert body["conditional"]["statistics"] is None and body["trace"] == []
     assert body["unavailable_reason"] == "conditional_empty"
+    assert body["distribution"]["chart_mode"] == "histogram"
+    assert body["distribution"]["bin_width_pp"] == 1
+    dimensions = body["distribution"]["dimensions"]
+    assert set(dimensions) == {"futures_return", "basis_contribution", "index_contribution"}
+    for dimension in dimensions.values():
+        assert dimension["histogram_edges"] is dimension["bin_index_by_trace"] is None
+        assert dimension["conditional"]["status"] == dimension["benchmark"]["status"] == "empty"
 
 
 @pytest.mark.parametrize(
@@ -88,6 +106,16 @@ def test_execute_maps_parameters_and_serializes_empty_groups(client, monkeypatch
         ({"start_date": "2024-06-09T00:00:00"}, "start_date"),
         ({"min_dte": "8"}, "min_dte"),
         ({"combinations": []}, None),
+        ({"chart_mode": None}, "chart_mode"),
+        ({"chart_mode": "scatter"}, "chart_mode"),
+        ({"bin_width_pp": None}, "bin_width_pp"),
+        ({"bin_width_pp": "1"}, "bin_width_pp"),
+        ({"bin_width_pp": False}, "bin_width_pp"),
+        ({"bin_width_pp": 0}, "bin_width_pp"),
+        ({"bin_width_pp": 10**400}, "bin_width_pp"),
+        ({"chart_mode": "kde", "bandwidth_pp": None}, "bandwidth_pp"),
+        ({"chart_mode": "kde", "bandwidth_pp": -1}, "bandwidth_pp"),
+        ({"chart_mode": "kde", "bandwidth_pp": 5e-324}, "bandwidth_pp"),
     ],
 )
 def test_rejects_invalid_transport(client, monkeypatch, override, parameter):
@@ -159,15 +187,11 @@ def test_execute_keeps_retained_and_excluded_trace_in_the_same_response(client, 
         lambda *args: {friday: SimpleNamespace(close=100), tuesday: SimpleNamespace(close=104)},
     )
 
-    result = client.post(
-        endpoint.PATH,
-        json={
-            **BODY,
-            "forward_horizon": 1,
-            "start_date": friday.isoformat(),
-            "end_date": friday.isoformat(),
-        },
-    )
+    request = {
+        **BODY, "forward_horizon": 1,
+        "start_date": friday.isoformat(), "end_date": friday.isoformat(),
+    }
+    result = client.post(endpoint.PATH, json=request)
     assert result.status_code == 200
     body = result.json()
     valid, excluded = body["trace"]
@@ -179,3 +203,46 @@ def test_execute_keeps_retained_and_excluded_trace_in_the_same_response(client, 
     assert excluded["returns"] is None and excluded["forward_status"] == "terminal_beyond_lifecycle"
     assert body["benchmark"]["forward_exclusions"]["terminal_beyond_lifecycle"] == 1
     assert body["conditional"]["statistics"]["futures_return"]["median"] == pytest.approx(5 / 99)
+    histogram = body.pop("distribution")["dimensions"]["futures_return"]
+    assert histogram["bin_index_by_trace"] == [0, None]
+    assert histogram["conditional"]["histogram"] == [{"count": 1, "frequency": 1.0}]
+
+    result = client.post(endpoint.PATH, json={**request, "chart_mode": "kde", "bandwidth_pp": 2})
+    assert result.status_code == 200
+    kde_body = result.json()
+    kde = kde_body.pop("distribution")
+    assert kde_body == body
+    assert kde["bandwidth_pp"] == 2 and kde["density_unit"] == "inverse_decimal_ratio"
+    assert len(kde["dimensions"]["futures_return"]["conditional"]["kde_density"]) == 513
+
+    result = client.post(
+        endpoint.PATH, json={**request, "chart_mode": "kde", "bandwidth_pp": 1e-310}
+    )
+    assert result.status_code == 200
+    failed = result.json()
+    futures_chart = failed.pop("distribution")["dimensions"]["futures_return"]
+    assert futures_chart["benchmark"]["status"] == "chart_failed"
+    assert failed == body
+
+
+@pytest.mark.parametrize(("override", "field"), [
+    ({"chart_mode": "kde", "bin_width_pp": 1}, "bin_width_pp"),
+    ({"bandwidth_pp": 1}, "bandwidth_pp"),
+])
+def test_inactive_chart_parameter_rejected_before_market_read(client, monkeypatch, override, field):
+    monkeypatch.setattr(data, "MarketData", lambda: pytest.fail("unexpected market read"))
+    result = client.post(endpoint.PATH, json={**BODY, **override})
+    assert result.status_code == 400
+    assert result.json()["error"]["param"] == field
+
+
+@pytest.mark.parametrize("number", ["1e999", "NaN", "Infinity", "-Infinity"])
+def test_non_finite_chart_parameter_rejected(client, monkeypatch, number):
+    monkeypatch.setattr(endpoint, "execute", lambda request: pytest.fail("unexpected execute"))
+    result = client.post(
+        endpoint.PATH, content='{"basis_lower_pp":-20,"basis_upper_pp":-15,'
+        '"forward_horizon":5,"bin_width_pp":' + number + '}',
+        headers={"Content-Type": "application/json"},
+    )
+    assert result.status_code == 400
+    assert result.json()["error"]["param"] == "bin_width_pp"

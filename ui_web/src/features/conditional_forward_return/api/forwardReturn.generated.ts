@@ -74,6 +74,31 @@ export interface components {
         };
         /** @enum {string} */
         CalendarStatus: "available" | "coverage_insufficient" | "upstream_unavailable";
+        /** ChartFailure */
+        ChartFailure: {
+            /** Detail */
+            detail: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "domain_unavailable" | "calculation_failed";
+        };
+        /** ChartGroup */
+        ChartGroup: {
+            failure?: components["schemas"]["ChartFailure"] | null;
+            /** Histogram */
+            histogram?: components["schemas"]["HistogramBin"][] | null;
+            /** Kde Density */
+            kde_density?: number[] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "empty" | "chart_failed";
+        };
+        /** @enum {string} */
+        ChartMode: "histogram" | "kde";
         /** Composition */
         Composition: {
             /** Entry Count By Year */
@@ -108,6 +133,28 @@ export interface components {
              */
             index: components["schemas"]["WindowCoverage"];
         };
+        /** DimensionDistribution */
+        DimensionDistribution: {
+            benchmark: components["schemas"]["ChartGroup"];
+            /** Bin Index By Trace */
+            bin_index_by_trace?: (number | null)[] | null;
+            conditional: components["schemas"]["ChartGroup"];
+            /** Histogram Edges */
+            histogram_edges?: number[] | null;
+            /** Kde Grid */
+            kde_grid?: number[] | null;
+            /**
+             * Kde Resolution Limited
+             * @default false
+             */
+            kde_resolution_limited: boolean;
+        };
+        /** DistributionDimensions */
+        DistributionDimensions: {
+            basis_contribution: components["schemas"]["DimensionDistribution"];
+            futures_return: components["schemas"]["DimensionDistribution"];
+            index_contribution: components["schemas"]["DimensionDistribution"];
+        };
         /** DteBounds */
         DteBounds: {
             /** Max Dte */
@@ -122,14 +169,35 @@ export interface components {
         ExcessReason: "conditional_empty" | "conditional_statistics_failed" | "benchmark_empty" | "benchmark_statistics_failed";
         /** @enum {string} */
         Failure: "invalid_request" | "resource_limit_exceeded" | "coverage_insufficient" | "upstream_unavailable" | "calculation_failed";
+        /** ForwardDistribution */
+        ForwardDistribution: {
+            /** Bandwidth Pp */
+            bandwidth_pp?: number | null;
+            /** Bandwidth Ratio */
+            bandwidth_ratio?: number | null;
+            /** Bin Width Pp */
+            bin_width_pp?: number | null;
+            /** Bin Width Ratio */
+            bin_width_ratio?: number | null;
+            chart_mode: components["schemas"]["ChartMode"];
+            /** Density Unit */
+            density_unit?: "inverse_decimal_ratio" | null;
+            dimensions: components["schemas"]["DistributionDimensions"];
+        };
         /** @enum {string} */
         ForwardExclusion: "horizon_not_observable" | "terminal_beyond_lifecycle" | "invalid_terminal_price" | "terminal_index_unavailable";
         /** ForwardReturnBody */
         ForwardReturnBody: {
+            /** Bandwidth Pp */
+            bandwidth_pp?: number;
             /** Basis Lower Pp */
             basis_lower_pp: number;
             /** Basis Upper Pp */
             basis_upper_pp: number;
+            /** Bin Width Pp */
+            bin_width_pp?: number;
+            /** @default histogram */
+            chart_mode: components["schemas"]["ChartMode"];
             end_date?: components["schemas"]["WireDate"] | null;
             /** Forward Horizon */
             forward_horizon: number;
@@ -169,6 +237,26 @@ export interface components {
             beijing_current_date: string;
             calendar_status: components["schemas"]["CalendarStatus"];
             /**
+             * Chart Modes
+             * @default [
+             *       "histogram",
+             *       "kde"
+             *     ]
+             */
+            chart_modes: components["schemas"]["ChartMode"][];
+            /**
+             * Default Bandwidth Pp
+             * @default 1
+             */
+            default_bandwidth_pp: number;
+            /**
+             * Default Bin Width Pp
+             * @default 1
+             */
+            default_bin_width_pp: number;
+            /** @default histogram */
+            default_chart_mode: components["schemas"]["ChartMode"];
+            /**
              * Default End Date
              * @default observation_upper_bound
              * @constant
@@ -196,10 +284,30 @@ export interface components {
              */
             max_forward_horizon: number;
             /**
+             * Max Histogram Bins Per Dimension
+             * @default 1000
+             */
+            max_histogram_bins_per_dimension: number;
+            /**
+             * Max Kde Contributions
+             * @default 51300000
+             */
+            max_kde_contributions: number;
+            /**
+             * Max Kde Grid Points
+             * @default 513
+             */
+            max_kde_grid_points: number;
+            /**
              * Max Samples
              * @default 50000
              */
             max_samples: number;
+            /**
+             * Max Total Histogram Bins
+             * @default 3000
+             */
+            max_total_histogram_bins: number;
             /**
              * Min Dte
              * @default 0
@@ -221,8 +329,8 @@ export interface components {
              */
             traversable_dimensions: ("basis_range" | "forward_horizon")[];
         };
-        /** ForwardReturnResult */
-        ForwardReturnResult: {
+        /** ForwardReturnResponse */
+        ForwardReturnResponse: {
             /** Admissible Count */
             admissible_count: number;
             /**
@@ -238,6 +346,7 @@ export interface components {
             cffex_open_date_count: number;
             conditional: components["schemas"]["Group"];
             coverage: components["schemas"]["Coverage"];
+            distribution: components["schemas"]["ForwardDistribution"];
             dte_bounds: components["schemas"]["DteBounds"];
             /** Dte Excluded Count */
             dte_excluded_count: number;
@@ -315,6 +424,13 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "empty" | "statistics_failed";
+        };
+        /** HistogramBin */
+        HistogramBin: {
+            /** Count */
+            count: number;
+            /** Frequency */
+            frequency: number;
         };
         /** @enum {string} */
         Product: "IF" | "IH" | "IC" | "IM";
@@ -480,7 +596,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ForwardReturnResult"];
+                    "application/json": components["schemas"]["ForwardReturnResponse"];
                 };
             };
             /** @description Bad Request */
