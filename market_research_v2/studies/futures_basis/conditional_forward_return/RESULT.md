@@ -10,7 +10,7 @@
 - 解析后的 `entry_window`、`observation_upper_bound`（本次未证明观测上界时为 null）、`required_observation_window`（行情请求窗口，见 [Data](DATA.md)）与 `forward_horizon`。
 - 实际适用的 `basis_condition`（`lower_pp`、`upper_pp`、`lower_ratio`、`upper_ratio`）与 `dte_bounds`（缺省方向为 null）。
 - `coverage`：`calendar`、`futures`、`index` 三段窗口计数与完整标志，指数项带 `index_code`。
-- 共享介入诊断，以及 `conditional`、`benchmark`、`excess`、`trace`。
+- 共享介入诊断，以及 `conditional`、`benchmark`、`excess`、`trace`。请求图表时另带 `distribution` 投影。
 
 ## 共享介入诊断
 
@@ -50,7 +50,7 @@
 - `mean`、`median`、`variance`、`standard_deviation`、`min`、`max`、`p5`、`p25`、`p75`、`p95`、`positive_ratio`。
 - 每个序列在同一组内来自完全相同的有效远期样本集合与提交顺序，因此与 `sample_count` 一致。
 - `variance` 是 population variance，单位是序列 unit 的平方；`standard_deviation` 使用序列 unit。
-- 金额与比率一律为初始期货名义本金（`index_return` 除外，其分母为初始指数收盘价），以 decimal ratio 返回；展示换算为百分点。结果不提供贡献份额字段。
+- 收益量以 decimal ratio 返回。综合收益与两侧归因以初始期货名义本金为分母，`index_return` 以初始指数收盘价为分母，`positive_ratio` 是占本组有效样本数的比例。[展示契约](VISUALIZATION.md#描述性统计与样本信息) 定义统计对照的显示单位。
 
 ## 增量结果
 
@@ -58,7 +58,14 @@
 
 - `excess_mean(futures_return)` 必须等于 `excess_mean(basis_contribution) + excess_mean(index_contribution)`，容差绝对 `1e-12`；不满足时整个执行按 `calculation_failed` 失败。
 - `index_return` 的增量只是描述性差异，不进入上述对账，也不得展示为归因来源。
-- 不定义 Median、分位数或 Positive Ratio 的组间增量。
+- `excess` 只发布均值增量。中位数、分位数等标量可用于 [展示层描述性比较](VISUALIZATION.md#描述性统计与样本信息)，其差值不进入归因对账。
+
+## 收益分布投影
+
+- `distribution` 携带实际模式及对应箱宽或带宽（百分点与 decimal ratio），以及按 `futures_return`、`basis_contribution`、`index_contribution` 键控的三份图表。各图按 [Computation](COMPUTATION.md#可选收益分布投影) 返回两组共用的 `histogram_edges` 或 `kde_grid`。KDE 发布 `density_unit = inverse_decimal_ratio` 和各维 `kde_resolution_limited`。
+- 各图按 `conditional`、`benchmark` 发布组状态。`ok` 的 Histogram 对每对相邻边界发布一个箱的 `count` 和 `frequency`，含实际零频箱。逐箱计数之和等于本组有效样本数。KDE 发布与网格逐点对应的有限非负密度。`empty` 表示本组有效样本数为零。`chart_failed` 表示非空组的域构造、方法调用或图表载荷验证失败，附失败类别与安全说明。两种不可用状态均返回 null 组载荷。全空或共享域构造失败时共享域为 null，KDE 分辨率提示为 false。
+- 共享域失败时，本维各非空组标为 `chart_failed`，空组仍为 `empty`。域构造成功后，单组失败只影响该组。图表状态与描述统计状态独立，两者均从相同有效样本读取。图表失败保留其他图表、组统计、excess 和 trace。
+- Histogram 每维至少一组成功时返回 `bin_index_by_trace`，按同响应 trace 的顺序一一对齐。有效行带从零开始的箱索引，被排除行对应 null。按组成员和索引复核各成功组的逐箱计数。没有成功组时该数组为 null。KDE 网格点无样本身份。
 
 ## 样本追溯
 

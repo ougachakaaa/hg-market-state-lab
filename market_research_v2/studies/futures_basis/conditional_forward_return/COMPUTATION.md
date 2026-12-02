@@ -108,11 +108,22 @@ excess_mean(futures_return) = excess_mean(basis_contribution) + excess_mean(inde
 
   容差为绝对 `1e-12`。该恒等式来自样本层恒等与等权均值，不来自对统计结果的再拼接。
 - 只定义均值增量。Median、分位数与 Positive Ratio 的组间差异不是可加增量，不构成 Attribution 对账，也不得被展示为归因结论。
-- 归因一律以初始期货名义本金的收益百分点表达：数值以 decimal ratio 计算，展示乘以 100。V1 不提供「Basis 占总收益比例」或任何贡献份额口径。
+- 归因均值和增量以初始期货名义本金为分母，以 decimal ratio 计算。[展示契约](VISUALIZATION.md#attribution-展示) 定义各列的显示单位。
 
 ## 共享计算与确定性
 
 一次执行可以也只应准备一次行情与有效观察，把候选、准入、DTE 作用域、Basis 判定、终点观察和收益计算共享给条件组与基准组，避免机械重复计算。物理执行优化不得改变样本集合、参数语义、样本顺序或最终统计结果；条件组统计必须与「同样参数下独立执行」的结果一致。Case 不在请求之间缓存结果，不持久化 Research Run，也不复用上一次执行的中间状态。
+
+## 可选收益分布投影
+
+Python Execute 可附带一份独立的图表配置，省略时交付完整研究结果，跳过图表计算。图表配置不参与研究参数校验后的样本筛选，也不属于可遍历维度。在线单组研究由 [HTTP](../../../../ui_http/products/conditional_forward_return/http-contract.md) 默认请求 Histogram。Metadata 发布支持的模式、默认值和图表预算。
+
+- `chart_mode` 取 `histogram` 或 `kde`。仅接受当前模式对应的 `bin_width_pp` 或 `bandwidth_pp`，各自默认 1 个百分点。三维共用该设置，分别构造自己的统计范围。两项参数都要求严格数值类型、有限且除以 100 后仍有限且大于零。非法配置在访问 DataLake 前按 `invalid_request` 处理。
+- 分别读取有效远期样本的 `futures_return`、`basis_contribution`、`index_contribution`。每维以基准组的有效样本极值定域，条件组是其子集。每组向公共 Statistics API 提交自己的完整等权样本，沿用描述统计的样本顺序。图表坐标单位为 `decimal_ratio`，三个维度的分母均为初始期货名义本金。综合收益分布直接用该维逐样本值计算。
+- **Histogram** 复用 [Annualized Basis Distribution](../annualized_basis_distribution/COMPUTATION.md) 的零对齐规则。以精确比值将最小值向下、最大值向上取到箱宽整数倍，至少构造一箱。分配前检查每维最多 1,000 箱、三维最多 3,000 个共享箱。边界转换为 binary64 后必须有限、严格递增并覆盖全部样本。通过 [IntervalCount](../../../../market_statistics/INTERVAL_COUNT.md) 计算各组计数和以各组有效样本数为分母的频率，验证箱外计数为零。箱归属左闭右开，最后一箱包含右端点。
+- **KDE** 使用 [Gaussian KDE](../../../../market_statistics/GAUSSIAN_KDE.md) 的固定绝对带宽。以各维有效极值向两端各扩展四倍带宽，生成含首末点的等距网格。设两组有效样本数为 `N_b` 与 `N_c`，同一个条件样本在两组计算中各计一次。只在 `N_b > 0` 时构造网格，三个维度采用相同点数 `min(513, floor(51_300_000 / (3 × (N_b + N_c))))`。由此沿用第一个 Study 的核贡献总预算，满额时每维 171 点。空组跳过估计。精确构造后校验 binary64 网格有限、严格递增且覆盖样本。名义步长超过半个带宽时仍交付密度，并标记分辨率受限。保持公共方法的原始密度单位及归一化。
+
+在 Futures Basis Study 内复用边界、网格和精确箱归属的纯数值逻辑。各 Case 传入自己的容量约束与网格点数，负责映射失败并组装业务载荷。Annualized Basis Distribution 保持现有行为与 513 点网格。Statistics 的公开方法及职责保持现有契约。图表任一维度超过箱数预算、共享域不可表示或组计算失败，按 [Result](RESULT.md#收益分布投影) 交付局部状态，继续交付已完成的研究结果。
 
 ## 资源上限
 
