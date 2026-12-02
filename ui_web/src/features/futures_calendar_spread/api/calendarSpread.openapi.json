@@ -73,6 +73,172 @@
         "title": "AuthErrorResponse",
         "type": "object"
       },
+      "BasisHistoryObservation": {
+        "additionalProperties": false,
+        "properties": {
+          "annualized_spread_ratio": {
+            "title": "Annualized Spread Ratio",
+            "type": "number"
+          },
+          "dte_days": {
+            "exclusiveMinimum": 0.0,
+            "title": "Dte Days",
+            "type": "integer"
+          },
+          "futures_close": {
+            "exclusiveMinimum": 0.0,
+            "title": "Futures Close",
+            "type": "number"
+          },
+          "signed_spread": {
+            "title": "Signed Spread",
+            "type": "number"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          },
+          "underlying_close": {
+            "exclusiveMinimum": 0.0,
+            "title": "Underlying Close",
+            "type": "number"
+          }
+        },
+        "required": [
+          "trade_date",
+          "futures_close",
+          "underlying_close",
+          "dte_days",
+          "signed_spread",
+          "annualized_spread_ratio"
+        ],
+        "title": "BasisHistoryObservation",
+        "type": "object"
+      },
+      "BasisHistoryResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "calendar_covered_ranges": {
+            "items": {
+              "$ref": "#/components/schemas/BasisHistoryWindow"
+            },
+            "title": "Calendar Covered Ranges",
+            "type": "array"
+          },
+          "cffex_open_dates": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Cffex Open Dates",
+            "type": "array"
+          },
+          "coverage_status": {
+            "enum": [
+              "complete",
+              "partial"
+            ],
+            "title": "Coverage Status",
+            "type": "string"
+          },
+          "product_code": {
+            "enum": [
+              "IF",
+              "IH",
+              "IC",
+              "IM"
+            ],
+            "title": "Product Code",
+            "type": "string"
+          },
+          "read_window": {
+            "$ref": "#/components/schemas/BasisHistoryWindow"
+          },
+          "selectable_trade_dates": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Selectable Trade Dates",
+            "type": "array"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/BasisHistorySeries"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "underlying_index_code": {
+            "enum": [
+              "000300.SH",
+              "000016.SH",
+              "000905.SH",
+              "000852.SH"
+            ],
+            "title": "Underlying Index Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_code",
+          "underlying_index_code",
+          "read_window",
+          "coverage_status",
+          "calendar_covered_ranges",
+          "cffex_open_dates",
+          "selectable_trade_dates",
+          "series"
+        ],
+        "title": "BasisHistoryResponse",
+        "type": "object"
+      },
+      "BasisHistorySeries": {
+        "additionalProperties": false,
+        "properties": {
+          "contract_code": {
+            "pattern": "^(IF|IH|IC|IM)[0-9]{2}(0[1-9]|1[0-2])\\.CFX$",
+            "title": "Contract Code",
+            "type": "string"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/BasisHistoryObservation"
+            },
+            "minItems": 1,
+            "title": "Observations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "contract_code",
+          "observations"
+        ],
+        "title": "BasisHistorySeries",
+        "type": "object"
+      },
+      "BasisHistoryWindow": {
+        "additionalProperties": false,
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date"
+        ],
+        "title": "BasisHistoryWindow",
+        "type": "object"
+      },
       "Contract": {
         "additionalProperties": false,
         "properties": {
@@ -1001,6 +1167,126 @@
           }
         ],
         "summary": "Daily",
+        "tags": [
+          "Futures Calendar Spread"
+        ]
+      }
+    },
+    "/data/futures-calendar-spread/history": {
+      "get": {
+        "operationId": "query_futures_calendar_spread_history",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "product_code",
+            "required": true,
+            "schema": {
+              "enum": [
+                "IF",
+                "IH",
+                "IC",
+                "IM"
+              ],
+              "title": "Product Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasisHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthErrorResponse"
+                }
+              }
+            },
+            "description": "HTTP access error"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthErrorResponse"
+                }
+              }
+            },
+            "description": "HTTP access error"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DailyErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AuthErrorResponse"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "CookieSession": []
+          }
+        ],
+        "summary": "History",
         "tags": [
           "Futures Calendar Spread"
         ]

@@ -66,6 +66,18 @@ def test_calendar_spread_exports_preserve_operations_security_and_local_schema_c
         expected = {path}
         if builder == "create_calendar_spread_daily_app":
             expected.add("/data/futures-calendar-spread/query")
+            history_path = "/data/futures-calendar-spread/history"
+            expected.add(history_path)
+            history = doc["paths"][history_path]["get"]
+            assert history["operationId"] == "query_futures_calendar_spread_history"
+            assert history["security"] == [{"CookieSession": []}]
+            assert [param["name"] for param in history["parameters"]] == ["product_code"]
+            assert set(history["responses"]) == {
+                "200", "400", "401", "403", "413", "500", "502", "503",
+            }
+            assert history["responses"]["200"]["content"]["application/json"]["schema"] == {
+                "$ref": "#/components/schemas/BasisHistoryResponse",
+            }
             assert doc["paths"]["/data/futures-calendar-spread/query"]["post"]["operationId"] == (
                 "execute_futures_calendar_spread"
             )

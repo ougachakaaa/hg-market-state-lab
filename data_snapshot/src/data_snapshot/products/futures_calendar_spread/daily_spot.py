@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import date
-from math import isfinite, log
+from math import isfinite
 from typing import Literal, cast
 
 from data_lake.datasets.tushare_equity_index_futures import FuturesDailyRow
@@ -11,6 +11,7 @@ from market_algorithms.futures import SLOTS, DailyUniverseEvidence, Slot
 from .daily_index import DailyUnderlyingIndexEvidence, DailyUnderlyingIndexReference
 from .inputs import PreparedCalendarSpreadInputs
 from .pair_days import CalendarSpreadDay, ExpiryStage
+from .spot_metrics import calculate_spot_metrics, remaining_contract_days
 
 SPOT_DEFINITION: Literal["daily_futures_spot_definition_v1"] = "daily_futures_spot_definition_v1"
 SpotOutcome = Literal["valid", "not_applicable", "excluded", "error"]
@@ -56,12 +57,6 @@ def _price(value: object) -> float:
     return number
 
 
-def _finite(value: float) -> float:
-    if not isfinite(value):
-        raise ArithmeticError("Nonfinite futures–spot intermediate")
-    return value
-
-
 def construct_daily_spot_comparisons(
     day: CalendarSpreadDay,
     prepared: PreparedCalendarSpreadInputs,
@@ -85,9 +80,7 @@ def construct_daily_spot_comparisons(
     for slot in SLOTS:
         contract = mappings[slot]
         row = None if contract is None else by_code[contract.contract_code]
-        dte = None if row is None else (row.delist_date - day.trade_date).days
-        if dte is not None and dte < 0:
-            raise ValueError("Negative remaining contract life")
+        dte = None if row is None else remaining_contract_days(row.delist_date, day.trade_date)
         stage: ExpiryStage | None = (
             None if dte is None else "0_7" if dte <= 7 else "8_21" if dte <= 21 else "22_plus"
         )
@@ -111,14 +104,11 @@ def construct_daily_spot_comparisons(
                     outcome, reason = "excluded", "nonpositive_close"
                 else:
                     try:
-                        spread = _finite(f - s)
+                        assert dte is not None
+                        spread, point, ratio = calculate_spot_metrics(f, s, dte)
                         if dte == 0:
                             reason = "expiry_day"
                         else:
-                            assert dte is not None
-                            point = _finite(_finite(spread * 365) / dte)
-                            price_ratio = _finite(f / s)
-                            ratio = _finite(_finite(365 * _finite(log(price_ratio))) / dte)
                             outcome, reason = "valid", None
                     except (ArithmeticError, ValueError) as exc:
                         spread = point = ratio = None

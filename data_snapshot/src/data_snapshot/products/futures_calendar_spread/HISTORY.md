@@ -1,6 +1,8 @@
 # Futures Calendar Spread 历史期现基差
 
-本契约定义 [Daily Data Product](ARCHITECTURE.md) 的历史读取。WP1 确立语义，WP2 交付 DataSnapshot 查询及 HTTP 合同，WP3 交付在线图表与单日联动。
+本契约定义 [Daily Data Product](ARCHITECTURE.md) 的历史读取。[Product 查询](history.py) 和
+[HTTP 接口](../../../../../ui_http/products/futures_calendar_spread/http-contract.md#历史读接口)
+已实现，供 WP3 在线图表与单日联动使用。
 
 ## 数据范围与读取
 

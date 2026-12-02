@@ -20,7 +20,7 @@ prices or calculates metrics.
 
 ## 历史读接口
 
-WP2 发布 `GET /data/futures-calendar-spread/history`，operationId
+已发布 `GET /data/futures-calendar-spread/history`，operationId
 `query_futures_calendar_spread_history`。请求仅接受一个必填 `product_code`
 （IF/IH/IC/IM），沿用单日 GET 的参数与请求体校验。Web gateway 路径增加 `/api` 前缀。
 路由只调用 Product facade 的 `query_basis_history`，业务规则归属
@@ -47,8 +47,8 @@ HTTP 200 发布独立的历史 DTO。以下字段及嵌套对象字段均必填�
 
 认证、`Cache-Control: no-store`、安全错误 envelope 和本文件的 worker/response 上限
 适用于该 GET。非法请求、上游故障、契约缺陷和容量错误沿用对应分类的状态码和安全映射。
-合法缓存缺口属于 200 的覆盖状态，无需将其映射为单日的 409。WP2 将实际 DTO 和状态加入
-正式 OpenAPI，更新本 feature 的生成产物。单日请求、响应及静态 Bundle 的验证形状继续有效。
+合法缓存缺口属于 200 的覆盖状态。正式 OpenAPI 发布历史 DTO 和状态，本 feature
+使用对应的生成产物。单日请求、响应及静态 Bundle 的验证形状继续有效。
 
 ## Explicit execution POST
 
@@ -143,7 +143,7 @@ router and its dependencies.
 
 ## WP5 transport bounds and projection
 
-All Calendar Spread routes, including the planned Daily Data historical GET, share a
+All Calendar Spread routes, including the Daily Data historical GET, share a
 process-wide nonblocking capacity of two in-flight workers (across app instances). A worker holds capacity through business
 query, DTO validation and complete serialization, including client cancellation.
 Saturation returns 503 `transport_busy`; there is no waiting business queue.

@@ -17,14 +17,20 @@ from data_snapshot.products import futures_calendar_spread as daily_product
 from http_support.auth import ORIGIN, authenticated_client
 from ui_http.app import create_app
 from ui_http.products.futures_calendar_spread import transport
-from ui_http.products.futures_calendar_spread.endpoint import get_daily_execution, get_daily_query
-from ui_http.products.futures_calendar_spread.schemas import DailyResponse
+from ui_http.products.futures_calendar_spread.endpoint import (
+    get_daily_execution,
+    get_daily_query,
+    get_history_query,
+)
+from ui_http.products.futures_calendar_spread.schemas import BasisHistoryResponse, DailyResponse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "data_snapshot" / "tests"))
 from calendar_spread_fixtures import AFTER, DAY, Services  # noqa: E402
+from test_calendar_spread_history import HistoryExports  # noqa: E402
 
 DAILY = "/data/futures-calendar-spread"
 EXECUTION = DAILY + "/query"
+HISTORY = DAILY + "/history"
 DAILY_BODY = {"product_code": "IM", "trade_date": DAY.isoformat()}
 QUERY = "?product_code=IM&trade_date=" + DAY.isoformat()
 
@@ -60,6 +66,87 @@ def error(response, status, kind, param=None):
     assert response.headers["cache-control"] == "no-store"
     assert "set-cookie" not in response.headers
     assert all(x not in response.text for x in ("/private", "secret", "Traceback", "sqlite"))
+
+
+@pytest.mark.parametrize("empty", [False, True])
+def test_history_http_projects_public_result(product, empty):
+    app, client, _ = product
+    exports = HistoryExports()
+    if empty:
+        exports.futures_rows = ()
+    result = exports.history()
+    query = Mock(return_value=result)
+    app.dependency_overrides[get_history_query] = lambda: query
+    response = client.get(HISTORY, params={"product_code": "IM"})
+    query.assert_called_once_with("IM")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == BasisHistoryResponse.model_validate(result).model_dump(mode="json")
+    assert response.json()["coverage_status"] == "partial"
+    assert bool(response.json()["series"]) != empty
+
+
+@pytest.mark.parametrize(("query", "param"), [
+    ("", "product_code"),
+    ("?product_code=im", "product_code"),
+    ("?product_code=IM&product_code=IM", "product_code"),
+    ("?product_code=IM&trade_date=2024-10-18", None),
+    ("?product_code=IM&unknown=1", None),
+])
+def test_history_http_parameters_and_auth(product, query, param):
+    app, client, _ = product
+    operation = Mock()
+    app.dependency_overrides[get_history_query] = lambda: operation
+    assert TestClient(app).get(HISTORY + query).status_code == 401
+    error(client.get(HISTORY + query), 400, "invalid_request", param)
+    error(client.request("GET", HISTORY + "?product_code=IM", content="{}"), 400, "invalid_request")
+    operation.assert_not_called()
+
+
+def test_history_http_errors_and_response_limit(product, monkeypatch):
+    app, client, _ = product
+    query = Mock(side_effect=daily_product.CalendarSpreadQueryError(
+        "input_contract_error", "history", "index", "secret sqlite",
+        reason_code="malformed_export",
+    ))
+    app.dependency_overrides[get_history_query] = lambda: query
+    path = HISTORY + "?product_code=IM"
+    response = client.get(path)
+    error(response, 502, "input_contract_error")
+    assert response.json()["error"]["reason_code"] == "malformed_export"
+    query.side_effect = None
+    result = HistoryExports().history()
+    query.return_value = replace(result, selectable_trade_dates=())
+    error(client.get(path), 500, "internal_error")
+    query.return_value = replace(result, underlying_index_code="000300.SH")
+    error(client.get(path), 500, "internal_error")
+    query.return_value = result
+    monkeypatch.setattr(transport, "MAX_RESPONSE_BYTES", 100)
+    error(client.get(path), 413, "response_too_large")
+
+
+def test_history_shares_daily_worker_capacity(product):
+    app, client, daily_query = product
+    entered = threading.Barrier(3)
+    release = threading.Event()
+    result = HistoryExports().history()
+
+    def history_query(_code):
+        entered.wait(timeout=5)
+        assert release.wait(timeout=5)
+        return result
+
+    app.dependency_overrides[get_history_query] = lambda: history_query
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pending = [pool.submit(client.get, HISTORY + "?product_code=IM") for _ in range(2)]
+        try:
+            entered.wait(timeout=5)
+            error(client.get(DAILY + QUERY), 503, "transport_busy")
+            daily_query.assert_not_called()
+        finally:
+            release.set()
+        assert [future.result(timeout=5).status_code for future in pending] == [200, 200]
+    assert client.get(DAILY + QUERY).status_code == 200
 
 
 def test_daily_six_pairs_metrics_identity_zero_and_cookie(product):
@@ -560,7 +647,8 @@ def test_daily_read_and_execution_dependencies_are_independent(product):
     dq.assert_called_once_with("IM", DAY)
 
 
-def test_cancelled_requests_hold_shared_capacity(product):
+@pytest.mark.parametrize("include_history", [False, True])
+def test_cancelled_requests_hold_shared_capacity(product, include_history):
     import httpx
 
     app, client, dq = product
@@ -579,19 +667,22 @@ def test_cancelled_requests_hold_shared_capacity(product):
             count += 1
             if count == 2:
                 completed.set()
-        return business
+        return history_result if len(args) == 1 else business
 
     dq.side_effect = slow
+    history_result = HistoryExports().history()
+    app.dependency_overrides[get_history_query] = lambda: slow
 
     async def scenario():
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url=ORIGIN,
             headers={"Origin": ORIGIN}, cookies=client.cookies,
         ) as caller:
-            tasks = [
-                asyncio.create_task(caller.get(DAILY + QUERY)),
-                asyncio.create_task(caller.post(EXECUTION, json=DAILY_BODY)),
-            ]
+            other = (
+                caller.get(HISTORY + "?product_code=IM") if include_history
+                else caller.post(EXECUTION, json=DAILY_BODY)
+            )
+            tasks = [asyncio.create_task(caller.get(DAILY + QUERY)), asyncio.create_task(other)]
             try:
                 await asyncio.to_thread(entered.wait, 10)
                 for task in tasks:

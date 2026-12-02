@@ -25,8 +25,8 @@ dependency.
 | 真实合约历史基差的读取、观测与验收 | [History](HISTORY.md) |
 | Pure calendar-spread computation and Slot mapping | [Calendar Spread](../../../../../market_algorithms/futures/CALENDAR_SPREAD.md) and [Slot Resolution](../../../../../market_algorithms/futures/SLOT_RESOLUTION.md) |
 
-The single-day Product is implemented through its public Python boundary and Daily
-HTTP router, independently of the full application's Research routes. WP1 defines
-the historical read and its delivery. WP2 adds the public Product query and HTTP
-projection with generated contracts. WP3 adds [Online chart and single-day selection](../../../../../ui_web/src/features/futures_calendar_spread/ARCHITECTURE.md)
+Daily and historical reads are implemented through the public Python boundary and
+Daily HTTP router independently of Research routes. The historical query is
+implemented in [history.py](history.py), with generated HTTP contracts. WP3 adds
+[Online chart and single-day selection](../../../../../ui_web/src/features/futures_calendar_spread/ARCHITECTURE.md)
 using the shared Daily presentation and retaining the static daily snapshot.

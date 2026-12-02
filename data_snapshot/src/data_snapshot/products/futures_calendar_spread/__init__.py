@@ -7,6 +7,11 @@ from .daily_index import DailyUnderlyingIndexReference as DailyUnderlyingIndexRe
 from .daily_index import ExecutionIndexService as ExecutionIndexService
 from .daily_index import IndexService as IndexService
 from .daily_spot import DailyFuturesSpotComparison as DailyFuturesSpotComparison
+from .history import BasisHistoryObservation as BasisHistoryObservation
+from .history import BasisHistoryResult as BasisHistoryResult
+from .history import BasisHistorySeries as BasisHistorySeries
+from .history import BasisHistoryWindow as BasisHistoryWindow
+from .history import query_basis_history as query_basis_history
 from .inputs import CASE as CASE
 from .inputs import DEFINITION_VERSION as DEFINITION_VERSION
 from .inputs import CalendarSpreadRequest as CalendarSpreadRequest

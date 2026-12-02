@@ -17,7 +17,10 @@ from .schemas import DailyErrorResponse, ErrorBody, ErrorKind, Param, ReasonCode
 MAX_BODY_BYTES = 16 * 1024
 MAX_RESPONSE_BYTES = 32 * 1024 * 1024
 _CAPACITY = BoundedSemaphore(2)
-PATHS = frozenset({"/data/futures-calendar-spread", "/data/futures-calendar-spread/query"})
+HISTORY_PATH = "/data/futures-calendar-spread/history"
+PATHS = frozenset({
+    "/data/futures-calendar-spread", "/data/futures-calendar-spread/query", HISTORY_PATH,
+})
 PARAMS = frozenset({"product_code", "trade_date"})
 ERRORS: dict[str, tuple[int, str]] = {
     "invalid_request": (400, "Invalid Calendar Spread request."),
@@ -117,6 +120,7 @@ def unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 class CalendarSpreadRoute(APIRoute):
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
         original = super().get_route_handler()
+        query_params = {"product_code"} if self.path == HISTORY_PATH else PARAMS
 
         async def bounded(request: Request) -> Response:
             try:
@@ -124,7 +128,7 @@ class CalendarSpreadRoute(APIRoute):
                     raise TransportError("invalid_request")
                 if request.method == "GET":
                     for name in request.query_params:
-                        if name not in {"product_code", "trade_date"}:
+                        if name not in query_params:
                             raise TransportError("invalid_request")
                         if len(request.query_params.getlist(name)) != 1:
                             raise TransportError("invalid_request", name)  # type: ignore[arg-type]

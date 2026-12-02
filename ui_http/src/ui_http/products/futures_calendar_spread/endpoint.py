@@ -7,14 +7,22 @@ from fastapi import APIRouter, Depends, Query, Response
 from starlette.concurrency import run_in_threadpool
 
 from data_snapshot.products.futures_calendar_spread import (
+    BasisHistoryResult,
     CalendarSpreadQueryError,
     DailySpreadsResult,
     execute_daily_spreads,
+    query_basis_history,
     query_daily_spreads,
 )
 
-from .schemas import DailyErrorResponse, DailyRequest, DailyResponse
-from .transport import CalendarSpreadRoute, execute
+from .schemas import (
+    BasisHistoryRequest,
+    BasisHistoryResponse,
+    DailyErrorResponse,
+    DailyRequest,
+    DailyResponse,
+)
+from .transport import HISTORY_PATH, CalendarSpreadRoute, execute
 
 ROUTE_PATH = "/data/futures-calendar-spread"
 router = APIRouter(tags=["Futures Calendar Spread"], route_class=CalendarSpreadRoute)
@@ -28,8 +36,29 @@ def get_daily_execution() -> Callable[..., DailySpreadsResult]:
     return execute_daily_spreads
 
 
+def get_history_query() -> Callable[..., BasisHistoryResult]:
+    return query_basis_history
+
+
 def responses(model: type[DailyErrorResponse]) -> dict[int | str, dict[str, Any]]:
     return {status: {"model": model} for status in (400, 409, 413, 422, 500, 502, 503)}
+
+
+@router.get(
+    HISTORY_PATH,
+    operation_id="query_futures_calendar_spread_history",
+    response_model=BasisHistoryResponse,
+    responses={status: {"model": DailyErrorResponse} for status in (400, 413, 500, 502, 503)},
+)
+async def history(
+    params: Annotated[BasisHistoryRequest, Query()],
+    query: Annotated[Callable[..., BasisHistoryResult], Depends(get_history_query)],
+) -> Response:
+    return await run_in_threadpool(
+        execute,
+        lambda: BasisHistoryResponse.model_validate(query(params.product_code)),
+        CalendarSpreadQueryError,
+    )
 
 
 @router.get(

@@ -1,5 +1,6 @@
 """Closed wire DTOs; only selected public business attributes are projected."""
 
+from bisect import bisect_right
 from datetime import date
 from typing import Annotated, Literal, Self, cast
 
@@ -8,6 +9,10 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_valida
 from market_algorithms.futures import SLOTS, Slot
 
 Product = Literal["IF", "IH", "IC", "IM"]
+IndexCode = Literal["000300.SH", "000016.SH", "000905.SH", "000852.SH"]
+PRODUCT_INDEX: dict[Product, IndexCode] = {
+    "IF": "000300.SH", "IH": "000016.SH", "IC": "000905.SH", "IM": "000852.SH",
+}
 Stage = Literal["0_7", "8_21", "22_plus"]
 Metric = Literal["signed_spread", "annualized_point_spread", "annualized_spread_ratio"]
 Unit = Literal["index_points", "index_points_per_365_natural_days", "decimal_ratio"]
@@ -40,6 +45,84 @@ DateOnly = Annotated[date, BeforeValidator(canonical_date)]
 class DailyRequest(Wire):
     product_code: Product
     trade_date: DateOnly
+
+
+class BasisHistoryRequest(Wire):
+    product_code: Product
+
+
+class BasisHistoryWindow(Wire):
+    start_date: DateOnly
+    end_date: DateOnly
+
+    @model_validator(mode="after")
+    def ordered(self) -> Self:
+        if self.start_date > self.end_date:
+            raise ValueError("Inverted history window")
+        return self
+
+
+class BasisHistoryObservation(Wire):
+    trade_date: DateOnly
+    futures_close: Annotated[float, Field(gt=0)]
+    underlying_close: Annotated[float, Field(gt=0)]
+    dte_days: Annotated[int, Field(gt=0)]
+    signed_spread: float
+    annualized_spread_ratio: float
+
+
+class BasisHistorySeries(Wire):
+    contract_code: Annotated[str, Field(pattern=r"^(IF|IH|IC|IM)[0-9]{2}(0[1-9]|1[0-2])\.CFX$")]
+    observations: Annotated[tuple[BasisHistoryObservation, ...], Field(min_length=1)]
+
+
+class BasisHistoryResponse(Wire):
+    product_code: Product
+    underlying_index_code: IndexCode
+    read_window: BasisHistoryWindow
+    coverage_status: Literal["complete", "partial"]
+    calendar_covered_ranges: tuple[BasisHistoryWindow, ...]
+    cffex_open_dates: tuple[DateOnly, ...]
+    selectable_trade_dates: tuple[DateOnly, ...]
+    series: tuple[BasisHistorySeries, ...]
+
+    @model_validator(mode="after")
+    def associations(self) -> Self:
+        if self.underlying_index_code != PRODUCT_INDEX[self.product_code]:
+            raise ValueError("Invalid history index association")
+        ranges = self.calendar_covered_ranges
+        previous = None
+        for window in ranges:
+            if not self.read_window.start_date <= window.start_date <= window.end_date <= (
+                self.read_window.end_date
+            ) or (previous is not None and (window.start_date - previous).days <= 1):
+                raise ValueError("Invalid covered ranges")
+            previous = window.end_date
+        if self.coverage_status == "complete" and ranges != (self.read_window,):
+            raise ValueError("Complete history requires full calendar coverage")
+        open_dates = set(self.cffex_open_dates)
+        if tuple(sorted(open_dates)) != self.cffex_open_dates:
+            raise ValueError("Invalid CFFEX open date order")
+        starts = tuple(window.start_date for window in ranges)
+        for day in self.cffex_open_dates:
+            pos = bisect_right(starts, day) - 1
+            if pos < 0 or ranges[pos].end_date < day:
+                raise ValueError("CFFEX open date outside covered ranges")
+        codes = tuple(curve.contract_code for curve in self.series)
+        if codes != tuple(sorted(set(codes))) or any(
+            not code.startswith(self.product_code) for code in codes
+        ):
+            raise ValueError("Invalid history contract codes")
+        selectable: set[date] = set()
+        for curve in self.series:
+            dates = tuple(row.trade_date for row in curve.observations)
+            unique_dates = set(dates)
+            if dates != tuple(sorted(unique_dates)) or not unique_dates <= open_dates:
+                raise ValueError("Invalid history observation dates")
+            selectable.update(unique_dates)
+        if tuple(sorted(selectable)) != self.selectable_trade_dates:
+            raise ValueError("Invalid selectable dates")
+        return self
 
 
 class DailyEcho(DailyRequest):
@@ -113,7 +196,7 @@ class SourceContext(Wire):
 
 
 class DailyUnderlyingIndex(Wire):
-    index_code: Literal["000300.SH", "000016.SH", "000905.SH", "000852.SH"]
+    index_code: IndexCode
     trade_date: DateOnly
     close: float | None
     availability: Literal["available", "not_applicable", "unavailable", "error"]
@@ -232,9 +315,7 @@ class DailyResponse(Wire):
     def reference_association(self) -> Self:
         if "underlying_index" in self.model_fields_set:
             reference = self.underlying_index
-            expected = {"IF": "000300.SH", "IH": "000016.SH",
-                        "IC": "000905.SH", "IM": "000852.SH"}
-            if (reference.index_code != expected[self.request.product_code]
+            if (reference.index_code != PRODUCT_INDEX[self.request.product_code]
                     or reference.trade_date != self.request.trade_date):
                 raise ValueError("Index reference request association mismatch")
         if "futures_spot_comparisons" in self.model_fields_set:

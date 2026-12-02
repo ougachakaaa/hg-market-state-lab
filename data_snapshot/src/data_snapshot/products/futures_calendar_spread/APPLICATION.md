@@ -8,16 +8,24 @@ query_daily_spreads(product_code, trade_date, *, calendar_service=None,
                     futures_service=None, index_service=None) -> DailySpreadsResult
 execute_daily_spreads(product_code, trade_date, *, calendar_service=None,
                       futures_service=None, index_service=None) -> DailySpreadsResult
+query_basis_history(product_code, *, calendar_service=None,
+                    futures_service=None, index_service=None) -> BasisHistoryResult
 ```
 
-Validate the exact canonical product and date before factories or I/O, including
+The [historical query](HISTORY.md) uses the same export-only service protocols
+and validates the product before creating services. Its immutable result includes
+`BasisHistoryWindow`, `BasisHistorySeries` and `BasisHistoryObservation`.
+It returns legal partial coverage and uses the facade's classified failure for
+rejected upstream requests, malformed exports and unavailable operations.
+
+For the two Daily operations, validate the exact canonical product and date before I/O, including
 the Asia/Shanghai future-date rule. Use one `[trade_date, trade_date]` CFFEX
 preparation and one [construction](PAIR_DAYS.md). After core success, independently
 prepare the [index reference](DAILY_INDEX_REFERENCE.md) and construct the
 [futures–spot comparisons](DAILY_FUTURES_SPOT_COMPARISON.md) from retained facts.
 Return the complete [Daily result](QUERY_RESULTS.md).
 
-The query and its injectable services use Export only. Explicit execution and
+The Daily query and its injectable services use Export only. Explicit execution and
 its injectable services support conditional Ensure under the [input contract](INPUTS.md)
 and the [index contract](DAILY_INDEX_REFERENCE.md). Calendar injection handles
 the explicit CFFEX and SSE requests. Defaults remain lazy. No automatic

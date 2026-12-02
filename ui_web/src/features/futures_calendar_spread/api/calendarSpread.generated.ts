@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/data/futures-calendar-spread/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History */
+        get: operations["query_futures_calendar_spread_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/data/futures-calendar-spread/query": {
         parameters: {
             query?: never;
@@ -71,6 +88,71 @@ export interface components {
         /** AuthErrorResponse */
         AuthErrorResponse: {
             error: components["schemas"]["AuthErrorBody"];
+        };
+        /** BasisHistoryObservation */
+        BasisHistoryObservation: {
+            /** Annualized Spread Ratio */
+            annualized_spread_ratio: number;
+            /** Dte Days */
+            dte_days: number;
+            /** Futures Close */
+            futures_close: number;
+            /** Signed Spread */
+            signed_spread: number;
+            /**
+             * Trade Date
+             * Format: date
+             */
+            trade_date: string;
+            /** Underlying Close */
+            underlying_close: number;
+        };
+        /** BasisHistoryResponse */
+        BasisHistoryResponse: {
+            /** Calendar Covered Ranges */
+            calendar_covered_ranges: components["schemas"]["BasisHistoryWindow"][];
+            /** Cffex Open Dates */
+            cffex_open_dates: string[];
+            /**
+             * Coverage Status
+             * @enum {string}
+             */
+            coverage_status: "complete" | "partial";
+            /**
+             * Product Code
+             * @enum {string}
+             */
+            product_code: "IF" | "IH" | "IC" | "IM";
+            read_window: components["schemas"]["BasisHistoryWindow"];
+            /** Selectable Trade Dates */
+            selectable_trade_dates: string[];
+            /** Series */
+            series: components["schemas"]["BasisHistorySeries"][];
+            /**
+             * Underlying Index Code
+             * @enum {string}
+             */
+            underlying_index_code: "000300.SH" | "000016.SH" | "000905.SH" | "000852.SH";
+        };
+        /** BasisHistorySeries */
+        BasisHistorySeries: {
+            /** Contract Code */
+            contract_code: string;
+            /** Observations */
+            observations: components["schemas"]["BasisHistoryObservation"][];
+        };
+        /** BasisHistoryWindow */
+        BasisHistoryWindow: {
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
         };
         /** Contract */
         Contract: {
@@ -394,6 +476,91 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"] | components["schemas"]["AuthErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"];
+                };
+            };
+        };
+    };
+    query_futures_calendar_spread_history: {
+        parameters: {
+            query: {
+                product_code: "IF" | "IH" | "IC" | "IM";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasisHistoryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"];
+                };
+            };
+            /** @description HTTP access error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponse"];
+                };
+            };
+            /** @description HTTP access error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
