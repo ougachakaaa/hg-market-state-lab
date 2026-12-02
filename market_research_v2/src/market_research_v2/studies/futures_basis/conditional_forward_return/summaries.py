@@ -3,7 +3,8 @@
 from collections import Counter
 from dataclasses import fields
 from math import isclose, isfinite
-from statistics import median
+from statistics import fmean, median
+from sys import float_info
 from typing import cast
 
 from market_statistics import (
@@ -64,6 +65,28 @@ def check_attribution(returns: Returns) -> None:
         )
 
 
+def _matches_trace(
+    values: tuple[float, ...], mean: float, quantiles: QuantileResult
+) -> bool:
+    ordered = sorted(values)
+    scale = max(abs(ordered[0]), abs(ordered[-1]))
+    # Float64 accumulation can lose precision under cancellation. Scale the
+    # comparison by the input magnitudes, even when the reference mean is zero.
+    if not isclose(mean, fmean(values), rel_tol=0, abs_tol=32 * float_info.epsilon * scale):
+        return False
+    for point, actual in quantiles.points_and_values:
+        rank = (len(ordered) - 1) * point
+        index = int(rank)
+        fraction = rank - index
+        lower = ordered[index]
+        upper = ordered[index + 1] if fraction else lower
+        expected = lower + fraction * (upper - lower)
+        tolerance = 4 * float_info.epsilon * max(abs(lower), abs(upper))
+        if not isclose(actual, expected, rel_tol=0, abs_tol=tolerance):
+            return False
+    return True
+
+
 def _statistics(returns: list[Returns]) -> tuple[SeriesStatistics | None, StatisticsFailure | None]:
     summaries: dict[str, Summary] = {}
     for series, unit in SERIES_UNITS.items():
@@ -120,6 +143,7 @@ def _statistics(returns: list[Returns]) -> tuple[SeriesStatistics | None, Statis
             or not minimum <= p5 <= p25 <= middle <= p75 <= p95 <= maximum
             or variance.variance < 0
             or variance.standard_deviation < 0
+            or not _matches_trace(values, mean.value, quantiles)
         ):
             raise ForwardReturnError(
                 "calculation_failed", "Invalid statistics for retained samples."

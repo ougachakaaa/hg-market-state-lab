@@ -24,7 +24,7 @@ from market_research_v2.studies.futures_basis.conditional_forward_return import 
     summaries,
 )
 from market_research_v2.studies.futures_basis.conditional_forward_return.models import Returns
-from market_statistics import CalculationFailure
+from market_statistics import CalculationFailure, MeanResult, QuantileResult
 
 FRIDAY = date(2024, 6, 7)
 TUESDAY = date(2024, 6, 11)
@@ -268,6 +268,54 @@ def test_statistics_failure_isolated(market, monkeypatch):
     assert result.conditional.statistics_failure.method == "mean"
     assert result.benchmark.status == "ok" and len(result.trace) == 2
     assert result.unavailable_reason == "conditional_statistics_failed"
+
+
+@pytest.mark.parametrize("point", [None, 0.05, 0.25, 0.5, 0.75, 0.95])
+@pytest.mark.parametrize("group_size", [2, 3])
+def test_rejects_statistics_inconsistent_with_retained_trace(
+    market, monkeypatch, point, group_size
+):
+    market.futures = [
+        row(code, day, close)
+        for code, initial, terminal in (
+            ("IM2406.CFX", 95, 100),
+            ("IM2407.CFX", 90, 110),
+            ("IM2408.CFX", 100, 132),
+        )
+        for day, close in ((FRIDAY, initial), (TUESDAY, terminal))
+    ]
+    market.index = [index(FRIDAY), index(TUESDAY)]
+    request = replace(REQUEST, basis_upper_pp=-1)
+    result = research.execute(request)
+    assert (result.conditional.sample_count, result.benchmark.sample_count) == (2, 3)
+    compute = summaries.compute
+
+    def corrupt(sample, spec):
+        result = compute(sample, spec)
+        if sample.sample_count != group_size:
+            return result
+        if (
+            point is None
+            and isinstance(result, MeanResult)
+            and sample.unit == "decimal_ratio_initial_index_close"
+        ):
+            return replace(result, value=result.value + 0.01)
+        if isinstance(result, QuantileResult):
+            points = result.points_and_values
+            return replace(
+                result,
+                points_and_values=tuple(
+                    (p, (value + points[i - 1][1]) / 2 if p == point else value)
+                    for i, (p, value) in enumerate(points)
+                ),
+            )
+        return result
+
+    monkeypatch.setattr(summaries, "compute", corrupt)
+    with pytest.raises(research.ForwardReturnError) as error:
+        research.execute(request)
+    assert error.value.kind == "calculation_failed"
+    assert str(error.value) == "Invalid statistics for retained samples."
 
 
 @pytest.mark.parametrize("stage", ["calendar", "futures", "index"])
