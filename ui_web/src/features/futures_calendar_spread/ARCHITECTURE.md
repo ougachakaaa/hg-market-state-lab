@@ -11,54 +11,34 @@ Transport belongs to [Daily HTTP](../../../../ui_http/products/futures_calendar_
 
 ## Online history and day selection
 
-Online uses the price-aware History and Daily GETs.
+Online shows a request form above the chart and shared Daily presentation.
+Protected history metadata supplies official listing dates and the Shanghai
+current date. Product selection initializes a Settle draft for the latest year
+through today, clamped to listing. Date input and the 1/3/5-year or all-history
+shortcuts edit the draft. Cache coverage does not constrain legal dates.
 
-The independent Daily Data page stays at `/data/futures-calendar-spread`, titled
-“股指期货跨期价差”. Put the history chart above the existing day presentation.
-The user chooses a product explicitly and selects the displayed day from the
-chart. There is no separate date picker or submit action for selecting a day.
+Submit only on 「获取历史数据」. Every explicit History POST can fill incomplete
+units. Validate the response against product, basis and both requested dates.
+Preserve the accepted chart and Daily result under their original identity while
+a new request runs or fails. Show requested dates, actual observation dates and
+coverage separately. Isolate replaced requests and clear page-session data on
+authentication closure. Client cancellation does not terminate the worker.
+Show safe loading and error states and support explicit retry.
 
-Use `protectedRequest` with the generated OpenAPI contracts. Selecting a product
-loads its full available history through the history GET. Cache successful responses
-by `(product_code, price_basis)` for the page session and reuse hits.
+Use the accepted result to constrain the viewport and Range Slider. Start with the
+latest calendar year of observations or all when shorter. Refresh or basis change
+for the same interval preserves applicable viewport and date. A new interval
+or product selects its latest valid day. Empty history clears Daily selection.
+When a selected date disappears on the same interval, prompt for a new date.
+Price-only edits preserve both requested dates. Chart and Daily use the accepted
+basis. A repeated single-day key needs no request.
 
-| State | Initial value after loading a product | Changes |
-| --- | --- | --- |
-| `visibleTimeRange` | One calendar year ending on the latest selectable day, clamped to available history | Horizontal pan, zoom or the bottom range control |
-| `selectedContract` | None | Clicking an observation selects its full contract code and trade date |
-| `selectedTradeDate` | Latest selectable day | Clicking an observation or the plot's time position |
-| `metric` | Annualized ratio | Switch to signed spread and back |
-| `priceBasis` | settle | Open, Close, High, Low or Settle |
-| `minDte` | 7 | Integer ≥1, with 1/3/7/14/30 shortcuts |
-| `yAxisMode`, `yAxisRangeByMetric` | Auto for both metrics | Set a manual range or restore Auto |
-| `colorMode` | contract | Switch between contract and Slot colors |
-
-For a time-position click choose the nearest day with a filtered observation within the visible
-range. On equal distance choose the earlier day. With no candidate keep the
-selection. A time-position click preserves the selected contract. Hover only
-shows details. Moving the viewport preserves the selected date and contract.
-Selections do not narrow the viewport. The metric switch changes neither the
-viewport nor either selection.
-
-Use the price-aware single-day GET with `(product_code, price_basis, trade_date)`,
-including initial selection and explicit retry. On a price switch, reuse cached history
-or load the full history once for that key. Preserve viewport, contract and date
-where available. Intersect a partially overlapping viewport with the new history
-and use its initial window if disjoint. If the selected date is absent from the new
-basis's selectable dates, clear the Daily result and copy source and prompt for a
-new date. Chart and Daily use the
-same basis. Re-clicking the same date, highlighting, hovering, panning, zooming and
-switching metrics need no request. History is requested for a product/basis cache miss
-or explicit retry of a failed history load. There is no polling or automatic retry.
-
-Show explicit loading, empty, partial coverage and error states. With no selectable
-day leave date and contract unselected and skip daily loading. Change of product, basis
-or date clears the old daily result and copy source. Preserve the chart and selections
-through a daily failure. Cancel replaced or unmounted requests, and isolate late
-responses by request identity. Clear page-session data on authentication closure.
-Client cancellation does not terminate the server worker. Use the safe HTTP error
-kind and reason for display. A missing cache is distinct from a contract defect or
-service error. Never expose credentials, raw errors, paths or provider diagnostics.
+Contract highlighting starts off. Curve and blank clicks select the nearest
+filtered visible date, with ties toward the earlier date. When enabled, a nearby
+visible observation can additionally select its real contract. Re-clicking it,
+clearing it or turning the switch off removes the highlight and preserves the date.
+Highlight, color mode and date are independent. Hover, navigation, metric, DTE,
+Y-axis and colors are local interactions.
 
 ## Chart and daily presentation
 
@@ -89,7 +69,7 @@ from `contract_codes` to a fixed Dark Theme palette, favoring distinction betwee
 concurrent contracts. Maintain color across price, metric, viewport and filter changes.
 Use line width and opacity for selection. Slot mode uses fixed M0/M1/Q1/Q2 colors
 and a neutral null color. Each continuous segment takes the starting observation's
-Slot; same-color runs may become Plotly traces. Keep contract identity and selection
+Slot; same-color runs can share a trace with explicit separators. Use ScatterGL markers where WebGL is available and SVG markers otherwise. Keep contract identity and selection
 throughout. Show the contract label on hover or selection without a per-contract legend.
 
 Keep the six ordered calendar-spread pairs, four futures–spot rows, index reference

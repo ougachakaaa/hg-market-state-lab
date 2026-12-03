@@ -22,7 +22,7 @@ prices or calculates metrics.
 
 已发布 `GET /data/futures-calendar-spread/history`，operationId
 `query_futures_calendar_spread_history`。请求接受一个必填 `product_code`
-（IF/IH/IC/IM）和可选的 `price_basis`，省略使用 `close`。沿用单日 GET 的参数与请求体校验。Web gateway 路径增加 `/api` 前缀。
+（IF/IH/IC/IM）和可选的 `price_basis`，省略使用 `close`。可选的 `start_date` 与 `end_date` 须成对提供；省略二者时保留上市日至上海当前日期的只读范围。沿用单日 GET 的参数与请求体校验。Web gateway 路径增加 `/api` 前缀。
 路由只调用 Product facade 的 `query_basis_history`，业务规则归属
 [History](../../../data_snapshot/src/data_snapshot/products/futures_calendar_spread/HISTORY.md)。
 
@@ -51,6 +51,19 @@ HTTP 200 发布独立的历史 DTO。以下字段及嵌套对象字段均必填�
 适用于该 GET。非法请求、上游故障、契约缺陷和容量错误沿用对应分类的状态码和安全映射。
 合法缓存缺口属于 200 的覆盖状态。正式 OpenAPI 发布历史 DTO 和状态，本 feature
 使用对应的生成产物。单日请求、响应及静态 Bundle 的验证形状继续有效。
+
+## 历史准备与范围元数据
+
+`POST /data/futures-calendar-spread/history/query`（`execute_futures_calendar_spread_history`）
+只调用 Product facade 的 `execute_basis_history`。沿用显式执行的 JSON、同源、认证和资源
+规则。封闭请求体必填 `product_code`、`price_basis`、`start_date`、`end_date`。
+日期使用 YYYY-MM-DD。Product 在准备前验证正式上市日、范围顺序及上海当前日期。
+200 与历史 GET 共用 DTO，`read_window` 对应请求日期。合法部分覆盖仍为 200。
+容量或连接超时不表示服务端执行已经停止。客户端不自动重交。
+
+`GET /data/futures-calendar-spread/history/metadata`（`get_futures_calendar_spread_history_metadata`）
+无参数或请求体。沿用认证与 no-store，返回 Product 提供的 `today` 和 `listing_dates`
+（IF/IH/IC/IM 到上市日的映射），无 DataLake I/O。
 
 ## Price-aware Daily GET
 

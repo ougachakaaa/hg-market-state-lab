@@ -3,7 +3,7 @@
 This [DataSnapshot Product](../../../../ARCHITECTURE.md) owns deterministic
 single-day calendar-spread and futures–spot results for an explicit equity-index
 futures product and trade date, and the historical futures–spot read contract
-for a selected product. It owns application permissions, input preparation,
+for a selected product and date window. It owns application permissions, input preparation,
 results, evidence and classified failures. Results are request-scoped and require
 no persisted Raw, Run, Job or Publication.
 
@@ -25,8 +25,7 @@ dependency.
 | 真实合约历史基差的读取、观测与验收 | [History](HISTORY.md) |
 | Pure calendar-spread computation and Slot mapping | [Calendar Spread](../../../../../market_algorithms/futures/CALENDAR_SPREAD.md) and [Slot Resolution](../../../../../market_algorithms/futures/SLOT_RESOLUTION.md) |
 
-Daily and historical reads are implemented through the public Python boundary and
-Daily HTTP router independently of Research routes. The historical query is
-implemented in [history.py](history.py), with generated HTTP contracts. WP3 adds
-[Online chart and single-day selection](../../../../../ui_web/src/features/futures_calendar_spread/ARCHITECTURE.md)
-using the shared Daily presentation and retaining the static daily snapshot.
+Daily and historical reads and explicit preparation are published through the public
+Python facade and Daily HTTP router independently of Research. The Online
+[history form and chart](../../../../../ui_web/src/features/futures_calendar_spread/ARCHITECTURE.md)
+use the shared Daily presentation, which also serves the static daily snapshot.

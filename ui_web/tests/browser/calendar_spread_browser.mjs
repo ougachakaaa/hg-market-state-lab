@@ -14,22 +14,28 @@ import { compileDemo, preflight } from '../../demo/build/build.mjs'
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const output = resolve(root, 'ui_web/.build/calendar-spread-acceptance')
 const mode = process.argv[2] ?? 'fixture'
-assert.ok(['fixture', 'real', 'demo'].includes(mode))
+const acquireProduct = mode === 'acquire' ? process.argv[3] : undefined
+assert.ok(['fixture', 'real', 'demo', 'acquire'].includes(mode))
 const route = '/data/futures-calendar-spread'
 const endpoint = '/api' + route
 const dailyEndpoint = endpoint + '/daily'
+const historyEndpoint = endpoint + '/history/query'
+const reportName = mode + (acquireProduct ? '-' + acquireProduct.toLowerCase() : '') + '.json'
 const report = { mode, requests: [], checks: [], pageErrors: [], screenshots: [] }
 let browser, page
 await mkdir(output, { recursive: true })
 
 const waitResponse = (path, date, basis) => page.waitForResponse(response => {
   const url = new URL(response.url())
-  return url.pathname === path && (!date || url.searchParams.get('trade_date') === date) && (!basis || url.searchParams.get('price_basis') === basis)
+  if (url.pathname !== path) return false
+  const requestBasis = path === historyEndpoint
+    ? response.request().postDataJSON().price_basis : url.searchParams.get('price_basis')
+  return (!date || url.searchParams.get('trade_date') === date) && (!basis || requestBasis === basis)
 })
 const graph = () => page.locator('.js-plotly-plot')
 const selectedDate = () => page.locator('main time').textContent()
 const view = () => graph().evaluate(gd => gd._fullLayout.xaxis.range.map(value => Math.round(gd._fullLayout.xaxis.d2c(value))))
-const selectedStyle = () => graph().evaluate(gd => [...new Set(gd.data.filter(trace => trace.line?.width > 2).map(trace => trace.meta))])
+const selectedStyle = () => graph().evaluate(gd => [...new Set(gd.data.filter(trace => (trace.line?.width > 2 || trace.marker?.size === 5)).map(trace => trace.meta))])
 const screenshot = async name => {
   const path = resolve(output, mode + '-' + name + '.png')
   await page.screenshot({ path, fullPage: true })
@@ -96,10 +102,10 @@ async function waitY(min, max) {
 }
 async function historyStats(response, history) {
   const points = history.series.flatMap(curve => curve.observations)
-  const timing = response.request().timing()
+  const timing = response.request?.().timing()
   return {
     bytes: (await response.body()).length,
-    httpTtfbMs: Math.round(timing.responseStart - timing.requestStart),
+    ...(timing ? { httpTtfbMs: Math.round(timing.responseStart - timing.requestStart) } : {}),
     coverage: history.coverage_status, contracts: history.contract_codes.length,
     series: history.series.length, observations: points.length,
     nullSlot: points.filter(point => point.slot === null).length,
@@ -107,12 +113,128 @@ async function historyStats(response, history) {
   }
 }
 
+const startDate = () => page.getByLabel('历史开始日期', { exact: true })
+const endDate = () => page.getByLabel('历史结束日期', { exact: true })
+const submitHistory = () => page.getByRole('button', { name: '获取历史数据', exact: true }).click()
+const preset = label => page.getByRole('button', { name: label, exact: true }).click()
+
+async function acquireHistory(name, request) {
+  const isHistory = request => new URL(request.url()).pathname === historyEndpoint &&
+    request.method() === 'POST'
+  const timeout = 600_000
+  const responseReady = page.waitForResponse(response => isHistory(response.request()), { timeout })
+  const connectionFailed = page.waitForEvent('requestfailed', { predicate: isHistory, timeout })
+    .then(request => { throw new Error(request.failure()?.errorText ?? 'History connection failed') })
+  const outcome = Promise.race([responseReady, connectionFailed])
+  const since = performance.now()
+  let response, body
+  try {
+    await submitHistory()
+    response = await outcome
+    body = await response.json()
+  } catch (error) {
+    report.acquisition.push({
+      name, request, outcome: 'response_not_observed',
+      elapsedMs: Math.round(performance.now() - since), error: String(error),
+    })
+    throw error
+  }
+  assert.deepEqual(response.request().postDataJSON(), request)
+  const result = { name, request, status: response.status(), elapsedMs: Math.round(performance.now() - since) }
+  if (response.ok()) {
+    assert.deepEqual(body.read_window, { start_date: request.start_date, end_date: request.end_date })
+    Object.assign(result, await historyStats(response, body))
+    await page.getByText('已请求 ' + request.start_date + ' 至 ' + request.end_date, { exact: true }).waitFor()
+    if (body.selectable_trade_dates.length) await graph().locator('.nsewdrag').waitFor()
+    await screenshot(name)
+    await writeFile(resolve(output, 'wp3-' + name + '.json'), JSON.stringify(body))
+  } else {
+    result.kind = body.error?.kind
+    result.reason = body.error?.reason_code
+    await screenshot(name + '-failure')
+  }
+  report.acquisition.push(result)
+  await writeFile(resolve(output, reportName), JSON.stringify(report, null, 2) + '\n')
+  return body
+}
+
+async function verifyAcquisition() {
+  report.acquisition = []
+  if (acquireProduct) assert.ok(['IC', 'IF'].includes(acquireProduct))
+  if (!acquireProduct) await verifyNarrowAcquisition()
+  for (const product_code of acquireProduct ? [acquireProduct] : ['IC', 'IF']) {
+    await product(product_code)
+    const requestsBeforePreset = report.requests.length
+    await preset('全部历史')
+    assert.equal(report.requests.length, requestsBeforePreset)
+    const start_date = await startDate().inputValue()
+    const end_date = await endDate().inputValue()
+    assert.equal(start_date, product_code === 'IC' ? '2015-04-16' : '2010-04-16')
+    const body = await acquireHistory(product_code.toLowerCase() + '-full', {
+      product_code, price_basis: 'settle', start_date, end_date,
+    })
+    if (product_code === 'IC' && body.selectable_trade_dates?.length) await verifyEarliestDate(body)
+  }
+  assert.ok(report.acquisition.filter(item => item.status !== undefined).every(item => item.status === 200),
+    'A market-data execution did not return a history result')
+}
+
+async function verifyEarliestDate(history) {
+  const target = history.selectable_trade_dates[0]
+  assert.ok(target < '2024-01-01')
+  const slider = graph().locator('.rangeslider-container')
+  await slider.scrollIntoViewIfNeeded()
+  const overview = await slider.locator('.rangeslider-bg').boundingBox()
+  const handle = await slider.locator('.rangeslider-slidebox').boundingBox()
+  assert.ok(overview && handle)
+  const y = handle.y + handle.height / 2
+  const requestCount = report.requests.length
+  await page.mouse.move(handle.x + handle.width / 2, y)
+  await page.mouse.down()
+  await page.mouse.move(overview.x + handle.width / 2, y, { steps: 12 })
+  await page.mouse.up()
+  await page.waitForFunction(day => {
+    const axis = document.querySelector('.js-plotly-plot')._fullLayout.xaxis
+    return axis.d2c(axis.range[0]) <= Date.parse(day) + 86_400_000
+  }, target)
+  assert.equal(report.requests.length, requestCount)
+  await graph().locator('.nsewdrag').scrollIntoViewIfNeeded()
+  const position = await chartPosition(target)
+  const box = await plotBox()
+  await page.mouse.click(Math.max(box.x + 1, position.x), position.y)
+  await page.locator('main time').filter({ hasText: target }).waitFor()
+  await screenshot('ic-earliest')
+  report.checks.push('Range Slider reaches the earliest IC observation ' + target)
+}
+
+async function verifyNarrowAcquisition() {
+  await product('IC')
+  assert.equal(await startDate().getAttribute('min'), '2015-04-16')
+  const requestCount = report.requests.length
+  await startDate().fill('2018-01-01')
+  await endDate().fill('2020-12-31')
+  assert.equal(report.requests.length, requestCount)
+  const narrow = { product_code: 'IC', price_basis: 'settle', start_date: '2018-01-01', end_date: '2020-12-31' }
+  const before = await page.request.get(new URL(page.url()).origin + endpoint + '/history?' + new URLSearchParams(narrow))
+  assert.ok(before.ok())
+  report.acquisition.push({ name: 'ic-narrow-before', ...await historyStats(before, await before.json()) })
+  const first = await acquireHistory('ic-2018-2020', narrow)
+  if (first.series?.length) await acquireHistory('ic-2018-2020-repeat', narrow)
+  assert.ok(first.selectable_trade_dates?.some(date => date < '2024-01-01'))
+}
+
 async function verifyOnline(origin) {
-  const initialHistory = waitResponse(endpoint + '/history', undefined, 'settle')
+  const initialHistory = waitResponse(historyEndpoint, undefined, 'settle')
   const initialDaily = waitResponse(dailyEndpoint, undefined, 'settle')
   await product('IM')
+  const start = mode === 'fixture' ? '2024-10-17' : '2022-07-22'
+  const end = mode === 'fixture' ? '2024-10-23' : '2026-11-27'
+  await startDate().fill(start)
+  await endDate().fill(end)
+  assert.equal(report.requests.filter(request => request.startsWith('POST ')).length, 0)
+  await submitHistory()
   const historyHttp = await initialHistory
-  assert.equal(historyHttp.status(), 200)
+  assert.equal(historyHttp.status(), 200, await historyHttp.text())
   const history = await historyHttp.json()
   const dates = history.selectable_trade_dates
   assert.ok(dates.length > 3)
@@ -201,21 +323,32 @@ async function verifyOnline(origin) {
   })))
   assert.equal(new Set(traces.map(trace => trace.uid)).size, traces.length)
   const slotChanges = []
+  const openRank = new Map(history.cffex_open_dates.map((day, index) => [day, index]))
+  const calendarGroup = day => history.calendar_covered_ranges.findIndex(range =>
+    range.start_date <= day && day <= range.end_date)
   for (const curve of history.series) {
     const own = traces.filter(trace => trace.code === curve.contract_code)
     const marks = own.find(trace => trace.mode === 'markers')
     const lines = own.filter(trace => trace.mode === 'lines')
     assert.deepEqual(marks.x, curve.observations.map(point => point.trade_date))
     const colorByDay = new Map(marks.x.map((day, index) => [day, marks.colors[index]]))
+    const renderedSegments = []
     for (const line of lines) {
-      assert.ok(line.x.slice(0, -1).every(day => colorByDay.get(day) === line.line))
-    }
-    for (let i = 1; i < lines.length; i++) {
-      if (lines[i - 1].x.at(-1) === lines[i].x[0]) {
-        assert.notEqual(lines[i - 1].line, lines[i].line)
-        slotChanges.push({ code: curve.contract_code, date: lines[i].x[0] })
+      for (let i = 1; i < line.x.length; i++) {
+        const [previous, day] = line.x.slice(i - 1, i + 1)
+        if (!previous || !day) continue
+        assert.equal(colorByDay.get(previous), line.line)
+        renderedSegments.push(previous + '/' + day)
       }
     }
+    const expectedSegments = []
+    for (let i = 1; i < marks.x.length; i++) {
+      const [previous, day] = marks.x.slice(i - 1, i + 1)
+      if (openRank.get(previous) + 1 !== openRank.get(day) || calendarGroup(previous) !== calendarGroup(day)) continue
+      expectedSegments.push(previous + '/' + day)
+      if (colorByDay.get(previous) !== colorByDay.get(day)) slotChanges.push({ code: curve.contract_code, date: day })
+    }
+    assert.deepEqual(renderedSegments.sort(), expectedSegments.sort())
   }
   assert.ok(slotChanges.length > 0)
   report.slotTransitions = slotChanges.length
@@ -239,6 +372,18 @@ async function verifyOnline(origin) {
   // On a pixel tie Plotly can select either visible marker; both carry real identity.
   assert.equal((await selectedDaily).status(), 200)
   assert.equal(await selectedDate(), selection.date)
+  assert.deepEqual(await selectedStyle(), [])
+  const switchHighlight = page.getByRole('switch', { name: '合约高亮', exact: true })
+  const clickObservation = async () => {
+    await graph().locator('.nsewdrag').scrollIntoViewIfNeeded()
+    const current = await chartPosition(selection.date, selection.code)
+    await page.mouse.click(current.x, current.y)
+  }
+  await switchHighlight.click()
+  assert.equal(await switchHighlight.getAttribute('aria-checked'), 'true')
+  await clickObservation()
+  await page.getByText(/^选中合约 /).waitFor()
+  await page.waitForFunction(() => document.querySelector('.js-plotly-plot').data.some(trace => trace.marker?.size === 5))
   const [highlight] = await selectedStyle()
   assert.ok(highlight)
   const styled = await graph().evaluate(gd => gd.data.map(trace => ({
@@ -249,13 +394,21 @@ async function verifyOnline(origin) {
   assert.deepEqual(await view(), viewport)
   await screenshot('slot')
   const linked = new Map([['settle', await (await selectedDaily).json()]])
-  await page.mouse.click(point.x, point.y)
+  await clickObservation()
+  assert.deepEqual(await selectedStyle(), [])
+  await clickObservation()
+  await page.getByRole('button', { name: '取消选中', exact: true }).click()
+  assert.deepEqual(await selectedStyle(), [])
+  await clickObservation()
+  await switchHighlight.click()
+  assert.deepEqual(await selectedStyle(), [])
+  assert.equal(await selectedDate(), selection.date)
   assert.equal(report.requests.length, displayRequestCount + 1)
   const filtered = await chartPosition(local.find(point => point.trade_date !== selection.date).trade_date)
   const blankDaily = waitResponse(dailyEndpoint, undefined, 'settle')
   await page.mouse.click(filtered.x, filtered.y)
   assert.equal((await blankDaily).status(), 200)
-  assert.deepEqual(await selectedStyle(), [highlight])
+  assert.deepEqual(await selectedStyle(), [])
 
   await clickText('按合约')
   await page.waitForFunction(() => document.querySelector('.js-plotly-plot').data.every(trace => !Array.isArray(trace.marker?.color)))
@@ -264,14 +417,18 @@ async function verifyOnline(origin) {
   const histories = new Map([['settle', history]])
   const date = await selectedDate()
   for (const [short, basis] of [['C', 'close'], ['O', 'open'], ['H', 'high'], ['L', 'low'], ['S', 'settle']]) {
-    const nextHistory = basis === 'settle' ? undefined : waitResponse(endpoint + '/history', undefined, basis)
+    const nextHistory = waitResponse(historyEndpoint, undefined, basis)
     const nextDaily = waitResponse(dailyEndpoint, date, basis)
+    const beforeDraft = report.requests.length
     await clickText(short)
+    assert.equal(report.requests.length, beforeDraft)
+    await submitHistory()
     if (nextHistory) {
       const response = await nextHistory
       assert.equal(response.status(), 200)
       const body = await response.json()
       assert.equal(body.price_basis, basis)
+      assert.deepEqual(body.read_window, { start_date: start, end_date: end })
       histories.set(basis, body)
       report.history[basis] = await historyStats(response, body)
     }
@@ -284,11 +441,10 @@ async function verifyOnline(origin) {
     await graph().locator('.nsewdrag').waitFor()
     assert.deepEqual(await view(), viewport)
     assert.equal(await selectedDate(), date)
-    assert.deepEqual(await selectedStyle(), [highlight])
+    assert.deepEqual(await selectedStyle(), [])
     assert.equal(await rows().count(), 10)
   }
-  assert.equal(report.requests.filter(request => request.includes('/history?')).length, 5)
-  assert.ok(report.requests.every(request => request.startsWith('GET ')))
+  assert.equal(report.requests.filter(request => request.startsWith('POST ' + historyEndpoint)).length, 6)
   report.agreement = []
   for (const [basis, day] of linked) {
     assert.equal(day.request.price_basis, basis)
@@ -342,16 +498,22 @@ async function verifyOnline(origin) {
   await screenshot('narrow')
   report.checks.push('Real Plotly filters, independent manual axes, local Auto range, zoom, pan, range slider, slot transition, highlight, current exports and basis cache')
   if (mode === 'fixture') {
-    const ihHistory = waitResponse(endpoint + '/history', undefined, 'settle')
+    const ihHistory = waitResponse(historyEndpoint, undefined, 'settle')
     const ihDaily = waitResponse(dailyEndpoint, undefined, 'settle')
     await product('IH')
+    await startDate().fill(start)
+    await endDate().fill(end)
+    await submitHistory()
     assert.equal((await ihHistory).status(), 200)
     assert.equal((await ihDaily).status(), 200)
-    const cachedIM = waitResponse(dailyEndpoint, undefined, 'settle')
+    const refreshedIM = waitResponse(dailyEndpoint, undefined, 'settle')
     await product('IM')
-    assert.equal((await cachedIM).status(), 200)
-    assert.equal(report.requests.filter(request => request.includes('/history?product_code=IM')).length, 5)
+    await startDate().fill(start)
+    await endDate().fill(end)
+    await submitHistory()
+    assert.equal((await refreshedIM).status(), 200)
     await graph().locator('.nsewdrag').waitFor()
+    await switchHighlight.click()
     const nearExpiry = history.series.flatMap(curve =>
       curve.observations.map(point => ({ ...point, contract: curve.contract_code }))).find(point => point.dte_days < 7)
     assert.ok(nearExpiry)
@@ -405,7 +567,7 @@ async function verifyOnline(origin) {
     await page.getByRole('heading', { name: '股指期货跨期价差', exact: true }).waitFor()
     await page.getByRole('button', { name: '退出登录', exact: true }).click()
     await page.getByRole('button', { name: '登录', exact: true }).waitFor()
-    report.checks.push('Authenticated workspace, product cache, other entry points and logout')
+    report.checks.push('Authenticated workspace, explicit product requests, other entry points and logout')
   }
 }
 
@@ -500,8 +662,10 @@ try {
   if (mode === 'demo') await runDemo()
   else if (mode === 'fixture') await runFixture()
   else {
-    await page.goto('http://127.0.0.1:5173' + route)
-    await verifyOnline('http://127.0.0.1:5173')
+    const origin = 'http://127.0.0.1:5173'
+    await page.goto(origin + route)
+    if (mode === 'acquire') await verifyAcquisition()
+    else await verifyOnline(origin)
   }
   assert.deepEqual(report.pageErrors, [])
   report.result = 'PASS'
@@ -512,6 +676,6 @@ try {
   if (page && mode !== 'fixture') await screenshot('failure').catch(() => {})
   throw error
 } finally {
-  await writeFile(resolve(output, mode + '.json'), JSON.stringify(report, null, 2) + '\n')
+  await writeFile(resolve(output, reportName), JSON.stringify(report, null, 2) + '\n')
   await browser?.close()
 }

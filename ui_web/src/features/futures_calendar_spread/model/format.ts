@@ -13,6 +13,7 @@ export const errorMessages: Record<string, string> = {
   request_too_large: '请求超出服务限制，请检查查询参数。', response_too_large: '完整结果超出服务限制，请联系维护人员。',
   slot_resolution_error: '合约阶段解析失败。', calculation_failure: '领域计算失败。', statistical_failure: '统计执行失败。',
   input_contract_error: '上游数据不符合服务契约。', upstream_unavailable: '上游服务暂不可用。', transport_busy: '服务处理容量已满，请稍后手动重试。',
+  gateway_timeout: '服务响应超时，数据准备可能仍在继续。请稍后手动重试。',
   internal_error: '服务发生内部错误。', network: '无法连接数据服务。', invalid_response: '服务返回的数据未通过完整性验证，未展示结果。',
 }
 

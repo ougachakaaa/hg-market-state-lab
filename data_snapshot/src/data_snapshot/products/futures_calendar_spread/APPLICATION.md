@@ -8,15 +8,17 @@ query_daily_spreads(product_code, trade_date, *, calendar_service=None,
                     futures_service=None, index_service=None) -> DailySpreadsResult
 execute_daily_spreads(product_code, trade_date, *, calendar_service=None,
                       futures_service=None, index_service=None) -> DailySpreadsResult
-query_basis_history(product_code, *, calendar_service=None,
-                    futures_service=None, index_service=None) -> BasisHistoryResult
+query_basis_history(product_code, *, price_basis="close", start_date=None, end_date=None,
+                    calendar_service=None, futures_service=None, index_service=None) -> BasisHistoryResult
+execute_basis_history(product_code, *, price_basis, start_date, end_date,
+                      calendar_service=None, futures_service=None, index_service=None) -> BasisHistoryResult
+get_basis_history_metadata() -> BasisHistoryMetadata
 ```
 
-The [historical query](HISTORY.md) uses the same export-only service protocols
-and validates the product before creating services. Its immutable result includes
-`BasisHistoryWindow`, `BasisHistorySeries` and `BasisHistoryObservation`.
-It returns legal partial coverage and uses the facade's classified failure for
-rejected upstream requests, malformed exports and unavailable operations.
+The [history contract](HISTORY.md) owns date bounds, acquisition and coverage.
+The query accepts Export-only services. Execution accepts Ensure and Export.
+Both return the same immutable result and classify upstream operations and
+malformed public results. Metadata reads the family facts and Shanghai clock.
 
 For the two Daily operations, validate the exact canonical product and date before I/O, including
 the Asia/Shanghai future-date rule. Use one `[trade_date, trade_date]` CFFEX

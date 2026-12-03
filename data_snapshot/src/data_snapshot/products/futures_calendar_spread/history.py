@@ -1,17 +1,20 @@
-"""Batch read of cached futures–spot observations by real contract."""
+"""Batch preparation and read of cached futures–spot observations by real contract."""
 
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime
+from functools import partial
 from itertools import groupby
+from types import MappingProxyType
 from typing import Literal
 from zoneinfo import ZoneInfo
 
 from data_lake import (
     CacheIncompatibleError,
     CredentialMissingError,
+    EnsureResult,
     InvalidRequestError,
     OperationError,
 )
@@ -24,14 +27,32 @@ from data_lake.datasets.tushare_trade_calendar import create_service as create_c
 from data_snapshot.cffex_equity_index_basis.semantics import FAMILY_FACTS
 from market_algorithms.futures import SLOTS, Slot, SlotResolutionError
 
-from .daily_index import IndexService, validate_index_export
+from .daily_index import ExecutionIndexService, IndexService, validate_index_export
 from .inputs import UNDERLYING, CalendarSpreadRequest
-from .preparation import CalendarService, FuturesService
-from .prices import IndexPriceField, PriceBasis
+from .preparation import (
+    CalendarService,
+    ExecutionCalendarService,
+    ExecutionFuturesService,
+    FuturesService,
+)
+from .prices import IndexPriceField, PriceBasis, PriceSelection
 from .query_models import CalendarSpreadQueryError, validate_price_basis
 from .spot_metrics import calculate_spot_metrics, remaining_contract_days
 from .universe import resolve_product_day
-from .validation import PublicInputError, validate_calendar, validate_futures
+from .validation import PublicInputError, validate_calendar, validate_ensure, validate_futures
+
+
+@dataclass(frozen=True, slots=True)
+class BasisHistoryMetadata:
+    today: date
+    listing_dates: Mapping[str, date]
+
+
+def get_basis_history_metadata() -> BasisHistoryMetadata:
+    listing_dates = {code: date.fromisoformat(facts[1]) for code, facts in FAMILY_FACTS.items()}
+    return BasisHistoryMetadata(
+        datetime.now(ZoneInfo("Asia/Shanghai")).date(), MappingProxyType(listing_dates),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,7 +96,9 @@ class BasisHistoryResult:
 
 
 @contextmanager
-def _classify_source_failure(dependency: str) -> Iterator[None]:
+def _classify_source_failure(
+    dependency: str, operation: Literal["export", "ensure"] = "export",
+) -> Iterator[None]:
     cause: Exception
     try:
         yield
@@ -88,11 +111,12 @@ def _classify_source_failure(dependency: str) -> Iterator[None]:
     except OperationError as exc:
         category, reason, cause = "upstream_unavailable", "operation_unavailable", exc
     except PublicInputError as exc:
-        category, reason, cause = "input_contract_error", "malformed_export", exc
+        category, cause = "input_contract_error", exc
+        reason = "malformed_export" if operation == "export" else "malformed_ensure_result"
     else:
         return
     raise CalendarSpreadQueryError(
-        category, "history", dependency, reason, reason_code=reason, operation="export",
+        category, "history", dependency, reason, reason_code=reason, operation=operation,
     ) from cause
 
 
@@ -109,35 +133,139 @@ def _calendar_ranges(dates: list[date]) -> Iterator[tuple[date, ...]]:
         yield tuple(day for _, day in batch)
 
 
-def query_basis_history(
-    product_code: str,
-    *,
-    price_basis: PriceBasis = "close",
-    calendar_service: CalendarService | None = None,
-    futures_service: FuturesService | None = None,
-    index_service: IndexService | None = None,
-) -> BasisHistoryResult:
+def _history_request(
+    product_code: str, price_basis: PriceBasis, start_date: date | None, end_date: date | None,
+    *, allow_omitted_dates: bool,
+) -> tuple[CalendarSpreadRequest, PriceSelection]:
     if type(product_code) is not str or product_code not in UNDERLYING:
         raise CalendarSpreadQueryError(
             "invalid_request", "validation", "request", "Expected canonical IF/IH/IC/IM",
         )
     prices = validate_price_basis(price_basis)
-    today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
-    start = date.fromisoformat(FAMILY_FACTS[product_code][1])
-    underlying = UNDERLYING[product_code]
-    full_window = CalendarSpreadRequest(product_code, start, today)
+    metadata = get_basis_history_metadata()
+    listing = metadata.listing_dates[product_code]
+    if allow_omitted_dates and start_date is None and end_date is None:
+        start_date, end_date = listing, metadata.today
+    if (
+        type(start_date) is not date or type(end_date) is not date
+        or not listing <= start_date <= end_date <= metadata.today
+    ):
+        raise CalendarSpreadQueryError(
+            "invalid_request", "validation", "request", "Invalid history date range",
+        )
+    return CalendarSpreadRequest(product_code, start_date, end_date), prices
+
+
+def _ensure_range(
+    operation: Callable[[], EnsureResult], request: CalendarSpreadRequest,
+    dependency: str, code: str, sessions: tuple[date, ...] = (),
+) -> None:
+    with _classify_source_failure(dependency, "ensure"):
+        raw = operation()
+        try:
+            validate_ensure(
+                raw, request, dependency, sessions, target_code=code,
+                one_record_per_unit=dependency == "index",
+            )
+        except (AttributeError, TypeError) as exc:
+            raise PublicInputError("Malformed history Ensure result") from exc
+
+
+def _calendar_facts(
+    window: CalendarSpreadRequest, service: CalendarService | None,
+    ensure: Callable[[TradeCalendarRange], EnsureResult] | None = None,
+) -> dict[str, dict[date, int]]:
     calendars: dict[str, dict[date, int]] = {}
     with _classify_source_failure("calendar"):
-        calendar = calendar_service if calendar_service is not None else create_calendar_service()
-        for exchange in ("CFFEX", "SSE"):
-            raw = calendar.export(TradeCalendarRange(exchange, start, today))
+        calendar = service if service is not None else create_calendar_service()
+    for exchange in ("CFFEX", "SSE"):
+        request = TradeCalendarRange(exchange, window.start_date, window.end_date)
+        if ensure is not None:
+            _ensure_range(partial(ensure, request), window, "calendar", exchange)
+        with _classify_source_failure("calendar"):
+            raw = calendar.export(request)
             with _validating_export():
-                export = validate_calendar(raw, full_window, exchange=exchange)
-            calendars[exchange] = {row.cal_date: row.is_open for row in export.records}
+                export = validate_calendar(raw, window, exchange=exchange)
+        calendars[exchange] = {row.cal_date: row.is_open for row in export.records}
+    return calendars
 
+
+def query_basis_history(
+    product_code: str,
+    *,
+    price_basis: PriceBasis = "close",
+    start_date: date | None = None,
+    end_date: date | None = None,
+    calendar_service: CalendarService | None = None,
+    futures_service: FuturesService | None = None,
+    index_service: IndexService | None = None,
+) -> BasisHistoryResult:
+    window, prices = _history_request(
+        product_code, price_basis, start_date, end_date, allow_omitted_dates=True,
+    )
+    return _read_history(
+        window, price_basis, prices, _calendar_facts(window, calendar_service),
+        futures_service, index_service,
+    )
+
+
+def execute_basis_history(
+    product_code: str,
+    *,
+    price_basis: PriceBasis,
+    start_date: date,
+    end_date: date,
+    calendar_service: ExecutionCalendarService | None = None,
+    futures_service: ExecutionFuturesService | None = None,
+    index_service: ExecutionIndexService | None = None,
+) -> BasisHistoryResult:
+    window, prices = _history_request(
+        product_code, price_basis, start_date, end_date, allow_omitted_dates=False,
+    )
+    with _classify_source_failure("calendar", "ensure"):
+        calendar = calendar_service if calendar_service is not None else create_calendar_service()
+    calendars = _calendar_facts(window, calendar, calendar.ensure)
+    underlying = UNDERLYING[product_code]
+    cffex, sse = calendars["CFFEX"], calendars["SSE"]
+
+    if cffex:
+        with _classify_source_failure("futures", "ensure"):
+            futures = futures_service if futures_service is not None else create_futures_service()
+        for days in _calendar_ranges(list(cffex)):
+            scope = CalendarSpreadRequest(product_code, days[0], days[-1])
+            request = FuturesDailyRange((product_code,), scope.start_date, scope.end_date)
+            _ensure_range(
+                partial(futures.ensure, request), scope, "futures", product_code,
+                tuple(day for day in days if cffex[day]),
+            )
+        futures_service = futures
+
+    if sse:
+        with _classify_source_failure("index", "ensure"):
+            index = index_service if index_service is not None else create_index_service()
+        for days in _calendar_ranges(list(sse)):
+            scope = CalendarSpreadRequest(product_code, days[0], days[-1])
+            index_request = IndexDailyRange((underlying,), scope.start_date, scope.end_date)
+            _ensure_range(
+                partial(index.ensure, index_request), scope, "index", underlying,
+                tuple(day for day in days if sse[day]),
+            )
+        index_service = index
+
+    return _read_history(window, price_basis, prices, calendars, futures_service, index_service)
+
+
+def _read_history(
+    full_window: CalendarSpreadRequest, price_basis: PriceBasis, prices: PriceSelection,
+    calendars: dict[str, dict[date, int]], futures_service: FuturesService | None,
+    index_service: IndexService | None,
+) -> BasisHistoryResult:
+    product_code = full_window.product_code
+    start, end = full_window.start_date, full_window.end_date
+    underlying = UNDERLYING[product_code]
     cffex, sse = calendars["CFFEX"], calendars["SSE"]
     dates = sorted(cffex.keys() & sse.keys())
-    complete = len(dates) == (today - start).days + 1
+    complete = len(dates) == (end - start).days + 1
     open_dates: list[date] = []
     covered: list[BasisHistoryWindow] = []
     observations: dict[str, list[BasisHistoryObservation]] = defaultdict(list)
@@ -207,7 +335,7 @@ def query_basis_history(
 
     return BasisHistoryResult(
         product_code, underlying, price_basis, prices.futures_field, prices.index_field,
-        tuple(sorted(contract_codes)), BasisHistoryWindow(start, today),
+        tuple(sorted(contract_codes)), BasisHistoryWindow(start, end),
         "complete" if complete else "partial",
         tuple(covered), tuple(open_dates), tuple(sorted(selectable)),
         tuple(BasisHistorySeries(code, tuple(observations[code])) for code in sorted(observations)),

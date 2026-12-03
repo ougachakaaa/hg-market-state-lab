@@ -55,6 +55,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/data/futures-calendar-spread/history/metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History Metadata */
+        get: operations["get_futures_calendar_spread_history_metadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/data/futures-calendar-spread/history/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** History Execution */
+        post: operations["execute_futures_calendar_spread_history"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/data/futures-calendar-spread/query": {
         parameters: {
             query?: never;
@@ -105,6 +139,41 @@ export interface components {
         /** AuthErrorResponse */
         AuthErrorResponse: {
             error: components["schemas"]["AuthErrorBody"];
+        };
+        /** BasisHistoryExecutionRequest */
+        BasisHistoryExecutionRequest: {
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Price Basis
+             * @enum {string}
+             */
+            price_basis: "open" | "close" | "high" | "low" | "settle";
+            /**
+             * Product Code
+             * @enum {string}
+             */
+            product_code: "IF" | "IH" | "IC" | "IM";
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+        };
+        /** BasisHistoryMetadataResponse */
+        BasisHistoryMetadataResponse: {
+            /** Listing Dates */
+            listing_dates: {
+                [key: string]: string;
+            };
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
         };
         /** BasisHistoryObservation */
         BasisHistoryObservation: {
@@ -474,7 +543,7 @@ export interface components {
              */
             kind: "invalid_request" | "incomplete_inputs" | "upstream_unavailable" | "input_contract_error" | "slot_resolution_error" | "calculation_failure" | "statistical_failure" | "internal_error" | "transport_busy" | "request_too_large" | "response_too_large";
             /** Param */
-            param?: ("product_code" | "trade_date" | "price_basis" | "history_start" | "evaluation_date" | "metric" | "histogram_edges") | null;
+            param?: ("product_code" | "trade_date" | "price_basis" | "start_date" | "end_date" | "history_start" | "evaluation_date" | "metric" | "histogram_edges") | null;
             /** Reason Code */
             reason_code?: ("cache_incomplete" | "final_export_incomplete" | "credential_missing" | "cache_incompatible" | "operation_unavailable" | "malformed_export" | "malformed_ensure_result" | "upstream_request_rejected") | null;
         };
@@ -848,12 +917,175 @@ export interface operations {
             query: {
                 product_code: "IF" | "IH" | "IC" | "IM";
                 price_basis?: "open" | "close" | "high" | "low" | "settle";
+                start_date?: string | null;
+                end_date?: string | null;
             };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasisHistoryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"];
+                };
+            };
+            /** @description HTTP access error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponse"];
+                };
+            };
+            /** @description HTTP access error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"] | components["schemas"]["AuthErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"];
+                };
+            };
+        };
+    };
+    get_futures_calendar_spread_history_metadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasisHistoryMetadataResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"];
+                };
+            };
+            /** @description HTTP access error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponse"];
+                };
+            };
+            /** @description HTTP access error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"] | components["schemas"]["AuthErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"];
+                };
+            };
+        };
+    };
+    execute_futures_calendar_spread_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BasisHistoryExecutionRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

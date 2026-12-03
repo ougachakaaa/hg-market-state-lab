@@ -1,8 +1,9 @@
 import { protectedRequest } from '../../../shared/http/protectedRequest'
 import { matchesPriceResponse, validatePriceResult, type PriceQuery, type PriceResult, type ErrorResult } from './validateResult'
-import { matchesHistoryResponse, validateHistory, type History, type ProductCode } from './validateHistory'
-
-import type { PriceBasis } from '../model/prices'
+import {
+  matchesHistoryMetadata, matchesHistoryResponse, validateHistory, validateHistoryMetadata,
+  type History, type HistoryMetadata, type HistoryRequest,
+} from './validateHistory'
 
 const gateway = '/api/data/futures-calendar-spread'
 
@@ -18,11 +19,15 @@ const errors: Record<number, string[]> = {
   422: ['slot_resolution_error', 'calculation_failure', 'statistical_failure'],
   502: ['input_contract_error'], 503: ['upstream_unavailable', 'transport_busy'], 500: ['internal_error'],
 }
-async function read(url: string, signal: AbortSignal, matches: typeof matchesPriceResponse): Promise<unknown> {
+async function read(
+  url: string, signal: AbortSignal, matches: typeof matchesPriceResponse,
+  init: RequestInit = { method: 'GET' },
+): Promise<unknown> {
   let response: Response
-  try { response = await protectedRequest(url, signal, { method: 'GET' }) }
+  try { response = await protectedRequest(url, signal, init) }
   catch (e) { if (signal.aborted || (e instanceof DOMException && e.name === 'AbortError')) throw e; throw new QueryError('network') }
   if (response.status === 401) throw new DOMException('Authentication required', 'AbortError')
+  if (response.status === 504) throw new QueryError('gateway_timeout')
   let body: unknown
   try { body = await response.json() } catch { throw new QueryError('invalid_response') }
   if (signal.aborted) throw new DOMException('Cancelled', 'AbortError')
@@ -42,9 +47,17 @@ async function read(url: string, signal: AbortSignal, matches: typeof matchesPri
   return body
 }
 
-export async function loadHistory(product: ProductCode, basis: PriceBasis, signal: AbortSignal): Promise<History> {
-  const body = await read(gateway + '/history?' + new URLSearchParams({ product_code: product, price_basis: basis }), signal, matchesHistoryResponse)
-  try { return validateHistory(body, product, basis) }
+export async function loadHistory(request: HistoryRequest, signal: AbortSignal): Promise<History> {
+  const body = await read(gateway + '/history/query', signal, matchesHistoryResponse, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request),
+  })
+  try { return validateHistory(body, request.product_code, request.price_basis, request) }
+  catch { throw new QueryError('invalid_response') }
+}
+
+export async function loadHistoryMetadata(signal: AbortSignal): Promise<HistoryMetadata> {
+  const body = await read(gateway + '/history/metadata', signal, matchesHistoryMetadata)
+  try { return validateHistoryMetadata(body) }
   catch { throw new QueryError('invalid_response') }
 }
 

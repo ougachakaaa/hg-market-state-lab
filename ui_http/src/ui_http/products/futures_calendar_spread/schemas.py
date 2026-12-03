@@ -60,6 +60,26 @@ class DailyPriceRequest(DailyRequest):
 class BasisHistoryRequest(Wire):
     product_code: Product
     price_basis: PriceBasis = "close"
+    start_date: DateOnly | None = None
+    end_date: DateOnly | None = None
+
+    @model_validator(mode="after")
+    def paired_dates(self) -> Self:
+        if (self.start_date is None) != (self.end_date is None):
+            raise ValueError("Both history dates are required for an explicit window")
+        return self
+
+
+class BasisHistoryExecutionRequest(Wire):
+    product_code: Product
+    price_basis: PriceBasis
+    start_date: DateOnly
+    end_date: DateOnly
+
+
+class BasisHistoryMetadataResponse(Wire):
+    today: DateOnly
+    listing_dates: dict[Product, DateOnly]
 
 
 class BasisHistoryWindow(Wire):
@@ -537,6 +557,8 @@ Param = Literal[
     "product_code",
     "trade_date",
     "price_basis",
+    "start_date",
+    "end_date",
     "history_start",
     "evaluation_date",
     "metric",

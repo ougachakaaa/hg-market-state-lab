@@ -7,7 +7,13 @@ from math import log
 import pytest
 
 from calendar_spread_fixtures import AFTER, DAY, UNDERLYING, Services, coverage, future
-from data_lake import CacheIncompatibleError, InvalidRequestError, OperationError
+from data_lake import (
+    CacheIncompatibleError,
+    EnsureResult,
+    InvalidRequestError,
+    OperationError,
+    UnitFailure,
+)
 from data_lake.datasets.tushare_index_daily import IndexDailyRange
 from data_lake.datasets.tushare_trade_calendar import TradeCalendarRange
 from data_snapshot.products import futures_calendar_spread as product
@@ -444,3 +450,123 @@ def test_slot_contract_errors_and_programming_errors_propagate(monkeypatch):
     monkeypatch.setattr(history, "resolve_product_day", bug)
     with pytest.raises(RuntimeError, match="programming defect"):
         exports.history()
+
+
+class HistoryExecutionServices(HistoryExports):
+    def __init__(self, code="IM"):
+        super().__init__(code)
+        self.ensures = []
+        self.malformed_ensure = False
+        self.ensure_error = None
+
+    def ensure(self, request):
+        self.ensures.append(request)
+        if self.ensure_error:
+            raise self.ensure_error
+        if self.malformed_ensure:
+            return None
+        self.calls.append(("ensure", request))
+        view = self.export(request)
+        self.calls.pop()  # Coverage inside the fake Ensure is not a Product Export.
+        c = view.coverage
+        if isinstance(request, TradeCalendarRange):
+            code, days = request.exchange, {row.cal_date for row in view.records}
+            missing = tuple(
+                request.start_date + timedelta(days=offset)
+                for offset in range(c.requested_units)
+                if request.start_date + timedelta(days=offset) not in days
+            )
+        elif isinstance(request, IndexDailyRange):
+            code = request.index_codes[0]
+            days = {row.trade_date for row in view.records}
+            missing = tuple(
+                row.cal_date for row in self.calendar_rows["SSE"]
+                if row.is_open and request.start_date <= row.cal_date <= request.end_date
+                and row.cal_date not in days
+            )
+        else:
+            code, missing = request.product_codes[0], tuple(sorted(self.missing_futures))
+        return EnsureResult(
+            c.requested_units, c.successful_units, len(missing), 0, len(missing), 0, c.complete,
+            tuple(UnitFailure((code, day), "fixture unit remains missing") for day in missing),
+        )
+
+    def execute(self, *, start_date=THURSDAY, end_date=WEDNESDAY, price_basis="settle"):
+        return product.execute_basis_history(
+            self.futures.scope.product_codes[0], start_date=start_date, end_date=end_date,
+            price_basis=price_basis, calendar_service=self,
+            futures_service=self, index_service=self,
+        )
+
+
+def test_explicit_execution_scopes_public_ensure_and_shares_read_financials():
+    services = HistoryExecutionServices()
+    result = services.execute(start_date=DAY, end_date=AFTER)
+    assert result.read_window == product.BasisHistoryWindow(DAY, AFTER)
+    assert result.coverage_status == "complete"
+    assert len(services.ensures) == 4
+    assert all((r.start_date, r.end_date) == (DAY, AFTER) for r in services.ensures)
+    assert [(item[1] if isinstance(item, tuple) else item) for item in services.calls[:6]] == [
+        services.ensures[0], services.ensures[0],
+        services.ensures[1], services.ensures[1],
+        services.ensures[2], services.ensures[3],
+    ]
+    assert services.calls[-2:] == services.ensures[-2:]
+    assert result == product.query_basis_history(
+        "IM", start_date=DAY, end_date=AFTER, price_basis="settle",
+        calendar_service=services, futures_service=services, index_service=services,
+    )
+    assert len(services.ensures) == 4
+
+
+def test_ensure_complete_is_not_export_coverage():
+    services = HistoryExecutionServices()
+    ensure = services.ensure
+    services.missing_futures.add(DAY)
+    services.futures_rows = tuple(row for row in services.futures_rows if row.trade_date != DAY)
+    services.ensure = lambda request: replace(ensure(request), complete=True)
+    result = services.execute()
+    assert result.coverage_status == "partial"
+    assert DAY not in result.selectable_trade_dates
+    assert result.selectable_trade_dates
+
+
+def test_partial_calendar_only_prepares_verified_prerequisite_intervals():
+    services = HistoryExecutionServices()
+    services.calendar_rows["SSE"] = tuple(
+        row for row in services.calendar_rows["SSE"] if row.cal_date != DAY
+    )
+    result = services.execute()
+    assert result.coverage_status == "partial"
+    futures = services.ensures[2]
+    assert (futures.start_date, futures.end_date) == (THURSDAY, WEDNESDAY)
+    assert [(r.start_date, r.end_date) for r in services.ensures[3:]] == [
+        (THURSDAY, THURSDAY), (DAY + timedelta(days=1), WEDNESDAY),
+    ]
+
+
+@pytest.mark.parametrize(("changes", "category", "reason"), [
+    ({"malformed_ensure": True}, "input_contract_error", "malformed_ensure_result"),
+    ({"ensure_error": OperationError("internal")}, "upstream_unavailable", "operation_unavailable"),
+])
+def test_history_execution_classifies_ensure_errors(changes, category, reason):
+    services = HistoryExecutionServices()
+    for name, value in changes.items():
+        setattr(services, name, value)
+    with pytest.raises(product.CalendarSpreadQueryError) as caught:
+        services.execute()
+    assert (caught.value.category, caught.value.reason_code, caught.value.operation) == (
+        category, reason, "ensure",
+    )
+
+
+@pytest.mark.parametrize(("start", "end"), [
+    (AFTER, DAY), (date(2022, 7, 21), DAY), (DAY, date.max), (None, DAY),
+    ("2024-10-18", DAY),
+])
+def test_history_rejects_invalid_explicit_windows_before_data_calls(start, end):
+    services = HistoryExecutionServices()
+    with pytest.raises(product.CalendarSpreadQueryError) as caught:
+        services.execute(start_date=start, end_date=end)
+    assert caught.value.category == "invalid_request"
+    assert not services.ensures and not services.calls

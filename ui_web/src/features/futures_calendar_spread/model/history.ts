@@ -6,37 +6,76 @@ export type ColorMode = 'contract' | 'slot'
 type Point = History['series'][number]['observations'][number]
 const dayMs = 86_400_000
 
+export function yearsBefore(date: string, years: number) {
+  const start = new Date(date)
+  const month = start.getUTCMonth()
+  start.setUTCFullYear(start.getUTCFullYear() - years)
+  if (start.getUTCMonth() !== month) start.setUTCDate(0)
+  return start.toISOString().slice(0, 10)
+}
+
 export function historyRanges(dates: readonly string[]) {
   const first = Date.parse(dates[0])
   const last = Date.parse(dates[dates.length - 1])
-  const start = new Date(last)
-  const month = start.getUTCMonth()
-  start.setUTCFullYear(start.getUTCFullYear() - 1)
-  if (start.getUTCMonth() !== month) start.setUTCDate(0)
   if (first === last) {
     const padded: TimeRange = [first - dayMs / 2, last + dayMs / 2]
     return { full: padded, initial: padded }
   }
   return {
     full: [first, last] as TimeRange,
-    initial: [Math.max(first, start.getTime()), last] as TimeRange,
+    initial: [Math.max(first, Date.parse(yearsBefore(dates[dates.length - 1], 1))), last] as TimeRange,
   }
 }
 
-export function nearestTradeDate(dates: readonly string[], range: TimeRange, position: number) {
-  let nearest: string | undefined
-  let distance = Infinity
-  for (const date of dates) {
-    const time = Date.parse(date)
-    if (time > range[1]) break
-    if (time < range[0]) continue
-    const delta = Math.abs(time - position)
-    if (delta < distance) {
-      nearest = date
-      distance = delta
+export function clampViewport(range: TimeRange, full: TimeRange): TimeRange {
+  const width = range[1] - range[0]
+  if (!(width > 0) || width >= full[1] - full[0]) return full
+  const start = Math.max(full[0], Math.min(range[0], full[1] - width))
+  return start === range[0] ? range : [start, start + width]
+}
+
+type Dated = { time: number }
+type ObservedDay = Dated & { date: string; observations: { contract: string; point: Point }[] }
+
+export function dateIndex(curves: ReturnType<typeof projectHistory>): ObservedDay[] {
+  const byDate = new Map<string, ObservedDay>()
+  for (const { contractCode, points } of curves) {
+    for (const point of points) {
+      if (!point) continue
+      let day = byDate.get(point.trade_date)
+      if (!day) {
+        day = { date: point.trade_date, time: Date.parse(point.trade_date), observations: [] }
+        byDate.set(point.trade_date, day)
+      }
+      day.observations.push({ contract: contractCode, point })
     }
   }
-  return nearest
+  return [...byDate.values()].sort((a, b) => a.time - b.time)
+}
+
+function lowerBound(dates: readonly Dated[], position: number) {
+  let start = 0, end = dates.length
+  while (start < end) {
+    const middle = (start + end) >>> 1
+    if (dates[middle].time < position) start = middle + 1
+    else end = middle
+  }
+  return start
+}
+
+export function* daysInRange<T extends Dated>(dates: readonly T[], range: TimeRange) {
+  for (let i = lowerBound(dates, range[0]); i < dates.length && dates[i].time <= range[1]; i++) {
+    yield dates[i]
+  }
+}
+
+export function nearestTradeDate(dates: readonly ObservedDay[], range: TimeRange, position: number) {
+  const next = lowerBound(dates, Math.max(range[0], Math.min(range[1], position)))
+  const before = dates[next - 1], after = dates[next]
+  const validBefore = before && before.time >= range[0] && before.time <= range[1]
+  const validAfter = after && after.time >= range[0] && after.time <= range[1]
+  if (validBefore && (!validAfter || position - before.time <= after.time - position)) return before.date
+  return validAfter ? after.date : undefined
 }
 
 export function projectHistory(history: History, minDte: number) {
@@ -84,9 +123,9 @@ export function assignContractColors(codes: readonly string[], previous?: Readon
   return colors
 }
 
-type LineRun = { color: string; points: Point[] }
+type LineRun = { color: string; points: (Point | null)[] }
 export function slotRuns(points: readonly (Point | null)[]): LineRun[] {
-  const runs: LineRun[] = []
+  const grouped = new Map<string, LineRun>()
   let active: LineRun | undefined
   let previous: Point | null = null
   for (const point of points) {
@@ -94,23 +133,24 @@ export function slotRuns(points: readonly (Point | null)[]): LineRun[] {
       const color = slotColor(previous.slot)
       if (active?.color === color) active.points.push(point)
       else {
-        active = { color, points: [previous, point] }
-        runs.push(active)
+        active = grouped.get(color)
+        if (active) active.points.push(null, previous, point)
+        else {
+          active = { color, points: [previous, point] }
+          grouped.set(color, active)
+        }
       }
     } else active = undefined
     previous = point
   }
-  return runs
+  return [...grouped.values()]
 }
 
-export function automaticYRange(projected: ReturnType<typeof projectHistory>, metric: HistoryMetric, range: TimeRange): TimeRange {
+export function automaticYRange(dates: readonly ObservedDay[], metric: HistoryMetric, range: TimeRange): TimeRange {
   let min = Infinity
   let max = -Infinity
-  for (const { points } of projected) {
-    for (const point of points) {
-      if (!point) continue
-      const time = Date.parse(point.trade_date)
-      if (time < range[0] || time > range[1]) continue
+  for (const day of daysInRange(dates, range)) {
+    for (const { point } of day.observations) {
       min = Math.min(min, point[metric])
       max = Math.max(max, point[metric])
     }

@@ -21,6 +21,7 @@ from ui_http.products.futures_calendar_spread.endpoint import (
     get_daily_execution,
     get_daily_price_query,
     get_daily_query,
+    get_history_execution,
     get_history_query,
 )
 from ui_http.products.futures_calendar_spread.schemas import BasisHistoryResponse, DailyResponse
@@ -33,6 +34,11 @@ DAILY = "/data/futures-calendar-spread"
 EXECUTION = DAILY + "/query"
 HISTORY = DAILY + "/history"
 PRICE_DAILY = DAILY + "/daily"
+HISTORY_EXECUTION = HISTORY + "/query"
+HISTORY_BODY = {
+    "product_code": "IM", "price_basis": "settle", "start_date": DAY.isoformat(),
+    "end_date": AFTER.isoformat(),
+}
 DAILY_BODY = {"product_code": "IM", "trade_date": DAY.isoformat()}
 QUERY = "?product_code=IM&trade_date=" + DAY.isoformat()
 
@@ -653,8 +659,8 @@ def test_daily_read_and_execution_dependencies_are_independent(product):
     dq.assert_called_once_with("IM", DAY)
 
 
-@pytest.mark.parametrize("include_history", [False, True])
-def test_cancelled_requests_hold_shared_capacity(product, include_history):
+@pytest.mark.parametrize("route", [EXECUTION, HISTORY, HISTORY_EXECUTION])
+def test_cancelled_requests_hold_shared_capacity(product, route):
     import httpx
 
     app, client, dq = product
@@ -678,15 +684,17 @@ def test_cancelled_requests_hold_shared_capacity(product, include_history):
     dq.side_effect = slow
     history_result = HistoryExports().history()
     app.dependency_overrides[get_history_query] = lambda: slow
+    app.dependency_overrides[get_history_execution] = lambda: slow
 
     async def scenario():
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url=ORIGIN,
             headers={"Origin": ORIGIN}, cookies=client.cookies,
         ) as caller:
+            data = HISTORY_BODY if route == HISTORY_EXECUTION else DAILY_BODY
             other = (
-                caller.get(HISTORY + "?product_code=IM") if include_history
-                else caller.post(EXECUTION, json=DAILY_BODY)
+                caller.get(HISTORY + "?product_code=IM") if route == HISTORY
+                else caller.post(route, json=data)
             )
             tasks = [asyncio.create_task(caller.get(DAILY + QUERY)), asyncio.create_task(other)]
             try:
@@ -1020,3 +1028,58 @@ def test_price_read_keeps_pairs_when_index_reference_is_unavailable(product, mod
         row["reason"] == "index_reference_unavailable" and row["signed_spread"] is None
         for row in result["futures_spot_comparisons"]
     )
+
+
+def test_history_execution_checks_dates_and_response_identity(product, monkeypatch):
+    app, client, _ = product
+    services = HistoryExports()
+    dates = {"start_date": DAY, "end_date": AFTER}
+    result = daily_product.query_basis_history(
+        "IM", price_basis="settle", **dates,
+        calendar_service=services, futures_service=services, index_service=services,
+    )
+    query, execution = Mock(return_value=result), Mock(return_value=result)
+    app.dependency_overrides[get_history_query] = lambda: query
+    app.dependency_overrides[get_history_execution] = lambda: execution
+    assert client.get(HISTORY, params=HISTORY_BODY).json() == client.post(
+        HISTORY_EXECUTION, json=HISTORY_BODY,
+    ).json()
+    query.assert_called_once_with("IM", price_basis="settle", **dates)
+    execution.assert_called_once_with("IM", price_basis="settle", **dates)
+    assert client.post(HISTORY_EXECUTION, json=HISTORY_BODY).json()["read_window"] == {
+        name: value.isoformat() for name, value in dates.items()
+    }
+    execution.return_value = services.history(price_basis="settle")
+    error(client.post(HISTORY_EXECUTION, json=HISTORY_BODY), 500, "internal_error")
+    execution.return_value = result
+    monkeypatch.setattr(transport, "MAX_RESPONSE_BYTES", 100)
+    error(client.post(HISTORY_EXECUTION, json=HISTORY_BODY), 413, "response_too_large")
+
+
+def test_history_execution_rejects_bad_requests_and_exposes_read_only_metadata(product):
+    app, client, _ = product
+    execution, query = Mock(), Mock()
+    app.dependency_overrides[get_history_execution] = lambda: execution
+    app.dependency_overrides[get_history_query] = lambda: query
+    assert TestClient(app).post(HISTORY_EXECUTION, content="{").status_code == 401
+    assert client.post(HISTORY_EXECUTION, json=HISTORY_BODY, headers={
+        "Origin": "http://example.org",
+    }).status_code == 403
+    error(client.post(HISTORY_EXECUTION, json={**HISTORY_BODY, "start_date": "20241018"}),
+          400, "invalid_request", "start_date")
+    error(client.post(HISTORY_EXECUTION, json={**HISTORY_BODY, "price_basis": None}),
+          400, "invalid_request", "price_basis")
+    error(client.post(HISTORY_EXECUTION, content=json.dumps(HISTORY_BODY)[:-1]
+                      + ',"start_date":"2024-10-18"}',
+                      headers={"Content-Type": "application/json"}),
+          400, "invalid_request", "start_date")
+    error(client.post(HISTORY_EXECUTION + "?product_code=IM", json=HISTORY_BODY),
+          400, "invalid_request")
+    error(client.get(HISTORY, params={"product_code": "IM", "end_date": DAY}),
+          400, "invalid_request")
+    metadata = client.get(HISTORY + "/metadata")
+    assert metadata.status_code == 200
+    assert metadata.json()["listing_dates"]["IC"] == "2015-04-16"
+    assert metadata.headers["cache-control"] == "no-store"
+    execution.assert_not_called()
+    query.assert_not_called()

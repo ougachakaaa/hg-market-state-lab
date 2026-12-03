@@ -1,125 +1,189 @@
-import { useEffect, useRef, useState } from 'react'
-import { loadHistory, QueryError } from '../api/query'
-import type { History, ProductCode } from '../api/validateHistory'
-import { assignContractColors, historyRanges, type TimeRange } from '../model/history'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { loadHistory, loadHistoryMetadata, QueryError } from '../api/query'
+import type { History, HistoryMetadata, HistoryRequest, ProductCode } from '../api/validateHistory'
+import { assignContractColors, clampViewport, historyRanges, yearsBefore, type TimeRange } from '../model/history'
 import type { PriceBasis } from '../model/prices'
 import { useQuery } from './useQuery'
 
-type HistoryKey = { product: ProductCode; basis: PriceBasis }
 type Selection = { visibleTimeRange: TimeRange; selectedTradeDate?: string; selectedContract?: string }
-type HistoryState =
-  | { status: 'idle' | 'loading' }
-  | { status: 'error'; error: QueryError }
-  | { status: 'success'; history: History; selection?: Selection; colors: ReadonlyMap<string, string> }
+type Accepted = {
+  history: History
+  selection?: Selection
+  fullRange?: TimeRange
+  dates: ReadonlySet<string>
+  colors: ReadonlyMap<string, string>
+}
+type Submission = { status: 'loading'; request: HistoryRequest } | { status: 'error'; request: HistoryRequest; error: QueryError }
+
+function failure(error: unknown) {
+  return error instanceof QueryError ? error : new QueryError('network')
+}
+
+function sameWindow(history: History, request: HistoryRequest) {
+  return history.product_code === request.product_code &&
+    history.read_window.start_date === request.start_date && history.read_window.end_date === request.end_date
+}
+
+function dayRequest(history: History, trade_date: string) {
+  return { product_code: history.product_code, price_basis: history.price_basis, trade_date }
+}
+
+function draftWindow(metadata: HistoryMetadata, product: ProductCode, years?: number) {
+  const listing = metadata.listing_dates[product]
+  const start = years === undefined ? listing : yearsBefore(metadata.today, years)
+  return { start_date: start < listing ? listing : start, end_date: metadata.today }
+}
 
 export function useHistory() {
   const daily = useQuery()
-  const cache = useRef(new Map<string, History>())
+  const { select: selectDay, reset: resetDay } = daily
+  const latest = useRef<Accepted | undefined>(undefined)
   const palettes = useRef(new Map<ProductCode, ReadonlyMap<string, string>>())
   const request = useRef<AbortController | undefined>(undefined)
-  const activeKey = useRef<HistoryKey | undefined>(undefined)
-  const view = useRef<Selection | undefined>(undefined)
-  const [key, setKey] = useState<HistoryKey>()
-  const [state, setState] = useState<HistoryState>({ status: 'idle' })
+  const metadataRequest = useRef<AbortController | undefined>(undefined)
+  const [metadata, setMetadata] = useState<HistoryMetadata>()
+  const [metadataError, setMetadataError] = useState<QueryError>()
+  const [draft, setDraft] = useState<HistoryRequest>()
+  const [accepted, setAccepted] = useState<Accepted>()
+  const [submission, setSubmission] = useState<Submission>()
 
-  useEffect(() => {
-    const responses = cache.current
-    const colors = palettes.current
-    return () => {
-      request.current?.abort()
-      responses.clear()
-      colors.clear()
-      view.current = undefined
-    }
+  const refreshMetadata = useCallback(() => {
+    metadataRequest.current?.abort()
+    const controller = new AbortController()
+    metadataRequest.current = controller
+    void loadHistoryMetadata(controller.signal).then(value => {
+      if (!controller.signal.aborted) {
+        setMetadata(value)
+        setMetadataError(undefined)
+      }
+    }).catch(error => {
+      if (!controller.signal.aborted && error?.name !== 'AbortError') setMetadataError(failure(error))
+    })
   }, [])
 
-  function activate(history: History) {
-    const colors = assignContractColors(history.contract_codes, palettes.current.get(history.product_code))
-    palettes.current.set(history.product_code, colors)
-    const dates = history.selectable_trade_dates
-    const previous = view.current
-    if (!dates.length) {
-      if (previous) view.current = { visibleTimeRange: previous.visibleTimeRange }
-      setState({ status: 'success', history, colors })
-      return
+  useEffect(() => {
+    const colors = palettes.current
+    refreshMetadata()
+    return () => {
+      colors.clear()
+      metadataRequest.current?.abort()
+      request.current?.abort()
+      latest.current = undefined
     }
-    const { full, initial } = historyRanges(dates)
-    const overlap: TimeRange = previous
-      ? [Math.max(previous.visibleTimeRange[0], full[0]), Math.min(previous.visibleTimeRange[1], full[1])]
-      : initial
-    const selectedTradeDate = previous
-      ? dates.find(date => date === previous.selectedTradeDate)
-      : dates.at(-1)
-    const selectedContract = previous?.selectedContract
-    const selection = {
-      visibleTimeRange: overlap[0] < overlap[1] ? overlap : initial,
-      selectedTradeDate,
-      selectedContract: selectedContract && history.contract_codes.includes(selectedContract) ? selectedContract : undefined,
-    }
-    view.current = selection
-    setState({ status: 'success', history, selection, colors })
-    if (selectedTradeDate) daily.select({
-      product_code: history.product_code, price_basis: history.price_basis, trade_date: selectedTradeDate,
-    })
-  }
+  }, [refreshMetadata])
 
-  function open(next: HistoryKey) {
-    request.current?.abort()
-    activeKey.current = next
-    setKey(next)
-    daily.reset()
-    const id = next.product + '/' + next.basis
-    const hit = cache.current.get(id)
-    if (hit) {
-      activate(hit)
-      return
-    }
-    const controller = new AbortController()
-    request.current = controller
-    setState({ status: 'loading' })
-    void loadHistory(next.product, next.basis, controller.signal).then(history => {
-      if (controller.signal.aborted || activeKey.current !== next) return
-      cache.current.set(id, history)
-      activate(history)
-    }).catch(error => {
-      if (controller.signal.aborted || activeKey.current !== next || error?.name === 'AbortError') return
-      setState({ status: 'error', error: error instanceof QueryError ? error : new QueryError('network') })
-    })
-  }
+  // Refresh the date bound when a long-lived page crosses midnight in Shanghai.
+  useEffect(() => {
+    if (!metadata) return
+    const nextMidnight = Date.parse(metadata.today + 'T16:00:00Z')
+    if (nextMidnight <= Date.now()) return
+    const timer = window.setTimeout(refreshMetadata, nextMidnight - Date.now() + 100)
+    return () => window.clearTimeout(timer)
+  }, [metadata, refreshMetadata])
 
   function selectProduct(product: ProductCode) {
-    if (activeKey.current?.product === product) return
-    view.current = undefined
-    open({ product, basis: 'settle' })
+    if (!metadata || draft?.product_code === product) return
+    setDraft({ product_code: product, price_basis: 'settle', ...draftWindow(metadata, product, 1) })
   }
 
-  function selectBasis(basis: PriceBasis) {
-    const current = activeKey.current
-    if (current && current.basis !== basis) open({ product: current.product, basis })
+  function setBasis(price_basis: PriceBasis) {
+    setDraft(previous => previous && { ...previous, price_basis })
   }
 
-  function selectDate(date: string, contract?: string) {
-    if (state.status !== 'success' || !view.current || !isActive(state.history) ||
-        !state.history.selectable_trade_dates.includes(date)) return
-    view.current = { ...view.current, selectedTradeDate: date, selectedContract: contract ?? view.current.selectedContract }
-    setState({ ...state, selection: view.current })
-    daily.select({ product_code: state.history.product_code, price_basis: state.history.price_basis, trade_date: date })
+  function setDate(field: 'start_date' | 'end_date', value: string) {
+    setDraft(previous => previous && { ...previous, [field]: value })
   }
 
-  function isActive(history: History) {
-    return activeKey.current?.product === history.product_code && activeKey.current.basis === history.price_basis
+  function preset(years?: number) {
+    if (!metadata) return
+    setDraft(previous => previous && { ...previous, ...draftWindow(metadata, previous.product_code, years) })
   }
 
-  function changeRange(range: TimeRange) {
-    if (state.status !== 'success' || !state.selection || !view.current || !isActive(state.history)) return
-    const [start, end] = view.current.visibleTimeRange
-    if (start === range[0] && end === range[1]) return
-    view.current = { ...view.current, visibleTimeRange: range }
-    setState({ ...state, selection: view.current })
+  const draftValid = !!(draft && metadata && draft.start_date >= metadata.listing_dates[draft.product_code] &&
+    draft.start_date <= draft.end_date && draft.end_date <= metadata.today)
+
+  function submit() {
+    if (!draft || !draftValid) return
+    const submitted = { ...draft }
+    if (submission?.status === 'loading' && sameRequest(submitted, submission.request)) return
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
+    setSubmission({ status: 'loading', request: submitted })
+    void loadHistory(submitted, controller.signal).then(history => {
+      if (controller.signal.aborted || request.current !== controller) return
+      const previous = latest.current
+      const priorView = previous && sameWindow(previous.history, submitted) ? previous.selection : undefined
+      const colors = assignContractColors(history.contract_codes, palettes.current.get(submitted.product_code))
+      palettes.current.set(submitted.product_code, colors)
+      const dates = history.selectable_trade_dates
+      const ranges = dates.length ? historyRanges(dates) : undefined
+      let selection: Selection | undefined
+      if (ranges) {
+        const { full, initial } = ranges
+        const oldRange = priorView?.visibleTimeRange
+        const overlap: TimeRange = oldRange
+          ? [Math.max(oldRange[0], full[0]), Math.min(oldRange[1], full[1])]
+          : initial
+        const oldDate = priorView?.selectedTradeDate
+        const oldContract = priorView?.selectedContract
+        selection = {
+          visibleTimeRange: overlap[0] < overlap[1] ? overlap : initial,
+          selectedTradeDate: priorView ? dates.find(date => date === oldDate) : dates.at(-1),
+          selectedContract: oldContract && history.series.some(curve => curve.contract_code === oldContract)
+            ? oldContract : undefined,
+        }
+      }
+      const next = { history, colors, selection, dates: new Set(dates), fullRange: ranges?.full }
+      latest.current = next
+      setAccepted(next)
+      setSubmission(undefined)
+      if (selection?.selectedTradeDate) selectDay(dayRequest(history, selection.selectedTradeDate))
+      else resetDay()
+    }).catch(error => {
+      if (controller.signal.aborted || request.current !== controller || error?.name === 'AbortError') return
+      setSubmission({ status: 'error', request: submitted, error: failure(error) })
+    })
   }
+
+  const selectDate = useCallback((date: string, contract?: string) => {
+    const current = latest.current
+    if (!current?.selection || !current.dates.has(date)) return
+    const selectedContract = contract === undefined ? current.selection.selectedContract
+      : contract === current.selection.selectedContract ? undefined : contract
+    if (date === current.selection.selectedTradeDate && selectedContract === current.selection.selectedContract) return
+    const next = { ...current, selection: { ...current.selection, selectedTradeDate: date, selectedContract } }
+    latest.current = next
+    setAccepted(next)
+    selectDay(dayRequest(current.history, date))
+  }, [selectDay])
+
+  const clearContract = useCallback(() => {
+    const current = latest.current
+    if (!current?.selection?.selectedContract) return
+    const next = { ...current, selection: { ...current.selection, selectedContract: undefined } }
+    latest.current = next
+    setAccepted(next)
+  }, [])
+
+  const changeRange = useCallback((range: TimeRange) => {
+    const current = latest.current
+    if (!current?.selection || !current.fullRange) return
+    const nextRange = clampViewport(range, current.fullRange)
+    const [start, end] = current.selection.visibleTimeRange
+    if (start === nextRange[0] && end === nextRange[1]) return
+    const next = { ...current, selection: { ...current.selection, visibleTimeRange: nextRange } }
+    latest.current = next
+    setAccepted(next)
+  }, [])
 
   return {
-    product: key?.product, basis: key?.basis ?? 'settle', state, daily, selectProduct, selectBasis, selectDate, changeRange,
-    retryHistory: () => { if (state.status === 'error' && key) open({ ...key }) },
+    metadata, metadataError, refreshMetadata, draft, draftValid, accepted, submission, daily,
+    selectProduct, setBasis, setDate, preset, submit, selectDate, clearContract, changeRange,
   }
+}
+
+export function sameRequest(a: HistoryRequest, b: HistoryRequest) {
+  return a.product_code === b.product_code && a.price_basis === b.price_basis &&
+    a.start_date === b.start_date && a.end_date === b.end_date
 }

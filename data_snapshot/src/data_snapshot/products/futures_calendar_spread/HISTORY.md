@@ -1,16 +1,28 @@
 # Futures Calendar Spread 历史期现基差
 
-本契约定义 [Daily Data Product](ARCHITECTURE.md) 的历史读取。[Product 查询](history.py) 和
+本契约定义 [Daily Data Product](ARCHITECTURE.md) 的历史读取和显式准备。[Product 查询](history.py) 和
 [HTTP 接口](../../../../../ui_http/products/futures_calendar_spread/http-contract.md#历史读接口)
-已实现，供 WP3 在线图表与单日联动使用。
+发布历史结果，供在线图表与单日联动使用。
 
 ## 数据范围与读取
 
-公开应用入口 `query_basis_history(product_code, *, price_basis="close")` 接受一个规范 IF/IH/IC/IM 品种。与 [Daily 指数参考](DAILY_INDEX_REFERENCE.md#selection-and-isolation) 使用同一品种与标的映射。查询范围为品种有效上市日（沿用 [CFFEX family 事实](../../cffex_equity_index_basis/ARCHITECTURE.md#family-与标的事实)）至查询开始时的 Asia/Shanghai 当前日期，含两端。请求校验先于服务创建和 I/O。
+`execute_basis_history(product_code, *, price_basis, start_date, end_date)` 准备用户指定
+的闭区间。`query_basis_history` 只读，接受相同的显式闭区间；省略两端时仍从上市日查到
+Asia/Shanghai 当前日期，价格口径默认 Close。两个入口共享 [CFFEX family 事实](../../cffex_equity_index_basis/ARCHITECTURE.md#family-与标的事实)
+及同一品种与标的映射。上市日 ≤ 开始日 ≤ 结束日 ≤ 上海当前日期。请求验证先于 I/O。
+元数据入口发布正式上市日与上海当前日期，日期控件的合法范围独立于缓存覆盖。
 
-- 通过 DataLake 公开 [Calendar](../../../../../data_lake/datasets/tushare_trade_calendar/SERVICE.md)、[Futures](../../../../../data_lake/datasets/tushare_equity_index_futures/SERVICE.md) 和 [Index](../../../../../data_lake/datasets/tushare_index_daily/SERVICE.md) Export 读取已提交事实。先分别取得 CFFEX 与 SSE 日历，把两者均有合法日历事实的连续自然日形成最大区间，在每个区间批量读取一个期货品种及其标的指数。连续区间按日历覆盖划分，与图表视窗、合约和观测日期无关。DataLake 继续执行各自的日历前置和完整性规则。
-- 仅消费成功 units 的事实。以同一交易日、正确标的和各自交易所的开市证据连接当日选定的 Futures 和 Index 价格。Futures 和 Index 的缓存快照独立。部分覆盖保留可用的合法观测，覆盖信息同时反映日历缺口和已知开市日内的行情缓存缺口。未覆盖日期或未成功的行情单位不能证明 Source 无数据。两侧日历明确闭市或成功空期货 unit 属于已知事实。
-- 不调用单日查询逐日装配，不 Ensure，不读取内部存储，不复用要求完整四槽面板的 V1 Snapshot 查询。历史无观测可以是合法空结果。非法身份、重复、损坏缓存、服务失败或不合法 Export 仍按公开类型和证据报告失败，不能吞掉错误或返回部分成功结果来掩盖契约缺陷。
+- 执行使用 DataLake 公开 [Calendar](../../../../../data_lake/datasets/tushare_trade_calendar/SERVICE.md)
+  Ensure 请求范围的 CFFEX 和 SSE 日历，并验证各自的 Export。随后按对应日历验证的最大连续
+  自然日区间批量 Ensure [Futures](../../../../../data_lake/datasets/tushare_equity_index_futures/SERVICE.md)
+  与 [Index](../../../../../data_lake/datasets/tushare_index_daily/SERVICE.md)。各 Dataset 准备有合法
+  前置事实的全部请求日期。已有成功 units 由 Dataset 复用。价格口径与图表控制独立于准备范围。
+- 两个入口均通过日历共同验证的最大连续区间批量 Export 行情，并以最终 Export 证明覆盖。
+  Ensure.complete 不能替代。仅消费成功 units，按同日、正确标的和各自开市证据对齐两侧价格。
+  两套行情缓存快照独立。禁止逐日 Product 装配、访问内部存储或依赖完整四槽 V1 Snapshot。
+- 合法缺口保留有效观测，包括合法空结果。未覆盖或失败 units 无法证明 Source 无数据。
+  当日缺少事实时发布状态未确认。明确闭市和成功空期货 unit 属于已知事实。区分不可执行操作、
+  缓存损坏、非法身份、重复和异常 Ensure/Export。显式执行同步完成，无自动重试。
 
 ## 合约与观测
 

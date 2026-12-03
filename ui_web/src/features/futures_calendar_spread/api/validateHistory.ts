@@ -1,12 +1,22 @@
 import { matchesPriceFields, type PriceBasis } from '../model/prices'
 import openapi from './calendarSpread.openapi.json'
 import type { components } from './calendarSpread.generated'
-import { compileSchema, indexCodes, responseMatcher, type Query } from './validateResult'
+import { compileSchema, indexCodes, products, responseMatcher, type Query } from './validateResult'
 
 export type History = components['schemas']['BasisHistoryResponse']
 export type ProductCode = Query['product_code']
 const validSchema = compileSchema(openapi.components.schemas.BasisHistoryResponse)
-export const matchesHistoryResponse = responseMatcher(openapi.paths['/data/futures-calendar-spread/history'].get.responses)
+export type HistoryRequest = components['schemas']['BasisHistoryExecutionRequest']
+export type HistoryMetadata = components['schemas']['BasisHistoryMetadataResponse']
+export const matchesHistoryResponse = responseMatcher(openapi.paths['/data/futures-calendar-spread/history/query'].post.responses)
+export const matchesHistoryMetadata = responseMatcher(openapi.paths['/data/futures-calendar-spread/history/metadata'].get.responses)
+
+export function validateHistoryMetadata(body: unknown): HistoryMetadata {
+  const metadata = body as HistoryMetadata
+  check(Object.keys(metadata.listing_dates).length === products.length)
+  check(products.every(code => metadata.listing_dates[code] && metadata.listing_dates[code] <= metadata.today))
+  return metadata
+}
 
 function check(valid: unknown): asserts valid {
   if (!valid) throw new Error('Invalid Calendar Spread history association')
@@ -15,7 +25,10 @@ function strictlyIncreasing(values: readonly string[]) {
   return values.every((value, i) => i === 0 || values[i - 1] < value)
 }
 
-export function validateHistory(body: unknown, product: ProductCode, basis: PriceBasis): History {
+export function validateHistory(
+  body: unknown, product: ProductCode, basis: PriceBasis,
+  requested?: Pick<HistoryRequest, 'start_date' | 'end_date'>,
+): History {
   check(validSchema(body))
   const history = body as History
   check(history.product_code === product && history.underlying_index_code === indexCodes[product])
@@ -25,6 +38,7 @@ export function validateHistory(body: unknown, product: ProductCode, basis: Pric
   const codes = new Set(history.contract_codes)
   const { read_window: window, calendar_covered_ranges: ranges, cffex_open_dates: open, selectable_trade_dates: dates, series } = history
   check(window.start_date <= window.end_date)
+  if (requested) check(window.start_date === requested.start_date && window.end_date === requested.end_date)
   ranges.forEach(({ start_date: start, end_date: end }, i) => {
     check(window.start_date <= start && start <= end && end <= window.end_date)
     check(i === 0 || Date.parse(start) - Date.parse(ranges[i - 1].end_date) > 86_400_000)

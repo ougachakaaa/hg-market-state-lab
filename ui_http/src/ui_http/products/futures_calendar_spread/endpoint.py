@@ -1,6 +1,7 @@
 """Daily delivery delegates solely to the public Calendar Spread facade."""
 
 from collections.abc import Callable
+from datetime import date
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -11,13 +12,18 @@ from data_snapshot.products.futures_calendar_spread import (
     CalendarSpreadQueryError,
     DailyPriceSpreadsResult,
     DailySpreadsResult,
+    PriceBasis,
+    execute_basis_history,
     execute_daily_spreads,
+    get_basis_history_metadata,
     query_basis_history,
     query_daily_spreads,
     query_daily_spreads_by_price,
 )
 
 from .schemas import (
+    BasisHistoryExecutionRequest,
+    BasisHistoryMetadataResponse,
     BasisHistoryRequest,
     BasisHistoryResponse,
     DailyErrorResponse,
@@ -26,8 +32,16 @@ from .schemas import (
     DailyRequest,
     DailyResponse,
     PriceContract,
+    Product,
 )
-from .transport import HISTORY_PATH, PRICE_DAILY_PATH, CalendarSpreadRoute, execute
+from .transport import (
+    HISTORY_EXECUTION_PATH,
+    HISTORY_METADATA_PATH,
+    HISTORY_PATH,
+    PRICE_DAILY_PATH,
+    CalendarSpreadRoute,
+    execute,
+)
 
 ROUTE_PATH = "/data/futures-calendar-spread"
 router = APIRouter(tags=["Futures Calendar Spread"], route_class=CalendarSpreadRoute)
@@ -49,6 +63,22 @@ def get_history_query() -> Callable[..., BasisHistoryResult]:
     return query_basis_history
 
 
+def get_history_execution() -> Callable[..., BasisHistoryResult]:
+    return execute_basis_history
+
+
+def project_history(
+    result: BasisHistoryResult, product: Product, basis: PriceBasis,
+    start: date | None, end: date | None,
+) -> BasisHistoryResponse:
+    if (result.product_code, result.price_basis) != (product, basis):
+        raise ValueError("History result request mismatch")
+    actual = result.read_window
+    if start is not None and (actual.start_date, actual.end_date) != (start, end):
+        raise ValueError("History result window mismatch")
+    return BasisHistoryResponse.model_validate(result)
+
+
 def responses(model: type[DailyErrorResponse]) -> dict[int | str, dict[str, Any]]:
     return {status: {"model": model} for status in (400, 409, 413, 422, 500, 502, 503)}
 
@@ -64,12 +94,53 @@ async def history(
     query: Annotated[Callable[..., BasisHistoryResult], Depends(get_history_query)],
 ) -> Response:
     def query_and_project() -> BasisHistoryResponse:
-        result = query(params.product_code, price_basis=params.price_basis)
-        if (result.product_code, result.price_basis) != (params.product_code, params.price_basis):
-            raise ValueError("History result request mismatch")
-        return BasisHistoryResponse.model_validate(result)
+        dates = {} if params.start_date is None else {
+            "start_date": params.start_date, "end_date": params.end_date,
+        }
+        return project_history(
+            query(params.product_code, price_basis=params.price_basis, **dates),
+            params.product_code, params.price_basis, params.start_date, params.end_date,
+        )
 
     return await run_in_threadpool(execute, query_and_project, CalendarSpreadQueryError)
+
+
+@router.post(
+    HISTORY_EXECUTION_PATH,
+    operation_id="execute_futures_calendar_spread_history",
+    response_model=BasisHistoryResponse,
+    responses={status: {"model": DailyErrorResponse} for status in (400, 413, 500, 502, 503)},
+)
+async def history_execution(
+    body: BasisHistoryExecutionRequest,
+    operation: Annotated[Callable[..., BasisHistoryResult], Depends(get_history_execution)],
+) -> Response:
+    def prepare_and_project() -> BasisHistoryResponse:
+        result = operation(
+            body.product_code, price_basis=body.price_basis,
+            start_date=body.start_date, end_date=body.end_date,
+        )
+        return project_history(
+            result, body.product_code, body.price_basis, body.start_date, body.end_date,
+        )
+
+    return await run_in_threadpool(execute, prepare_and_project, CalendarSpreadQueryError)
+
+
+@router.get(
+    HISTORY_METADATA_PATH,
+    operation_id="get_futures_calendar_spread_history_metadata",
+    response_model=BasisHistoryMetadataResponse,
+    responses={status: {"model": DailyErrorResponse} for status in (400, 413, 500, 503)},
+)
+async def history_metadata() -> Response:
+    def project_metadata() -> BasisHistoryMetadataResponse:
+        metadata = get_basis_history_metadata()
+        return BasisHistoryMetadataResponse.model_validate({
+            "today": metadata.today, "listing_dates": dict(metadata.listing_dates),
+        })
+
+    return await run_in_threadpool(execute, project_metadata, CalendarSpreadQueryError)
 
 
 @router.get(

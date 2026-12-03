@@ -1,11 +1,11 @@
 import { theme } from 'antd'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Plot from 'react-plotly.js'
 import type { Config, Layout, PlotMouseEvent, PlotRelayoutEvent } from 'plotly.js'
 import type { History } from '../api/validateHistory'
 import { number } from '../model/format'
 import { priceLabels } from '../model/prices'
-import { automaticYRange, historyRanges, nearestTradeDate, projectHistory, slotColor, slotRuns,
+import { automaticYRange, dateIndex, daysInRange, historyRanges, nearestTradeDate, projectHistory, slotColor, slotRuns,
   type ColorMode, type HistoryMetric, type TimeRange } from '../model/history'
 
 type ClickAxis = { d2p: (value: string | number) => number; p2c: (pixel: number) => number }
@@ -26,7 +26,19 @@ function plotTime(value: unknown) {
   return Date.parse(date.includes('T') && !date.endsWith('Z') ? date + 'Z' : date)
 }
 
-export function HistoryChart({ history, metric, range, minDte, manualRange, colorMode, colors, selectedDate, selectedContract, onSelect, onRange }: {
+function supportsWebGL() {
+  const canvas = document.createElement('canvas')
+  const context = canvas.getContext('webgl')
+  context?.getExtension('WEBGL_lose_context')?.loseContext()
+  return !!context
+}
+
+type Point = History['series'][number]['observations'][number]
+
+export const HistoryChart = memo(function HistoryChart({
+  history, metric, range, minDte, manualRange, colorMode, colors, selectedDate, selectedContract,
+  highlight, onSelect, onRange,
+}: {
   history: History
   metric: HistoryMetric
   range: TimeRange
@@ -36,13 +48,19 @@ export function HistoryChart({ history, metric, range, minDte, manualRange, colo
   colors: ReadonlyMap<string, string>
   selectedDate?: string
   selectedContract?: string
+  highlight: boolean
   onSelect: (date: string, contract?: string) => void
   onRange: (range: TimeRange) => void
 }) {
   const { token } = theme.useToken()
   const [started] = useState(() => performance.now())
   const container = useRef<HTMLDivElement>(null)
+  // The Plotly wrapper rebinds event props after figure updates. The switch
+  // changes click behavior without updating the figure.
+  const highlightEnabled = useRef(highlight)
+  useLayoutEffect(() => { highlightEnabled.current = highlight }, [highlight])
   const [width, setWidth] = useState<number>()
+  const [webGL, setWebGL] = useState(supportsWebGL)
   useEffect(() => {
     const element = container.current
     if (!element) return
@@ -55,60 +73,70 @@ export function HistoryChart({ history, metric, range, minDte, manualRange, colo
   }, [])
   const { full } = useMemo(() => historyRanges(history.selectable_trade_dates), [history])
   const projected = useMemo(() => projectHistory(history, minDte), [history, minDte])
-  const candidates = useMemo(() => [...new Set(projected.flatMap(curve =>
-    curve.points.flatMap(point => point ? [point.trade_date] : [])))].sort(), [projected])
-  const [yMin, yMax] = useMemo(() => manualRange ?? automaticYRange(projected, metric, range),
-    [manualRange, projected, metric, range])
-  const data = useMemo(() => {
-    const curves = [...projected].sort((a, b) =>
-      Number(a.contractCode === selectedContract) - Number(b.contractCode === selectedContract))
-    const traces = curves.flatMap(({ contractCode, points }) => {
-      // Plotly uses uid in CSS selectors when removing traces.
-      const traceId = contractCode.replace(/\.CFX$/, '')
-      const selected = contractCode === selectedContract
-      const color = colors.get(contractCode) ?? slotColor(null)
-      const common = {
-        name: contractCode, meta: contractCode, type: 'scatter' as const, connectgaps: false,
-        opacity: selectedContract && !selected ? 0.38 : 1,
-      }
-      const runs = colorMode === 'contract' ? [{ points, color }] : slotRuns(points)
-      const lines = runs.filter(run => run.points.length > 1).map(run => ({
-        ...common,
-        uid: `${traceId}-line-${colorMode === 'contract' ? 'contract' : run.points[0]?.trade_date}`,
-        mode: 'lines' as const,
-        x: run.points.map(point => point?.trade_date ?? null),
-        y: run.points.map(point => point?.[metric] ?? null),
-        hoverinfo: 'skip' as const,
-        line: { color: run.color, width: selected ? 2.8 : 1.15 },
-      }))
-      const observations = points.filter(point => point !== null)
-      if (!observations.length) return []
-      return [...lines, {
-        ...common,
-        uid: `${traceId}-markers`,
-        mode: 'markers' as const,
-        x: observations.map(point => point.trade_date),
-        y: observations.map(point => point[metric]),
-        text: observations.map(point => [
-          contractCode,
+  const candidates = useMemo(() => dateIndex(projected), [projected])
+  const [yMin, yMax] = useMemo(() => manualRange ?? automaticYRange(candidates, metric, range),
+    [manualRange, candidates, metric, range])
+  const tooltips = useMemo(() => {
+    const texts = new WeakMap<Point, string>()
+    for (const curve of history.series) {
+      for (const point of curve.observations) {
+        texts.set(point, [
+          curve.contract_code,
           point.trade_date + ' · ' + (point.slot ?? '未分槽'),
           '期货' + priceLabels[history.futures_price_field] + ' ' + number(point.futures_price),
           '标的指数' + priceLabels[history.index_price_field] + ' ' + number(point.underlying_price),
           '剩余到期天数 ' + point.dte_days,
           '基差 ' + number(point.signed_spread) + ' 点',
           '年化基差比例 ' + number(point.annualized_spread_ratio, true),
-        ].join('<br>')),
-        hovertemplate: '%{text}<extra></extra>',
-        marker: { color: colorMode === 'contract' ? color : observations.map(point => slotColor(point.slot)),
-          size: selected ? 5 : 3 },
-      }]
-    })
-    // Keep Plotly's cartesian axes and range slider mounted through a filter-empty result.
-    return traces.length ? traces : [{
+        ].join('<br>'))
+      }
+    }
+    return texts
+  }, [history])
+  const traces = useMemo(() => projected.flatMap(({ contractCode, points }) => {
+    const observations = points.filter(point => point !== null)
+    if (!observations.length) return []
+    const traceId = contractCode.replace(/\.CFX$/, '')
+    const color = colors.get(contractCode) ?? slotColor(null)
+    const common = {
+      name: contractCode, meta: contractCode, type: 'scatter' as const, connectgaps: false,
+      opacity: 1,
+    }
+    const runs = colorMode === 'contract' ? [{ points, color }] : slotRuns(points)
+    const lines = runs.filter(run => run.points.length > 1).map(run => ({
+      ...common,
+      uid: traceId + '-line-' + (colorMode === 'contract' ? 'contract' : run.color.slice(1)),
+      mode: 'lines' as const,
+      x: run.points.map(point => point?.trade_date ?? null),
+      y: run.points.map(point => point?.[metric] ?? null),
+      hoverinfo: 'skip' as const,
+      line: { color: run.color, width: 1.15 },
+    }))
+    return [...lines, {
+      ...common,
+      uid: traceId + '-markers',
+      type: webGL ? 'scattergl' as const : 'scatter' as const,
+      mode: 'markers' as const,
+      x: observations.map(point => point.trade_date),
+      y: observations.map(point => point[metric]),
+      text: observations.map(point => tooltips.get(point) ?? contractCode),
+      hovertemplate: '%{text}<extra></extra>',
+      marker: { color: colorMode === 'contract' ? color : observations.map(point => slotColor(point.slot)), size: 3 },
+    }]
+  }), [projected, metric, colorMode, colors, tooltips, webGL])
+  const data = useMemo(() => {
+    if (!traces.length) return [{
       uid: 'empty-history', type: 'scatter' as const, mode: 'markers' as const, x: [], y: [],
       hoverinfo: 'skip' as const,
     }]
-  }, [projected, metric, selectedContract, colorMode, colors, history.futures_price_field, history.index_price_field])
+    if (!selectedContract) return traces
+    return traces.map(trace => {
+      if (trace.meta !== selectedContract) return { ...trace, opacity: 0.38 }
+      return trace.mode === 'lines'
+        ? { ...trace, line: { ...trace.line, width: 2.8 } }
+        : { ...trace, marker: { ...trace.marker, size: 5 } }
+    })
+  }, [traces, selectedContract])
   const selectedTime = selectedDate ? Date.parse(selectedDate) : NaN
   const dateVisible = range[0] <= selectedTime && selectedTime <= range[1]
   const annualized = metric === 'annualized_spread_ratio'
@@ -119,6 +147,7 @@ export function HistoryChart({ history, metric, range, minDte, manualRange, colo
     clickmode: 'event', clickanywhere: true, dragmode: 'pan', uirevision: history.product_code,
     xaxis: {
       type: 'date', range: [iso(range[0]), iso(range[1])], autorange: false, uirevision: history.product_code,
+      minallowed: iso(full[0]), maxallowed: iso(full[1]),
       gridcolor: token.colorBorderSecondary, tickformat: '%Y-%m-%d',
       nticks: Math.max(2, Math.min(8, Math.floor(((width ?? 700) - 118) / 100))),
       rangeslider: { visible: true, range: [iso(full[0]), iso(full[1])], thickness: 0.14, bgcolor: token.colorBgElevated },
@@ -158,7 +187,7 @@ export function HistoryChart({ history, metric, range, minDte, manualRange, colo
     const mouse = event.event
     const xAxis = event.xaxes?.[0]
     const yAxis = event.yaxes?.[0]
-    if (!(mouse?.target instanceof Element) || !xAxis || !yAxis || pointer.current?.moved) return
+    if (!(mouse?.target instanceof Element) || !xAxis || pointer.current?.moved) return
     const plot = container.current?.querySelector('.nsewdrag')
     if (!plot || !plot.contains(mouse.target)) return
     const bounds = plot.getBoundingClientRect()
@@ -166,29 +195,31 @@ export function HistoryChart({ history, metric, range, minDte, manualRange, colo
     const y = mouse.clientY - bounds.top
     if (x < 0 || x > bounds.width || y < 0 || y > bounds.height) return
 
-    // Plotly can reuse a throttled hover's points and xvals for a fast click.
-    // Resolve the hit against the axes and the mouse position of this click.
-    let closest: { date: string; contract: string } | undefined
-    let distance = 9
-    for (const curve of projected) {
-      for (const point of curve.points) {
-        if (!point) continue
-        const pointX = xAxis.d2p(point.trade_date)
-        const pointY = yAxis.d2p(point[metric])
-        if (!(pointX >= 0 && pointX <= bounds.width && pointY >= 0 && pointY <= bounds.height)) continue
-        const dx = pointX - x
-        if (Math.abs(dx) >= distance) continue
-        const delta = Math.hypot(dx, pointY - y)
-        if (delta >= distance) continue
-        closest = { date: point.trade_date, contract: curve.contractCode }
-        distance = delta
+    const visible: TimeRange = [xAxis.p2c(0), xAxis.p2c(bounds.width)]
+    if (highlightEnabled.current && yAxis) {
+      // The click coordinates are current even if Plotly's throttled hover is stale.
+      const hitRange: TimeRange = [
+        Math.max(visible[0], xAxis.p2c(x - 9)),
+        Math.min(visible[1], xAxis.p2c(x + 9)),
+      ]
+      let closest: { date: string; contract: string } | undefined
+      let distance = 9
+      for (const day of daysInRange(candidates, hitRange)) {
+        const pointX = xAxis.d2p(day.date)
+        for (const { contract, point } of day.observations) {
+          const pointY = yAxis.d2p(point[metric])
+          if (!(pointY >= 0 && pointY <= bounds.height)) continue
+          const delta = Math.hypot(pointX - x, pointY - y)
+          if (delta >= distance) continue
+          closest = { date: day.date, contract }
+          distance = delta
+        }
+      }
+      if (closest) {
+        onSelect(closest.date, closest.contract)
+        return
       }
     }
-    if (closest) {
-      onSelect(closest.date, closest.contract)
-      return
-    }
-    const visible: TimeRange = [xAxis.p2c(0), xAxis.p2c(bounds.width)]
     const date = nearestTradeDate(candidates, visible, xAxis.p2c(x))
     if (date) onSelect(date)
   }
@@ -215,7 +246,7 @@ export function HistoryChart({ history, metric, range, minDte, manualRange, colo
       if (start && event.buttons && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) start.moved = true
     }}>
     <Plot data={data} layout={layout} config={config} style={plotStyle}
-      onClick={click} onRelayout={relayout}
+      onClick={click} onRelayout={relayout} onWebGlContextLost={() => setWebGL(false)}
       onInitialized={() => {
         performance.measure('calendar-spread: chart first render', { start: started, end: performance.now() })
       }} />
@@ -223,4 +254,4 @@ export function HistoryChart({ history, metric, range, minDte, manualRange, colo
       当前最小 DTE 筛选后没有有效观测。
     </div>}
   </div>
-}
+})

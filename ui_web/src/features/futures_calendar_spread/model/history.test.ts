@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { validateHistory } from '../api/validateHistory'
 import { historyFixture } from '../testing/history'
-import { assignContractColors, automaticYRange, historyRanges, manualYRange, nearestTradeDate, projectHistory, slotColors, slotRuns } from './history'
+import { assignContractColors, automaticYRange, clampViewport, dateIndex, historyRanges, manualYRange, nearestTradeDate, projectHistory, slotColors, slotRuns } from './history'
 
 it('preserves one full contract identity across dates and breaks only at confirmed or unknown gaps', () => {
   const history = validateHistory(historyFixture(), 'IM', 'close')
@@ -23,9 +23,10 @@ it('defaults to a calendar year, handles Feb 29, and pads only the display of a 
 it('chooses the nearest visible date, preferring the earlier one when tied', () => {
   const dates = ['2024-10-14', '2024-10-16', '2024-10-18']
   const day = (n: number) => Date.UTC(2024, 9, n)
-  expect(nearestTradeDate(dates, [day(14), day(18)], day(15))).toBe(dates[0])
-  expect(nearestTradeDate(dates, [day(15), day(18)], day(15))).toBe(dates[1])
-  expect(nearestTradeDate(dates, [day(15), day(15) + 100], day(15))).toBeUndefined()
+  const index = dates.map(date => ({ date, time: Date.parse(date), observations: [] }))
+  expect(nearestTradeDate(index, [day(14), day(18)], day(15))).toBe(dates[0])
+  expect(nearestTradeDate(index, [day(15), day(18)], day(15))).toBe(dates[1])
+  expect(nearestTradeDate(index, [day(15), day(15) + 100], day(15))).toBeUndefined()
 })
 
 it('rejects broken associations and permits a full calendar with partial market coverage', () => {
@@ -76,7 +77,7 @@ it('derives finite auto padding from the visible filtered values, including sing
   curve.observations[0].signed_spread = -Number.MAX_VALUE
   curve.observations[1].signed_spread = Number.MAX_VALUE
   const day = Date.parse('2024-10-16')
-  const projection = projectHistory(history, 1)
+  const projection = dateIndex(projectHistory(history, 1))
   expect(automaticYRange(projection, 'signed_spread', [day, day])).toEqual([-1, 1])
   expect(automaticYRange(projection, 'annualized_spread_ratio', [0, 1])).toEqual([-0.01, 0.01])
   const extreme = automaticYRange(projection, 'signed_spread', [0, day])
@@ -110,5 +111,24 @@ it('joins Slot runs at shared endpoints with start-point colors and leaves isola
     { color: slotColors.M0, points: [c, d] },
     { color: slotColors.unassigned, points: [d, e] },
     { color: slotColors.Q1, points: [e, f] },
+  ])
+})
+
+it('keeps a panned or zoomed viewport within the result bounds', () => {
+  expect(clampViewport([4, 9], [0, 10])).toEqual([4, 9])
+  expect(clampViewport([-2, 4], [0, 10])).toEqual([0, 6])
+  expect(clampViewport([9, 20], [0, 10])).toEqual([0, 10])
+  expect(clampViewport([8, 12], [0, 10])).toEqual([6, 10])
+})
+
+it('packs disconnected same-color segments without bridging gaps', () => {
+  const a = historyFixture().series[1].observations[0]
+  const b = { ...a, trade_date: '2024-10-12', slot: 'M1' as const }
+  const c = { ...a, trade_date: '2024-10-13' }
+  const d = { ...a, trade_date: '2024-10-16' }
+  const e = { ...a, trade_date: '2024-10-17' }
+  expect(slotRuns([a, b, c, null, d, e])).toEqual([
+    { color: slotColors.M0, points: [a, b, null, d, e] },
+    { color: slotColors.M1, points: [b, c] },
   ])
 })
