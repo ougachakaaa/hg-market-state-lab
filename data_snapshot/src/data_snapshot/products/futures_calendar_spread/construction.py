@@ -8,12 +8,9 @@ from data_lake.datasets.tushare_equity_index_futures import FuturesDailyRow
 from market_algorithms.futures import (
     CalendarSpreadCalculationError,
     CalendarSpreadValidationError,
-    ContractMetadata,
-    DailyUniverseEvidence,
     Slot,
     SlotResolutionError,
     compute_calendar_spread,
-    resolve_daily_slots,
 )
 
 from .inputs import PreparedCalendarSpreadInputs
@@ -26,6 +23,8 @@ from .pair_days import (
     PairDayResult,
     SpreadDayConstructionError,
 )
+from .prices import PriceSelection
+from .universe import resolve_product_day
 from .validation import PublicInputError, validate_prepared
 
 
@@ -33,6 +32,13 @@ def construct_spread_days(
     prepared_inputs: PreparedCalendarSpreadInputs,
 ) -> CalendarSpreadDays:
     """Return every day's ordered pair outcomes or fail without partial success."""
+    return construct_priced_spread_days(prepared_inputs, None)
+
+
+def construct_priced_spread_days(
+    prepared_inputs: PreparedCalendarSpreadInputs,
+    prices: PriceSelection | None,
+) -> CalendarSpreadDays:
     try:
         validate_prepared(prepared_inputs)
     except (PublicInputError, AttributeError, TypeError) as exc:
@@ -52,30 +58,13 @@ def construct_spread_days(
             days.append(CalendarSpreadDay(day, "closed", "non_trading_day", None, ()))
             continue
         rows = daily_rows[day]
-        metadata = tuple(
-            ContractMetadata(
-                row.contract_code,
-                row.product_code,
-                row.underlying_index_code,
-                row.delivery_month,
-                row.list_date,
-                row.delist_date,
-            )
-            for row in rows
-        )
-        evidence = DailyUniverseEvidence(
-            product,
-            day,
-            True,
-            tuple(row.contract_code for row in rows),
-            "prepared_inputs.futures_export",
-        )
         try:
-            resolution = resolve_daily_slots(product, day, metadata, evidence=evidence)
+            resolution = resolve_product_day(product, day, rows, "prepared_inputs.futures_export")
         except SlotResolutionError as exc:
             raise SpreadDayConstructionError(
                 "slot_resolution_error", "futures", str(exc), prepared, day
             ) from exc
+        evidence = resolution.evidence
         by_code = {row.contract_code: row for row in rows}
         by_slot = {mapping.slot: mapping.contract for mapping in resolution.mappings}
         pairs = []
@@ -122,7 +111,9 @@ def construct_spread_days(
                 if delta <= 0 or dte < 0:
                     fail("Invalid pair expiry spacing/lifecycle")
                 stage: ExpiryStage = "0_7" if dte <= 7 else "8_21" if dte <= 21 else "22_plus"
-                if near.close <= 0.0 or far.close <= 0.0:
+                near_price = near.close if prices is None else prices.futures(near)
+                far_price = far.close if prices is None else prices.futures(far)
+                if near_price <= 0.0 or far_price <= 0.0:
                     pair = PairDayResult(
                         product,
                         day,
@@ -135,13 +126,13 @@ def construct_spread_days(
                         stage,
                         None,
                         "excluded",
-                        "nonpositive_close",
+                        "nonpositive_close" if prices is None else "nonpositive_price",
                         evidence,
                     )
                 else:
                     try:
                         metrics = compute_calendar_spread(
-                            near.close, far.close, near.delist_date, far.delist_date
+                            near_price, far_price, near.delist_date, far.delist_date
                         )
                     except CalendarSpreadCalculationError as exc:
                         raise SpreadDayConstructionError(

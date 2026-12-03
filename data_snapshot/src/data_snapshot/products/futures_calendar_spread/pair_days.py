@@ -38,7 +38,7 @@ class PairDayResult:
     expiry_stage: ExpiryStage | None
     metrics: CalendarSpreadResult | None
     outcome: Literal["valid", "not_applicable", "excluded"]
-    reason: Literal["no_active_contract", "nonpositive_close"] | None
+    reason: Literal["no_active_contract", "nonpositive_close", "nonpositive_price"] | None
     source_evidence: DailyUniverseEvidence
     case: Literal["futures_calendar_spread_v1"] = CASE
     definition_version: Literal["futures_calendar_spread_definition_v1"] = DEFINITION_VERSION

@@ -1,12 +1,17 @@
 """Daily application requests, results and classified failures."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
 from market_algorithms.futures import Slot
 
-from .daily_index import DailyUnderlyingIndexEvidence, DailyUnderlyingIndexReference
+from .daily_index import (
+    DailyIndexPriceReference,
+    DailyUnderlyingIndexEvidence,
+    DailyUnderlyingIndexReference,
+)
 from .daily_spot import DailyFuturesSpotComparison
 from .inputs import (
     CASE,
@@ -16,6 +21,7 @@ from .inputs import (
     PreparedCalendarSpreadInputs,
 )
 from .pair_days import CalendarSpreadDay, CalendarSpreadDays, OutcomeAccounting
+from .prices import IndexPriceField, PriceBasis, PriceSelection, select_prices
 from .source_context import SourceContext
 
 
@@ -27,12 +33,23 @@ class DailySpreadsRequest:
 
 
 @dataclass(frozen=True, slots=True)
-class DailySpreadsResult:
-    request: DailySpreadsRequest
+class DailyPriceSpreadsRequest:
+    product_code: str
+    trade_date: date
+    price_basis: PriceBasis
+    operation: Literal["query_daily_spreads_by_price"] = "query_daily_spreads_by_price"
+
+
+@dataclass(frozen=True, slots=True)
+class _DailyResult[
+    Request,
+    Reference: DailyUnderlyingIndexReference | DailyIndexPriceReference,
+]:
+    request: Request
     observation_set: CalendarSpreadDays
-    underlying_index: DailyUnderlyingIndexReference
+    underlying_index: Reference
     underlying_index_evidence: DailyUnderlyingIndexEvidence
-    futures_spot_comparisons: tuple[DailyFuturesSpotComparison, ...]
+    futures_spot_comparisons: tuple[DailyFuturesSpotComparison[Reference], ...]
     source_context: SourceContext = SourceContext()
     case: str = CASE
     definition_version: str = DEFINITION_VERSION
@@ -48,6 +65,18 @@ class DailySpreadsResult:
     @property
     def accounting(self) -> OutcomeAccounting:
         return self.observation_set.accounting
+
+
+@dataclass(frozen=True, slots=True)
+class DailySpreadsResult(_DailyResult[DailySpreadsRequest, DailyUnderlyingIndexReference]):
+    """Close-based legacy query and execution result."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DailyPriceSpreadsResult(_DailyResult[DailyPriceSpreadsRequest, DailyIndexPriceReference]):
+    futures_price_field: PriceBasis
+    index_price_field: IndexPriceField
+    futures_prices: Mapping[str, float]
 
 
 class CalendarSpreadQueryError(Exception):
@@ -85,3 +114,12 @@ class CalendarSpreadQueryError(Exception):
         self.reason_code = reason_code
         self.operation = operation
         self.attempts = attempts
+
+
+def validate_price_basis(price_basis: PriceBasis) -> PriceSelection:
+    try:
+        return select_prices(price_basis)
+    except ValueError as exc:
+        raise CalendarSpreadQueryError(
+            "invalid_request", "query_validation", "request", str(exc)
+        ) from exc

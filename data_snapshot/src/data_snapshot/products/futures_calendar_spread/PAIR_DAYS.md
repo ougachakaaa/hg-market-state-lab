@@ -19,7 +19,7 @@ duplicate. Real contract identity, delivery month and last trading date come fro
 validated public metadata. Do not infer expiry from contract codes, a month label,
 a third-Friday formula or last delivery date.
 
-Use the two validated same-day Close values for each real pair. Compute
+The default Close construction uses two validated same-day Close values for each pair. Compute
 `near_dte_days = (near.delist_date - trade_date).days` using exact date-only values
 and the real last trading date. Zero DTE is legal and allows all three
 calendar-spread metrics when the inter-contract gap is positive. No settlement,
@@ -104,3 +104,7 @@ algorithm input rejection are `input_contract_error`. Public resolver rejection 
 `slot_resolution_error`. Arithmetic failure is `calculation_failure`. Retain
 known causes and propagate unexpected defects. Construction returns no partial
 success.
+
+## Price-aware Daily construction
+
+Use the selected Futures field on both legs under the [price mapping](APPLICATION.md#price-aware-reads). Preserve expiry spacing, DTE, order, accounting and failure classifications. The price-aware result uses `nonpositive_price` for the nonpositive exclusion.

@@ -58,8 +58,8 @@ export function HistoryChart({ history, metric, range, selectedDate, selectedCon
     text: points.map(point => point ? [
       contractCode,
       point.trade_date,
-      '期货收盘价 ' + number(point.futures_close),
-      '标的指数收盘价 ' + number(point.underlying_close),
+      '期货收盘价 ' + number(point.futures_price),
+      '标的指数收盘价 ' + number(point.underlying_price),
       '剩余到期天数 ' + point.dte_days,
       '基差 ' + number(point.signed_spread) + ' 点',
       '年化基差比例 ' + number(point.annualized_spread_ratio, true),

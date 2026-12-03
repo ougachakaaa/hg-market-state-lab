@@ -215,7 +215,7 @@ async function verifyOnline(origin) {
         if (!observation || row.outcome !== 'valid') continue
         assert.deepEqual(
           [row.futures.close, row.underlying_index.close, row.remaining_days, row.signed_spread, row.annualized_spread_ratio],
-          [observation.futures_close, observation.underlying_close, observation.dte_days, observation.signed_spread, observation.annualized_spread_ratio],
+          [observation.futures_price, observation.underlying_price, observation.dte_days, observation.signed_spread, observation.annualized_spread_ratio],
         )
         matched.push(row.futures.contract_code)
       }

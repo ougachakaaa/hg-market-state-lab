@@ -4,11 +4,13 @@ import type { History, ProductCode } from '../api/validateHistory'
 export function historyFixture(product: ProductCode = 'IM'): History {
   const days = ['2023-10-18', '2024-10-11', '2024-10-14', '2024-10-15', '2024-10-16', '2024-10-18']
   const point = (date: string, signed_spread = -3) => ({
-    trade_date: date, futures_close: 97, underlying_close: 100, dte_days: 10,
+    trade_date: date, futures_price: 97, underlying_price: 100, slot: "M0" as const, dte_days: 10,
     signed_spread, annualized_spread_ratio: -0.17,
   })
   return {
     product_code: product, underlying_index_code: indexCodes[product], coverage_status: 'partial',
+    price_basis: 'close', futures_price_field: 'close', index_price_field: 'close',
+    contract_codes: [product + '2312.CFX', product + '2412.CFX'],
     read_window: { start_date: '2023-10-18', end_date: '2024-10-20' },
     calendar_covered_ranges: [
       { start_date: '2023-10-18', end_date: '2024-10-16' },

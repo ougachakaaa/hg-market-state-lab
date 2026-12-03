@@ -204,7 +204,7 @@ def create_app() -> FastAPI:
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
         if request.url.path in CALENDAR_SPREAD_PATHS:
-            return calendar_spread_validation_response(exc)
+            return calendar_spread_validation_response(exc, path=request.url.path)
         errors = [dict(error) for error in exc.errors()]
         detail = validation_detail(request, errors)
         param = validation_param(request, errors)

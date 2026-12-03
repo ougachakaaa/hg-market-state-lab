@@ -83,9 +83,10 @@ class HistoryExports:
             coverage=coverage(target, target - successful),
         )
 
-    def history(self, code="IM"):
+    def history(self, code="IM", *, price_basis="close"):
         return product.query_basis_history(
-            code, calendar_service=self, futures_service=self, index_service=self,
+            code, price_basis=price_basis, calendar_service=self,
+            futures_service=self, index_service=self,
         )
 
     def daily(self, day):
@@ -146,7 +147,8 @@ def test_daily_agreement_across_slot_changes_and_expiry():
                 assert item.signed_spread == 10.0 and item.annualized_spread_ratio is None
                 continue
             actual = lookup[code, day]
-            assert (actual.futures_close, actual.underlying_close, actual.dte_days,
+            assert actual.slot == item.slot
+            assert (actual.futures_price, actual.underlying_price, actual.dte_days,
                     actual.signed_spread, actual.annualized_spread_ratio) == (
                 item.futures.close, item.underlying_index.close, item.remaining_days,
                 item.signed_spread, item.annualized_spread_ratio,
@@ -273,3 +275,172 @@ def test_invalid_request_before_exports(code):
         exports.history(code)
     assert raised.value.category == "invalid_request"
     assert exports.calls == []
+
+
+def distinct_prices(exports):
+    exports.futures_rows = tuple(
+        replace(
+            row, open=row.close - 3, high=row.close + 13, low=row.close - 15,
+            settle=row.close + 5, delivery_settlement_price=999.0,
+        )
+        for row in exports.futures_rows
+    )
+    exports.index_rows = tuple(
+        replace(row, open=91.0, high=121.0, low=83.0) for row in exports.index_rows
+    )
+
+
+def priced_daily(exports, day, basis):
+    return product.query_daily_spreads_by_price(
+        "IM", day, price_basis=basis, calendar_service=exports,
+        futures_service=exports, index_service=exports,
+    )
+
+
+@pytest.mark.parametrize(("basis", "index_field", "offset", "index_price"), [
+    ("open", "open", -3, 91.0),
+    ("close", "close", 0, 100.0),
+    ("high", "high", 13, 121.0),
+    ("low", "low", -15, 83.0),
+    ("settle", "close", 5, 100.0),
+])
+def test_shared_selected_inputs_history_and_daily(basis, index_field, offset, index_price):
+    exports = HistoryExports()
+    distinct_prices(exports)
+    hist = exports.history(price_basis=basis)
+    assert len(exports.calls) == 4
+    assert (hist.price_basis, hist.futures_price_field, hist.index_price_field) == (
+        basis, basis, index_field,
+    )
+    lookup = {
+        (curve.contract_code, obs.trade_date): obs
+        for curve in hist.series for obs in curve.observations
+    }
+    for day in (DAY, AFTER):
+        daily = priced_daily(exports, day, basis)
+        assert (daily.request.price_basis, daily.futures_price_field, daily.index_price_field) == (
+            basis, basis, index_field,
+        )
+        assert daily.underlying_index.price == index_price
+        assert len(daily.day.observations) == daily.accounting.valid_count == 6
+        assert len(daily.futures_spot_comparisons) == 4
+        for pair in daily.day.observations:
+            near = pair.near.close + offset
+            far = pair.far.close + offset
+            assert daily.futures_prices[pair.near.contract_code] == near
+            assert daily.futures_prices[pair.far.contract_code] == far
+            delta = (pair.far.delist_date - pair.near.delist_date).days
+            assert pair.delta_days == delta
+            assert pair.metrics.signed_spread.value == near - far
+            assert pair.metrics.annualized_point_spread.value == (near - far) * 365 / delta
+            assert pair.metrics.annualized_spread_ratio.value == 365 * log(near / far) / delta
+        for spot in daily.futures_spot_comparisons:
+            code = spot.futures.contract_code
+            futures_price = spot.futures.close + offset
+            assert spot.signed_spread == futures_price - index_price
+            assert spot.underlying_index == daily.underlying_index
+            if spot.remaining_days == 0:
+                assert (code, day) not in lookup
+                assert spot.annualized_point_spread is spot.annualized_spread_ratio is None
+                continue
+            point = lookup[code, day]
+            assert (point.trade_date, point.futures_price, point.underlying_price) == (
+                day, futures_price, index_price,
+            )
+            assert (
+                point.slot, point.dte_days, point.signed_spread, point.annualized_spread_ratio,
+            ) == (
+                spot.slot, spot.remaining_days, spot.signed_spread, spot.annualized_spread_ratio,
+            )
+            assert spot.annualized_point_spread == point.signed_spread * 365 / spot.remaining_days
+            ratio = 365 * log(futures_price / index_price) / spot.remaining_days
+            assert point.annualized_spread_ratio == ratio
+
+
+def test_price_exclusions_preserve_universe_slots_and_coverage():
+    exports = HistoryExports()
+    distinct_prices(exports)
+    exports.futures_rows = tuple(
+        replace(row, low=0.0)
+        if row.trade_date == AFTER and row.contract_code == "IM2411.CFX" else row
+        for row in exports.futures_rows
+    )
+    exports.index_rows = tuple(
+        replace(row, low=-1.0) if row.trade_date == TUESDAY else row for row in exports.index_rows
+    )
+    close = exports.history()
+    low = exports.history(price_basis="low")
+    assert low.contract_codes == close.contract_codes
+    assert low.coverage_status == close.coverage_status
+    assert set(close.selectable_trade_dates) - set(low.selectable_trade_dates) == {TUESDAY}
+    lookup = {(s.contract_code, o.trade_date): o for s in low.series for o in s.observations}
+    assert ("IM2411.CFX", AFTER) not in lookup
+    assert lookup["IM2412.CFX", AFTER].slot == "M1"
+    daily = priced_daily(exports, AFTER, "low")
+    assert daily.accounting.excluded_count == 3
+    assert daily.futures_spot_comparisons[0].reason == "nonpositive_price"
+    assert daily.futures_spot_comparisons[1].slot == "M1"
+
+
+@pytest.mark.parametrize(("months", "expected", "reason"), [
+    (("202412", "202501", "202503", "202506"), ("M0", "M1", "Q1", "Q2"), None),
+    (("202412", "202502", "202503", "202506"), (None,) * 4, "month_sequence"),
+    (("202412", "202501", "202503"), (None,) * 3, "contract_count"),
+])
+def test_slot_handoff_across_year_and_irregular_months(months, expected, reason):
+    exports = HistoryExports()
+    exports.futures_rows = tuple(future(AFTER, month) for month in months)
+    hist = exports.history()
+    assert tuple(s.observations[0].slot for s in hist.series) == expected
+    assert hist.selectable_trade_dates == (AFTER,)
+    assert hist.unresolved_slots == (((AFTER, reason),) if reason else ())
+    if reason is not None:
+        with pytest.raises(product.CalendarSpreadQueryError) as raised:
+            priced_daily(exports, AFTER, "close")
+        assert raised.value.category == "slot_resolution_error"
+
+
+@pytest.mark.parametrize("basis", ["SETTLE", "", None])
+def test_invalid_basis_before_exports(basis):
+    exports = HistoryExports()
+    with pytest.raises(product.CalendarSpreadQueryError, match="Expected open/"):
+        exports.history(price_basis=basis)
+    with pytest.raises(product.CalendarSpreadQueryError, match="Expected open/"):
+        priced_daily(exports, DAY, basis)
+    assert not exports.calls
+
+
+def test_malformed_selected_price_is_a_contract_failure():
+    exports = HistoryExports()
+    exports.futures_rows = (
+        replace(exports.futures_rows[0], settle=float("nan")), *exports.futures_rows[1:],
+    )
+    with pytest.raises(product.CalendarSpreadQueryError) as historical:
+        exports.history(price_basis="settle")
+    with pytest.raises(product.CalendarSpreadQueryError) as daily:
+        priced_daily(exports, THURSDAY, "settle")
+    assert historical.value.category == daily.value.category == "input_contract_error"
+    assert historical.value.reason_code == daily.value.reason_code == "malformed_export"
+
+
+def test_slot_contract_errors_and_programming_errors_propagate(monkeypatch):
+    from market_algorithms.futures import SlotResolutionError
+
+    exports = HistoryExports()
+
+    def reject(*args):
+        raise SlotResolutionError("invalid_contract_metadata", "IM", DAY, "bad metadata", (), None)
+
+    monkeypatch.setattr(history, "resolve_product_day", reject)
+    with pytest.raises(product.CalendarSpreadQueryError) as error:
+        exports.history()
+    assert (error.value.category, error.value.reason_code) == (
+        "input_contract_error", "malformed_export",
+    )
+
+    def bug(*args):
+        raise RuntimeError("programming defect")
+
+    monkeypatch.setattr(history, "resolve_product_day", bug)
+    with pytest.raises(RuntimeError, match="programming defect"):
+        exports.history()

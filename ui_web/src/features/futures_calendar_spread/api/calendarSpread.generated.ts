@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/data/futures-calendar-spread/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daily Price */
+        get: operations["query_futures_calendar_spread_daily_by_price"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/data/futures-calendar-spread/history": {
         parameters: {
             query?: never;
@@ -95,17 +112,19 @@ export interface components {
             annualized_spread_ratio: number;
             /** Dte Days */
             dte_days: number;
-            /** Futures Close */
-            futures_close: number;
+            /** Futures Price */
+            futures_price: number;
             /** Signed Spread */
             signed_spread: number;
+            /** Slot */
+            slot: ("M0" | "M1" | "Q1" | "Q2") | null;
             /**
              * Trade Date
              * Format: date
              */
             trade_date: string;
-            /** Underlying Close */
-            underlying_close: number;
+            /** Underlying Price */
+            underlying_price: number;
         };
         /** BasisHistoryResponse */
         BasisHistoryResponse: {
@@ -113,11 +132,28 @@ export interface components {
             calendar_covered_ranges: components["schemas"]["BasisHistoryWindow"][];
             /** Cffex Open Dates */
             cffex_open_dates: string[];
+            /** Contract Codes */
+            contract_codes: string[];
             /**
              * Coverage Status
              * @enum {string}
              */
             coverage_status: "complete" | "partial";
+            /**
+             * Futures Price Field
+             * @enum {string}
+             */
+            futures_price_field: "open" | "close" | "high" | "low" | "settle";
+            /**
+             * Index Price Field
+             * @enum {string}
+             */
+            index_price_field: "open" | "close" | "high" | "low";
+            /**
+             * Price Basis
+             * @enum {string}
+             */
+            price_basis: "open" | "close" | "high" | "low" | "settle";
             /**
              * Product Code
              * @enum {string}
@@ -233,6 +269,127 @@ export interface components {
             trade_date: string;
             underlying_index: components["schemas"]["DailyUnderlyingIndex"];
         };
+        /** DailyPriceEcho */
+        DailyPriceEcho: {
+            /**
+             * Operation
+             * @constant
+             */
+            operation: "query_daily_spreads_by_price";
+            /**
+             * Price Basis
+             * @enum {string}
+             */
+            price_basis: "open" | "close" | "high" | "low" | "settle";
+            /**
+             * Product Code
+             * @enum {string}
+             */
+            product_code: "IF" | "IH" | "IC" | "IM";
+            /**
+             * Trade Date
+             * Format: date
+             */
+            trade_date: string;
+        };
+        /** DailyPriceIndex */
+        DailyPriceIndex: {
+            /**
+             * Availability
+             * @enum {string}
+             */
+            availability: "available" | "not_applicable" | "unavailable" | "error";
+            /** Failure Category */
+            failure_category: ("incomplete_inputs" | "upstream_unavailable" | "input_contract_error") | null;
+            /**
+             * Index Code
+             * @enum {string}
+             */
+            index_code: "000300.SH" | "000016.SH" | "000905.SH" | "000852.SH";
+            /** Price */
+            price: number | null;
+            /** Reason Code */
+            reason_code: ("non_trading_day" | "cache_incomplete" | "final_export_incomplete" | "credential_missing" | "cache_incompatible" | "operation_unavailable" | "malformed_export" | "malformed_ensure_result" | "upstream_request_rejected") | null;
+            /**
+             * Trade Date
+             * Format: date
+             */
+            trade_date: string;
+        };
+        /** DailyPriceResponse */
+        DailyPriceResponse: {
+            accounting: components["schemas"]["Accounting"];
+            /**
+             * Case
+             * @constant
+             */
+            case: "futures_calendar_spread_v1";
+            day: components["schemas"]["PriceDay"];
+            /**
+             * Definition Version
+             * @constant
+             */
+            definition_version: "futures_calendar_spread_definition_v1";
+            /**
+             * Futures Price Field
+             * @enum {string}
+             */
+            futures_price_field: "open" | "close" | "high" | "low" | "settle";
+            /** Futures Spot Comparisons */
+            futures_spot_comparisons: components["schemas"]["DailyPriceSpotComparison"][];
+            /**
+             * Index Price Field
+             * @enum {string}
+             */
+            index_price_field: "open" | "close" | "high" | "low";
+            request: components["schemas"]["DailyPriceEcho"];
+            source_context: components["schemas"]["SourceContext"];
+            underlying_index: components["schemas"]["DailyPriceIndex"];
+        };
+        /** DailyPriceSpotComparison */
+        DailyPriceSpotComparison: {
+            /** Annualized Point Spread */
+            annualized_point_spread: number | null;
+            /** Annualized Spread Ratio */
+            annualized_spread_ratio: number | null;
+            /**
+             * Definition Version
+             * @constant
+             */
+            definition_version: "daily_futures_spot_definition_v1";
+            /** Expiry Stage */
+            expiry_stage: ("0_7" | "8_21" | "22_plus") | null;
+            /** Failure Category */
+            failure_category: ("incomplete_inputs" | "upstream_unavailable" | "input_contract_error" | "calculation_failure") | null;
+            futures: components["schemas"]["PriceContract"] | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "valid" | "not_applicable" | "excluded" | "error";
+            /**
+             * Product Code
+             * @enum {string}
+             */
+            product_code: "IF" | "IH" | "IC" | "IM";
+            /** Reason */
+            reason: ("no_active_contract" | "index_reference_unavailable" | "nonpositive_price" | "expiry_day" | "calculation_failure") | null;
+            /** Remaining Days */
+            remaining_days: number | null;
+            /** Signed Spread */
+            signed_spread: number | null;
+            /**
+             * Slot
+             * @enum {string}
+             */
+            slot: "M0" | "M1" | "Q1" | "Q2";
+            /**
+             * Trade Date
+             * Format: date
+             */
+            trade_date: string;
+            underlying_index: components["schemas"]["DailyPriceIndex"];
+        };
         /** DailyRequest */
         DailyRequest: {
             /**
@@ -317,7 +474,7 @@ export interface components {
              */
             kind: "invalid_request" | "incomplete_inputs" | "upstream_unavailable" | "input_contract_error" | "slot_resolution_error" | "calculation_failure" | "statistical_failure" | "internal_error" | "transport_busy" | "request_too_large" | "response_too_large";
             /** Param */
-            param?: ("product_code" | "trade_date" | "history_start" | "evaluation_date" | "metric" | "histogram_edges") | null;
+            param?: ("product_code" | "trade_date" | "price_basis" | "history_start" | "evaluation_date" | "metric" | "histogram_edges") | null;
             /** Reason Code */
             reason_code?: ("cache_incomplete" | "final_export_incomplete" | "credential_missing" | "cache_incompatible" | "operation_unavailable" | "malformed_export" | "malformed_ensure_result" | "upstream_request_rejected") | null;
         };
@@ -382,6 +539,75 @@ export interface components {
             product_code: "IF" | "IH" | "IC" | "IM";
             /** Reason */
             reason: ("no_active_contract" | "nonpositive_close") | null;
+            /**
+             * Trade Date
+             * Format: date
+             */
+            trade_date: string;
+        };
+        /** PriceContract */
+        PriceContract: {
+            /** Contract Code */
+            contract_code: string;
+            /**
+             * Delist Date
+             * Format: date
+             * @description Real last trading date, not delivery date.
+             */
+            delist_date: string;
+            /** Price */
+            price: number;
+        };
+        /** PriceDay */
+        PriceDay: {
+            /** Observations */
+            observations: components["schemas"]["PricePairObservation"][];
+            /** Reason */
+            reason: "non_trading_day" | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /**
+             * Trade Date
+             * Format: date
+             */
+            trade_date: string;
+        };
+        /** PricePairObservation */
+        PricePairObservation: {
+            /** Delta Days */
+            delta_days: number | null;
+            /** Expiry Stage */
+            expiry_stage: ("0_7" | "8_21" | "22_plus") | null;
+            far: components["schemas"]["PriceContract"] | null;
+            /**
+             * Far Slot
+             * @enum {string}
+             */
+            far_slot: "M0" | "M1" | "Q1" | "Q2";
+            metrics: components["schemas"]["FinancialMetrics"] | null;
+            near: components["schemas"]["PriceContract"] | null;
+            /** Near Dte Days */
+            near_dte_days: number | null;
+            /**
+             * Near Slot
+             * @enum {string}
+             */
+            near_slot: "M0" | "M1" | "Q1" | "Q2";
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "valid" | "not_applicable" | "excluded";
+            /**
+             * Product Code
+             * @enum {string}
+             */
+            product_code: "IF" | "IH" | "IC" | "IM";
+            /** Reason */
+            reason: ("no_active_contract" | "nonpositive_price") | null;
             /**
              * Trade Date
              * Format: date
@@ -512,10 +738,116 @@ export interface operations {
             };
         };
     };
+    query_futures_calendar_spread_daily_by_price: {
+        parameters: {
+            query: {
+                product_code: "IF" | "IH" | "IC" | "IM";
+                trade_date: string;
+                price_basis: "open" | "close" | "high" | "low" | "settle";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyPriceResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"];
+                };
+            };
+            /** @description HTTP access error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponse"];
+                };
+            };
+            /** @description HTTP access error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"] | components["schemas"]["AuthErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyErrorResponse"];
+                };
+            };
+        };
+    };
     query_futures_calendar_spread_history: {
         parameters: {
             query: {
                 product_code: "IF" | "IH" | "IC" | "IM";
+                price_basis?: "open" | "close" | "high" | "low" | "settle";
             };
             header?: never;
             path?: never;

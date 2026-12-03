@@ -1,5 +1,6 @@
 """Daily-only, independent SSE/Index acquisition and immutable reference evidence."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, fields, replace
 from datetime import date
 from math import isfinite
@@ -31,6 +32,7 @@ from data_lake.datasets.tushare_trade_calendar import (
 
 from .inputs import UNDERLYING, CalendarSpreadRequest
 from .preparation import CalendarService, ExecutionCalendarService
+from .prices import PriceSelection, select_prices
 from .validation import (
     PublicInputError,
     _coverage,
@@ -55,6 +57,16 @@ class DailyUnderlyingIndexReference:
     index_code: str
     trade_date: date
     close: float | None
+    availability: Literal["available", "not_applicable", "unavailable", "error"]
+    reason_code: str | None
+    failure_category: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class DailyIndexPriceReference:
+    index_code: str
+    trade_date: date
+    price: float | None
     availability: Literal["available", "not_applicable", "unavailable", "error"]
     reason_code: str | None
     failure_category: str | None
@@ -157,6 +169,36 @@ def prepare_daily_index(
     index_service: IndexService | None,
     execution: bool,
 ) -> tuple[DailyUnderlyingIndexReference, DailyUnderlyingIndexEvidence]:
+    return _prepare_daily_index(
+        product_code, trade_date, calendar_service=calendar_service, index_service=index_service,
+        execution=execution, prices=select_prices("close"), reference=DailyUnderlyingIndexReference,
+    )
+
+
+def prepare_daily_index_price(
+    product_code: str,
+    trade_date: date,
+    *,
+    calendar_service: CalendarService | None,
+    index_service: IndexService | None,
+    prices: PriceSelection,
+) -> tuple[DailyIndexPriceReference, DailyUnderlyingIndexEvidence]:
+    return _prepare_daily_index(
+        product_code, trade_date, calendar_service=calendar_service, index_service=index_service,
+        execution=False, prices=prices, reference=DailyIndexPriceReference,
+    )
+
+
+def _prepare_daily_index[Reference](
+    product_code: str,
+    trade_date: date,
+    *,
+    calendar_service: CalendarService | None,
+    index_service: IndexService | None,
+    execution: bool,
+    prices: PriceSelection,
+    reference: Callable[..., Reference],
+) -> tuple[Reference, DailyUnderlyingIndexEvidence]:
     """Called only after the full Daily request and core construction succeeded."""
     index_code = UNDERLYING[product_code]
     context = CalendarSpreadRequest(product_code, trade_date, trade_date)
@@ -232,15 +274,15 @@ def prepare_daily_index(
         calendar = obtain("sse_calendar")
         if calendar.records[0].is_open == 0:
             return (
-                DailyUnderlyingIndexReference(
+                reference(
                     index_code, trade_date, None, "not_applicable", "non_trading_day", None
                 ),
                 DailyUnderlyingIndexEvidence(tuple(attempts)),
             )
         index = obtain("index")
         return (
-            DailyUnderlyingIndexReference(
-                index_code, trade_date, index.records[0].close, "available", None, None
+            reference(
+                index_code, trade_date, prices.index(index.records[0]), "available", None, None
             ),
             DailyUnderlyingIndexEvidence(tuple(attempts)),
         )
@@ -255,7 +297,7 @@ def prepare_daily_index(
     except OperationError as exc:
         code, category, cause = "operation_unavailable", "upstream_unavailable", exc
     return (
-        DailyUnderlyingIndexReference(
+        reference(
             index_code,
             trade_date,
             None,

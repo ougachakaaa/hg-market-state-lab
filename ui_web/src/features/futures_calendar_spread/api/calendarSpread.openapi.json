@@ -85,30 +85,48 @@
             "title": "Dte Days",
             "type": "integer"
           },
-          "futures_close": {
+          "futures_price": {
             "exclusiveMinimum": 0.0,
-            "title": "Futures Close",
+            "title": "Futures Price",
             "type": "number"
           },
           "signed_spread": {
             "title": "Signed Spread",
             "type": "number"
           },
+          "slot": {
+            "anyOf": [
+              {
+                "enum": [
+                  "M0",
+                  "M1",
+                  "Q1",
+                  "Q2"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot"
+          },
           "trade_date": {
             "format": "date",
             "title": "Trade Date",
             "type": "string"
           },
-          "underlying_close": {
+          "underlying_price": {
             "exclusiveMinimum": 0.0,
-            "title": "Underlying Close",
+            "title": "Underlying Price",
             "type": "number"
           }
         },
         "required": [
           "trade_date",
-          "futures_close",
-          "underlying_close",
+          "futures_price",
+          "underlying_price",
+          "slot",
           "dte_days",
           "signed_spread",
           "annualized_spread_ratio"
@@ -134,12 +152,52 @@
             "title": "Cffex Open Dates",
             "type": "array"
           },
+          "contract_codes": {
+            "items": {
+              "pattern": "^(IF|IH|IC|IM)[0-9]{2}(0[1-9]|1[0-2])\\.CFX$",
+              "type": "string"
+            },
+            "title": "Contract Codes",
+            "type": "array"
+          },
           "coverage_status": {
             "enum": [
               "complete",
               "partial"
             ],
             "title": "Coverage Status",
+            "type": "string"
+          },
+          "futures_price_field": {
+            "enum": [
+              "open",
+              "close",
+              "high",
+              "low",
+              "settle"
+            ],
+            "title": "Futures Price Field",
+            "type": "string"
+          },
+          "index_price_field": {
+            "enum": [
+              "open",
+              "close",
+              "high",
+              "low"
+            ],
+            "title": "Index Price Field",
+            "type": "string"
+          },
+          "price_basis": {
+            "enum": [
+              "open",
+              "close",
+              "high",
+              "low",
+              "settle"
+            ],
+            "title": "Price Basis",
             "type": "string"
           },
           "product_code": {
@@ -184,6 +242,10 @@
         "required": [
           "product_code",
           "underlying_index_code",
+          "price_basis",
+          "futures_price_field",
+          "index_price_field",
+          "contract_codes",
           "read_window",
           "coverage_status",
           "calendar_covered_ranges",
@@ -481,6 +543,382 @@
         "title": "DailyFuturesSpotComparison",
         "type": "object"
       },
+      "DailyPriceEcho": {
+        "additionalProperties": false,
+        "properties": {
+          "operation": {
+            "const": "query_daily_spreads_by_price",
+            "title": "Operation",
+            "type": "string"
+          },
+          "price_basis": {
+            "enum": [
+              "open",
+              "close",
+              "high",
+              "low",
+              "settle"
+            ],
+            "title": "Price Basis",
+            "type": "string"
+          },
+          "product_code": {
+            "enum": [
+              "IF",
+              "IH",
+              "IC",
+              "IM"
+            ],
+            "title": "Product Code",
+            "type": "string"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_code",
+          "trade_date",
+          "price_basis",
+          "operation"
+        ],
+        "title": "DailyPriceEcho",
+        "type": "object"
+      },
+      "DailyPriceIndex": {
+        "additionalProperties": false,
+        "properties": {
+          "availability": {
+            "enum": [
+              "available",
+              "not_applicable",
+              "unavailable",
+              "error"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "failure_category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "incomplete_inputs",
+                  "upstream_unavailable",
+                  "input_contract_error"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Category"
+          },
+          "index_code": {
+            "enum": [
+              "000300.SH",
+              "000016.SH",
+              "000905.SH",
+              "000852.SH"
+            ],
+            "title": "Index Code",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "enum": [
+                  "non_trading_day",
+                  "cache_incomplete",
+                  "final_export_incomplete",
+                  "credential_missing",
+                  "cache_incompatible",
+                  "operation_unavailable",
+                  "malformed_export",
+                  "malformed_ensure_result",
+                  "upstream_request_rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index_code",
+          "trade_date",
+          "price",
+          "availability",
+          "reason_code",
+          "failure_category"
+        ],
+        "title": "DailyPriceIndex",
+        "type": "object"
+      },
+      "DailyPriceResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "accounting": {
+            "$ref": "#/components/schemas/Accounting"
+          },
+          "case": {
+            "const": "futures_calendar_spread_v1",
+            "title": "Case",
+            "type": "string"
+          },
+          "day": {
+            "$ref": "#/components/schemas/PriceDay"
+          },
+          "definition_version": {
+            "const": "futures_calendar_spread_definition_v1",
+            "title": "Definition Version",
+            "type": "string"
+          },
+          "futures_price_field": {
+            "enum": [
+              "open",
+              "close",
+              "high",
+              "low",
+              "settle"
+            ],
+            "title": "Futures Price Field",
+            "type": "string"
+          },
+          "futures_spot_comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/DailyPriceSpotComparison"
+            },
+            "title": "Futures Spot Comparisons",
+            "type": "array"
+          },
+          "index_price_field": {
+            "enum": [
+              "open",
+              "close",
+              "high",
+              "low"
+            ],
+            "title": "Index Price Field",
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/components/schemas/DailyPriceEcho"
+          },
+          "source_context": {
+            "$ref": "#/components/schemas/SourceContext"
+          },
+          "underlying_index": {
+            "$ref": "#/components/schemas/DailyPriceIndex"
+          }
+        },
+        "required": [
+          "case",
+          "definition_version",
+          "request",
+          "futures_price_field",
+          "index_price_field",
+          "day",
+          "accounting",
+          "source_context",
+          "underlying_index",
+          "futures_spot_comparisons"
+        ],
+        "title": "DailyPriceResponse",
+        "type": "object"
+      },
+      "DailyPriceSpotComparison": {
+        "additionalProperties": false,
+        "properties": {
+          "annualized_point_spread": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annualized Point Spread"
+          },
+          "annualized_spread_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annualized Spread Ratio"
+          },
+          "definition_version": {
+            "const": "daily_futures_spot_definition_v1",
+            "title": "Definition Version",
+            "type": "string"
+          },
+          "expiry_stage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "0_7",
+                  "8_21",
+                  "22_plus"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Stage"
+          },
+          "failure_category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "incomplete_inputs",
+                  "upstream_unavailable",
+                  "input_contract_error",
+                  "calculation_failure"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Category"
+          },
+          "futures": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceContract"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "enum": [
+              "valid",
+              "not_applicable",
+              "excluded",
+              "error"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "product_code": {
+            "enum": [
+              "IF",
+              "IH",
+              "IC",
+              "IM"
+            ],
+            "title": "Product Code",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_active_contract",
+                  "index_reference_unavailable",
+                  "nonpositive_price",
+                  "expiry_day",
+                  "calculation_failure"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "remaining_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Days"
+          },
+          "signed_spread": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed Spread"
+          },
+          "slot": {
+            "enum": [
+              "M0",
+              "M1",
+              "Q1",
+              "Q2"
+            ],
+            "title": "Slot",
+            "type": "string"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          },
+          "underlying_index": {
+            "$ref": "#/components/schemas/DailyPriceIndex"
+          }
+        },
+        "required": [
+          "product_code",
+          "trade_date",
+          "slot",
+          "futures",
+          "underlying_index",
+          "remaining_days",
+          "expiry_stage",
+          "signed_spread",
+          "annualized_point_spread",
+          "annualized_spread_ratio",
+          "outcome",
+          "reason",
+          "failure_category",
+          "definition_version"
+        ],
+        "title": "DailyPriceSpotComparison",
+        "type": "object"
+      },
       "DailyRequest": {
         "additionalProperties": false,
         "properties": {
@@ -718,6 +1156,7 @@
                 "enum": [
                   "product_code",
                   "trade_date",
+                  "price_basis",
                   "history_start",
                   "evaluation_date",
                   "metric",
@@ -974,6 +1413,226 @@
         "title": "PairObservation",
         "type": "object"
       },
+      "PriceContract": {
+        "additionalProperties": false,
+        "properties": {
+          "contract_code": {
+            "pattern": "^(IF|IH|IC|IM)[0-9]{2}(0[1-9]|1[0-2])\\.CFX$",
+            "title": "Contract Code",
+            "type": "string"
+          },
+          "delist_date": {
+            "description": "Real last trading date, not delivery date.",
+            "format": "date",
+            "title": "Delist Date",
+            "type": "string"
+          },
+          "price": {
+            "title": "Price",
+            "type": "number"
+          }
+        },
+        "required": [
+          "contract_code",
+          "price",
+          "delist_date"
+        ],
+        "title": "PriceContract",
+        "type": "object"
+      },
+      "PriceDay": {
+        "additionalProperties": false,
+        "properties": {
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/PricePairObservation"
+            },
+            "title": "Observations",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "const": "non_trading_day",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trade_date",
+          "status",
+          "reason",
+          "observations"
+        ],
+        "title": "PriceDay",
+        "type": "object"
+      },
+      "PricePairObservation": {
+        "additionalProperties": false,
+        "properties": {
+          "delta_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta Days"
+          },
+          "expiry_stage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "0_7",
+                  "8_21",
+                  "22_plus"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Stage"
+          },
+          "far": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceContract"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "far_slot": {
+            "enum": [
+              "M0",
+              "M1",
+              "Q1",
+              "Q2"
+            ],
+            "title": "Far Slot",
+            "type": "string"
+          },
+          "metrics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FinancialMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "near": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceContract"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "near_dte_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Near Dte Days"
+          },
+          "near_slot": {
+            "enum": [
+              "M0",
+              "M1",
+              "Q1",
+              "Q2"
+            ],
+            "title": "Near Slot",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "valid",
+              "not_applicable",
+              "excluded"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "product_code": {
+            "enum": [
+              "IF",
+              "IH",
+              "IC",
+              "IM"
+            ],
+            "title": "Product Code",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_active_contract",
+                  "nonpositive_price"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_code",
+          "trade_date",
+          "near_slot",
+          "far_slot",
+          "near",
+          "far",
+          "delta_days",
+          "near_dte_days",
+          "expiry_stage",
+          "metrics",
+          "outcome",
+          "reason"
+        ],
+        "title": "PricePairObservation",
+        "type": "object"
+      },
       "SourceContext": {
         "additionalProperties": false,
         "properties": {
@@ -1172,6 +1831,172 @@
         ]
       }
     },
+    "/data/futures-calendar-spread/daily": {
+      "get": {
+        "operationId": "query_futures_calendar_spread_daily_by_price",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "product_code",
+            "required": true,
+            "schema": {
+              "enum": [
+                "IF",
+                "IH",
+                "IC",
+                "IM"
+              ],
+              "title": "Product Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trade_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Trade Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "price_basis",
+            "required": true,
+            "schema": {
+              "enum": [
+                "open",
+                "close",
+                "high",
+                "low",
+                "settle"
+              ],
+              "title": "Price Basis",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyPriceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthErrorResponse"
+                }
+              }
+            },
+            "description": "HTTP access error"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthErrorResponse"
+                }
+              }
+            },
+            "description": "HTTP access error"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DailyErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AuthErrorResponse"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "CookieSession": []
+          }
+        ],
+        "summary": "Daily Price",
+        "tags": [
+          "Futures Calendar Spread"
+        ]
+      }
+    },
     "/data/futures-calendar-spread/history": {
       "get": {
         "operationId": "query_futures_calendar_spread_history",
@@ -1188,6 +2013,23 @@
                 "IM"
               ],
               "title": "Product Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "price_basis",
+            "required": false,
+            "schema": {
+              "default": "close",
+              "enum": [
+                "open",
+                "close",
+                "high",
+                "low",
+                "settle"
+              ],
+              "title": "Price Basis",
               "type": "string"
             }
           }

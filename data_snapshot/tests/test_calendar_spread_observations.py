@@ -16,6 +16,7 @@ from data_snapshot.products.futures_calendar_spread import (
     construct_spread_days,
     construction,
     preparation,
+    universe,
     validation,
 )
 from market_algorithms.futures import SlotResolutionError, compute_calendar_spread
@@ -322,7 +323,7 @@ def test_revalidate_prepared_association_and_integrity(kind):
 def test_delegates_to_public_resolver_and_wp1_exactly_per_day_pair(monkeypatch):
     prepared = Services(DAY, AFTER).prepare()
     financial_calls, slot_calls = [], []
-    original_resolver = construction.resolve_daily_slots
+    original_resolver = universe.resolve_daily_slots
 
     def finance(*args):
         result = compute_calendar_spread(*args)
@@ -334,7 +335,7 @@ def test_delegates_to_public_resolver_and_wp1_exactly_per_day_pair(monkeypatch):
         return original_resolver(*args, **kwargs)
 
     monkeypatch.setattr(construction, "compute_calendar_spread", finance)
-    monkeypatch.setattr(construction, "resolve_daily_slots", slots)
+    monkeypatch.setattr(universe, "resolve_daily_slots", slots)
     result = construct_spread_days(prepared)
     assert len(financial_calls) == 12 and len(slot_calls) == 2
     for p, (args, metrics) in zip(result.observations, financial_calls, strict=True):
@@ -350,7 +351,7 @@ def test_public_slot_failure_context_and_programming_errors_propagate(monkeypatc
     def reject(*args, **kwargs):
         raise failure
 
-    monkeypatch.setattr(construction, "resolve_daily_slots", reject)
+    monkeypatch.setattr(universe, "resolve_daily_slots", reject)
     with pytest.raises(SpreadDayConstructionError) as error:
         construct_spread_days(prepared)
     assert error.value.category == "slot_resolution_error"
@@ -359,7 +360,7 @@ def test_public_slot_failure_context_and_programming_errors_propagate(monkeypatc
     def bug(*args, **kwargs):
         raise RuntimeError("programming bug")
 
-    monkeypatch.setattr(construction, "resolve_daily_slots", bug)
+    monkeypatch.setattr(universe, "resolve_daily_slots", bug)
     with pytest.raises(RuntimeError):
         construct_spread_days(prepared)
 

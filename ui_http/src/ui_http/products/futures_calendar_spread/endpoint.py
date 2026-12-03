@@ -9,20 +9,25 @@ from starlette.concurrency import run_in_threadpool
 from data_snapshot.products.futures_calendar_spread import (
     BasisHistoryResult,
     CalendarSpreadQueryError,
+    DailyPriceSpreadsResult,
     DailySpreadsResult,
     execute_daily_spreads,
     query_basis_history,
     query_daily_spreads,
+    query_daily_spreads_by_price,
 )
 
 from .schemas import (
     BasisHistoryRequest,
     BasisHistoryResponse,
     DailyErrorResponse,
+    DailyPriceRequest,
+    DailyPriceResponse,
     DailyRequest,
     DailyResponse,
+    PriceContract,
 )
-from .transport import HISTORY_PATH, CalendarSpreadRoute, execute
+from .transport import HISTORY_PATH, PRICE_DAILY_PATH, CalendarSpreadRoute, execute
 
 ROUTE_PATH = "/data/futures-calendar-spread"
 router = APIRouter(tags=["Futures Calendar Spread"], route_class=CalendarSpreadRoute)
@@ -30,6 +35,10 @@ router = APIRouter(tags=["Futures Calendar Spread"], route_class=CalendarSpreadR
 
 def get_daily_query() -> Callable[..., DailySpreadsResult]:
     return query_daily_spreads
+
+
+def get_daily_price_query() -> Callable[..., DailyPriceSpreadsResult]:
+    return query_daily_spreads_by_price
 
 
 def get_daily_execution() -> Callable[..., DailySpreadsResult]:
@@ -54,11 +63,13 @@ async def history(
     params: Annotated[BasisHistoryRequest, Query()],
     query: Annotated[Callable[..., BasisHistoryResult], Depends(get_history_query)],
 ) -> Response:
-    return await run_in_threadpool(
-        execute,
-        lambda: BasisHistoryResponse.model_validate(query(params.product_code)),
-        CalendarSpreadQueryError,
-    )
+    def query_and_project() -> BasisHistoryResponse:
+        result = query(params.product_code, price_basis=params.price_basis)
+        if (result.product_code, result.price_basis) != (params.product_code, params.price_basis):
+            raise ValueError("History result request mismatch")
+        return BasisHistoryResponse.model_validate(result)
+
+    return await run_in_threadpool(execute, query_and_project, CalendarSpreadQueryError)
 
 
 @router.get(
@@ -76,6 +87,28 @@ async def daily(
         lambda: project_daily(query(params.product_code, params.trade_date)),
         CalendarSpreadQueryError,
     )
+
+
+@router.get(
+    PRICE_DAILY_PATH,
+    operation_id="query_futures_calendar_spread_daily_by_price",
+    response_model=DailyPriceResponse,
+    responses=responses(DailyErrorResponse),
+)
+async def daily_price(
+    params: Annotated[DailyPriceRequest, Query()],
+    query: Annotated[Callable[..., DailyPriceSpreadsResult], Depends(get_daily_price_query)],
+) -> Response:
+    def query_and_project() -> DailyPriceResponse:
+        result = query(params.product_code, params.trade_date, price_basis=params.price_basis)
+        request = result.request
+        if (request.product_code, request.trade_date, request.price_basis) != (
+            params.product_code, params.trade_date, params.price_basis,
+        ):
+            raise ValueError("Daily price result request mismatch")
+        return project_daily_price(result)
+
+    return await run_in_threadpool(execute, query_and_project, CalendarSpreadQueryError)
 
 
 @router.post(
@@ -131,3 +164,63 @@ def project_daily(result: DailySpreadsResult) -> DailyResponse:
         },
     })
     return dto
+
+
+def project_daily_price(result: DailyPriceSpreadsResult) -> DailyPriceResponse:
+    day = result.day
+    contracts: dict[str, PriceContract] = {}
+    if day.resolution is not None:
+        for mapping in day.resolution.mappings:
+            contract = mapping.contract
+            if contract is not None:
+                code = contract.contract_code
+                contracts[code] = PriceContract(
+                    contract_code=code,
+                    price=result.futures_prices[code],
+                    delist_date=contract.delist_date,
+                )
+    return DailyPriceResponse.model_validate({
+        "case": result.case,
+        "definition_version": result.definition_version,
+        "request": result.request,
+        "futures_price_field": result.futures_price_field,
+        "index_price_field": result.index_price_field,
+        "day": {
+            "trade_date": day.trade_date,
+            "status": day.status,
+            "reason": day.reason,
+            "observations": tuple({
+                "product_code": pair.product_code,
+                "trade_date": pair.trade_date,
+                "near_slot": pair.near_slot,
+                "far_slot": pair.far_slot,
+                "near": None if pair.near is None else contracts[pair.near.contract_code],
+                "far": None if pair.far is None else contracts[pair.far.contract_code],
+                "delta_days": pair.delta_days,
+                "near_dte_days": pair.near_dte_days,
+                "expiry_stage": pair.expiry_stage,
+                "metrics": pair.metrics,
+                "outcome": pair.outcome,
+                "reason": pair.reason,
+            } for pair in day.observations),
+        },
+        "accounting": result.accounting,
+        "source_context": result.source_context,
+        "underlying_index": result.underlying_index,
+        "futures_spot_comparisons": tuple({
+            "product_code": item.product_code,
+            "trade_date": item.trade_date,
+            "slot": item.slot,
+            "futures": None if item.futures is None else contracts[item.futures.contract_code],
+            "underlying_index": item.underlying_index,
+            "remaining_days": item.remaining_days,
+            "expiry_stage": item.expiry_stage,
+            "signed_spread": item.signed_spread,
+            "annualized_point_spread": item.annualized_point_spread,
+            "annualized_spread_ratio": item.annualized_spread_ratio,
+            "outcome": item.outcome,
+            "reason": item.reason,
+            "failure_category": item.failure_category,
+            "definition_version": item.definition_version,
+        } for item in result.futures_spot_comparisons),
+    })

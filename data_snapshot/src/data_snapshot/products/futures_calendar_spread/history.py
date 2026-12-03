@@ -22,12 +22,15 @@ from data_lake.datasets.tushare_index_daily import create_service as create_inde
 from data_lake.datasets.tushare_trade_calendar import TradeCalendarRange
 from data_lake.datasets.tushare_trade_calendar import create_service as create_calendar_service
 from data_snapshot.cffex_equity_index_basis.semantics import FAMILY_FACTS
+from market_algorithms.futures import SLOTS, Slot, SlotResolutionError
 
 from .daily_index import IndexService, validate_index_export
 from .inputs import UNDERLYING, CalendarSpreadRequest
 from .preparation import CalendarService, FuturesService
-from .query_models import CalendarSpreadQueryError
+from .prices import IndexPriceField, PriceBasis
+from .query_models import CalendarSpreadQueryError, validate_price_basis
 from .spot_metrics import calculate_spot_metrics, remaining_contract_days
+from .universe import resolve_product_day
 from .validation import PublicInputError, validate_calendar, validate_futures
 
 
@@ -40,8 +43,9 @@ class BasisHistoryWindow:
 @dataclass(frozen=True, slots=True)
 class BasisHistoryObservation:
     trade_date: date
-    futures_close: float
-    underlying_close: float
+    futures_price: float
+    underlying_price: float
+    slot: Slot | None
     dte_days: int
     signed_spread: float
     annualized_spread_ratio: float
@@ -57,12 +61,17 @@ class BasisHistorySeries:
 class BasisHistoryResult:
     product_code: str
     underlying_index_code: str
+    price_basis: PriceBasis
+    futures_price_field: PriceBasis
+    index_price_field: IndexPriceField
+    contract_codes: tuple[str, ...]
     read_window: BasisHistoryWindow
     coverage_status: Literal["complete", "partial"]
     calendar_covered_ranges: tuple[BasisHistoryWindow, ...]
     cffex_open_dates: tuple[date, ...]
     selectable_trade_dates: tuple[date, ...]
     series: tuple[BasisHistorySeries, ...]
+    unresolved_slots: tuple[tuple[date, Literal["contract_count", "month_sequence"]], ...]
 
 
 @contextmanager
@@ -103,6 +112,7 @@ def _calendar_ranges(dates: list[date]) -> Iterator[tuple[date, ...]]:
 def query_basis_history(
     product_code: str,
     *,
+    price_basis: PriceBasis = "close",
     calendar_service: CalendarService | None = None,
     futures_service: FuturesService | None = None,
     index_service: IndexService | None = None,
@@ -111,6 +121,7 @@ def query_basis_history(
         raise CalendarSpreadQueryError(
             "invalid_request", "validation", "request", "Expected canonical IF/IH/IC/IM",
         )
+    prices = validate_price_basis(price_basis)
     today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
     start = date.fromisoformat(FAMILY_FACTS[product_code][1])
     underlying = UNDERLYING[product_code]
@@ -131,6 +142,8 @@ def query_basis_history(
     covered: list[BasisHistoryWindow] = []
     observations: dict[str, list[BasisHistoryObservation]] = defaultdict(list)
     selectable: set[date] = set()
+    contract_codes: set[str] = set()
+    unresolved: list[tuple[date, Literal["contract_count", "month_sequence"]]] = []
 
     for batch in _calendar_ranges(dates):
         first, last = batch[0], batch[-1]
@@ -145,6 +158,25 @@ def query_basis_history(
             raw_futures = futures_service.export(FuturesDailyRange((product_code,), first, last))
             with _validating_export():
                 futures = validate_futures(raw_futures, window, futures_dates)
+            slots: dict[date, dict[str, Slot]] = {}
+            for day, same_day in groupby(futures.records, key=lambda row: row.trade_date):
+                rows = tuple(same_day)
+                contract_codes.update(row.contract_code for row in rows)
+                try:
+                    resolution = resolve_product_day(
+                        product_code, day, rows, "history.futures_export",
+                    )
+                except SlotResolutionError as exc:
+                    if exc.category != "invalid_month_structure":
+                        raise PublicInputError("Invalid Futures Slot resolution facts") from exc
+                    unresolved.append((
+                        day, "contract_count" if len(rows) != len(SLOTS) else "month_sequence",
+                    ))
+                else:
+                    slots[day] = {
+                        mapping.contract_code: mapping.slot
+                        for mapping in resolution.mappings if mapping.contract_code is not None
+                    }
         with _classify_source_failure("index"):
             if index_service is None:
                 index_service = create_index_service()
@@ -153,25 +185,31 @@ def query_basis_history(
             with _validating_export():
                 index = validate_index_export(raw_index, index_range, index_dates)
         complete = complete and futures.coverage.complete and index.coverage.complete
-        spot_by_date = {row.trade_date: row.close for row in index.records}
+        spot_by_date = {row.trade_date: prices.index(row) for row in index.records}
         for row in futures.records:
             spot = spot_by_date.get(row.trade_date)
             dte = remaining_contract_days(row.delist_date, row.trade_date)
-            if dte == 0 or spot is None or row.close <= 0 or spot <= 0:
+            futures_price = prices.futures(row)
+            if dte == 0 or spot is None or futures_price <= 0 or spot <= 0:
                 continue
             try:
-                spread, _, ratio = calculate_spot_metrics(row.close, spot, dte)
+                spread, _, ratio = calculate_spot_metrics(futures_price, spot, dte)
             except (ArithmeticError, ValueError):
                 continue
             assert ratio is not None
             observations[row.contract_code].append(
-                BasisHistoryObservation(row.trade_date, row.close, spot, dte, spread, ratio),
+                BasisHistoryObservation(
+                    row.trade_date, futures_price, spot,
+                    slots.get(row.trade_date, {}).get(row.contract_code), dte, spread, ratio,
+                ),
             )
             selectable.add(row.trade_date)
 
     return BasisHistoryResult(
-        product_code, underlying, BasisHistoryWindow(start, today),
+        product_code, underlying, price_basis, prices.futures_field, prices.index_field,
+        tuple(sorted(contract_codes)), BasisHistoryWindow(start, today),
         "complete" if complete else "partial",
         tuple(covered), tuple(open_dates), tuple(sorted(selectable)),
         tuple(BasisHistorySeries(code, tuple(observations[code])) for code in sorted(observations)),
+        tuple(unresolved),
     )

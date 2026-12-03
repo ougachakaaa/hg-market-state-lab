@@ -70,3 +70,13 @@ without BOM and retains complete response dates, states, omission and new result
 Reading notes distinguish near-minus-far/between-contract annualization from
 futures-minus-index/remaining-life annualization; missing collections add the exact
 historical-omission explanation. The existing four export actions are unchanged.
+
+## Online price-aware export
+
+At Online cutover use the entire validated DailyPriceResponse for Raw and Context.
+Add price_basis, futures_price_field and index_price_field to Context response identity
+and CSV. Online uses instrument_a_price, instrument_b_price and underlying_index_price
+columns and appends price_basis after the date in export filenames. Use actual field
+labels in Tooltip, table and notes, including Futures Settle / Index Close and the
+High/Low timing limitation. Legacy DailyResponse and the Static Bundle retain the
+Close export contract. Share formatters and local actions.

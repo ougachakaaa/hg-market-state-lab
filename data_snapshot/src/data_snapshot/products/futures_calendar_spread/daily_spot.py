@@ -8,9 +8,14 @@ from typing import Literal, cast
 from data_lake.datasets.tushare_equity_index_futures import FuturesDailyRow
 from market_algorithms.futures import SLOTS, DailyUniverseEvidence, Slot
 
-from .daily_index import DailyUnderlyingIndexEvidence, DailyUnderlyingIndexReference
+from .daily_index import (
+    DailyIndexPriceReference,
+    DailyUnderlyingIndexEvidence,
+    DailyUnderlyingIndexReference,
+)
 from .inputs import PreparedCalendarSpreadInputs
 from .pair_days import CalendarSpreadDay, ExpiryStage
+from .prices import PriceSelection
 from .spot_metrics import calculate_spot_metrics, remaining_contract_days
 
 SPOT_DEFINITION: Literal["daily_futures_spot_definition_v1"] = "daily_futures_spot_definition_v1"
@@ -19,18 +24,22 @@ SpotReason = Literal[
     "no_active_contract",
     "index_reference_unavailable",
     "nonpositive_close",
+    "nonpositive_price",
     "expiry_day",
     "calculation_failure",
 ]
 
 
 @dataclass(frozen=True, slots=True)
-class DailyFuturesSpotComparison:
+class DailyFuturesSpotComparison[
+    Reference: (DailyUnderlyingIndexReference | DailyIndexPriceReference)
+    = DailyUnderlyingIndexReference,
+]:
     product_code: str
     trade_date: date
     slot: Slot
     futures: FuturesDailyRow | None
-    underlying_index: DailyUnderlyingIndexReference
+    underlying_index: Reference
     remaining_days: int | None
     expiry_stage: ExpiryStage | None
     signed_spread: float | None
@@ -47,13 +56,13 @@ class DailyFuturesSpotComparison:
 
 def _price(value: object) -> float:
     if type(value) not in (int, float):
-        raise ValueError("Expected finite binary64 Close")
+        raise ValueError("Expected finite binary64 price")
     try:
         number = float(cast(int | float, value))
     except OverflowError as exc:
-        raise ValueError("Expected finite binary64 Close") from exc
+        raise ValueError("Expected finite binary64 price") from exc
     if not isfinite(number):
-        raise ValueError("Expected finite binary64 Close")
+        raise ValueError("Expected finite binary64 price")
     return number
 
 
@@ -63,6 +72,29 @@ def construct_daily_spot_comparisons(
     reference: DailyUnderlyingIndexReference,
     evidence: DailyUnderlyingIndexEvidence,
 ) -> tuple[DailyFuturesSpotComparison, ...]:
+    return _construct_daily_spot(
+        day, prepared, reference, evidence, reference.close, None,
+    )
+
+
+def construct_daily_spot_by_price(
+    day: CalendarSpreadDay,
+    prepared: PreparedCalendarSpreadInputs,
+    reference: DailyIndexPriceReference,
+    evidence: DailyUnderlyingIndexEvidence,
+    prices: PriceSelection,
+) -> tuple[DailyFuturesSpotComparison[DailyIndexPriceReference], ...]:
+    return _construct_daily_spot(day, prepared, reference, evidence, reference.price, prices)
+
+
+def _construct_daily_spot[Reference: DailyUnderlyingIndexReference | DailyIndexPriceReference](
+    day: CalendarSpreadDay,
+    prepared: PreparedCalendarSpreadInputs,
+    reference: Reference,
+    evidence: DailyUnderlyingIndexEvidence,
+    index_price: float | None,
+    prices: PriceSelection | None,
+) -> tuple[DailyFuturesSpotComparison[Reference], ...]:
     """Reuse validated daily inputs; isolate only new numerical failures per Slot."""
     if day.status == "closed":
         return ()
@@ -94,14 +126,15 @@ def construct_daily_spot_comparisons(
         else:
             if row.underlying_index_code != reference.index_code:
                 raise ValueError("Mismatched underlying identity")
-            f = _price(row.close)
+            f = _price(row.close if prices is None else prices.futures(row))
             if reference.availability != "available":
                 reason = "index_reference_unavailable"
                 category = reference.failure_category
             else:
-                s = _price(reference.close)
+                s = _price(index_price)
                 if f <= 0 or s <= 0:
-                    outcome, reason = "excluded", "nonpositive_close"
+                    outcome = "excluded"
+                    reason = "nonpositive_close" if prices is None else "nonpositive_price"
                 else:
                     try:
                         assert dte is not None

@@ -53,3 +53,26 @@ and [pure construction](PAIR_DAYS.md#shared-python-construction) operations and
 their typed inputs, outputs, service protocols and failures. V1 Historical uses
 only this shared boundary. It owns its window and statistical request policy and
 never enters Daily reference or futures–spot processing.
+
+## Price-aware reads
+
+`query_daily_spreads_by_price(product_code, trade_date, *, price_basis, ...)` requires
+an explicit basis and uses the read-only permissions and strict Slot boundary of
+the Close query. History accepts the same enum with a Close default. Validate the
+basis before I/O. The Product shares the selected field binding across both reads.
+
+| Basis | Futures field | Index field |
+| --- | --- | --- |
+| open | open | open |
+| close | close | close |
+| high | high | high |
+| low | low | low |
+| settle | settle | close |
+
+Futures settle is the daily settlement. Index Close is its specified counterpart.
+High and Low take each side's own daily extrema, which can occur at different times.
+These comparisons describe daily prices and cannot establish intraday basis extrema
+or executable returns. Use only the bound fields. Finite nonpositive prices follow
+the existing exclusion rules. Missing required fields and nonfinite Export values
+follow existing contract failures. Original Daily Query, Execution and the shared
+public Pair-day construction continue to default to Close.

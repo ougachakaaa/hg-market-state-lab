@@ -18,13 +18,13 @@ def _finite(value: float) -> float:
 
 
 def calculate_spot_metrics(
-    futures_close: float, underlying_close: float, dte: int,
+    futures_price: float, underlying_price: float, dte: int,
 ) -> tuple[float, float | None, float | None]:
-    """Calculate Daily metrics for validated positive closes and nonnegative DTE."""
-    spread = _finite(futures_close - underlying_close)
+    """Calculate Daily metrics for validated positive prices and nonnegative DTE."""
+    spread = _finite(futures_price - underlying_price)
     if dte == 0:
         return spread, None, None
     point = _finite(_finite(spread * 365) / dte)
-    price_ratio = _finite(futures_close / underlying_close)
+    price_ratio = _finite(futures_price / underlying_price)
     ratio = _finite(_finite(365 * _finite(log(price_ratio))) / dte)
     return spread, point, ratio

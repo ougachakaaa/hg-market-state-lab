@@ -19,6 +19,7 @@ from ui_http.app import create_app
 from ui_http.products.futures_calendar_spread import transport
 from ui_http.products.futures_calendar_spread.endpoint import (
     get_daily_execution,
+    get_daily_price_query,
     get_daily_query,
     get_history_query,
 )
@@ -26,11 +27,12 @@ from ui_http.products.futures_calendar_spread.schemas import BasisHistoryRespons
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "data_snapshot" / "tests"))
 from calendar_spread_fixtures import AFTER, DAY, Services  # noqa: E402
-from test_calendar_spread_history import HistoryExports  # noqa: E402
+from test_calendar_spread_history import HistoryExports, distinct_prices  # noqa: E402
 
 DAILY = "/data/futures-calendar-spread"
 EXECUTION = DAILY + "/query"
 HISTORY = DAILY + "/history"
+PRICE_DAILY = DAILY + "/daily"
 DAILY_BODY = {"product_code": "IM", "trade_date": DAY.isoformat()}
 QUERY = "?product_code=IM&trade_date=" + DAY.isoformat()
 
@@ -78,7 +80,7 @@ def test_history_http_projects_public_result(product, empty):
     query = Mock(return_value=result)
     app.dependency_overrides[get_history_query] = lambda: query
     response = client.get(HISTORY, params={"product_code": "IM"})
-    query.assert_called_once_with("IM")
+    query.assert_called_once_with("IM", price_basis="close")
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     assert response.json() == BasisHistoryResponse.model_validate(result).model_dump(mode="json")
@@ -131,7 +133,8 @@ def test_history_shares_daily_worker_capacity(product):
     release = threading.Event()
     result = HistoryExports().history()
 
-    def history_query(_code):
+    def history_query(_code, *, price_basis):
+        assert price_basis == "close"
         entered.wait(timeout=5)
         assert release.wait(timeout=5)
         return result
@@ -142,6 +145,7 @@ def test_history_shares_daily_worker_capacity(product):
         try:
             entered.wait(timeout=5)
             error(client.get(DAILY + QUERY), 503, "transport_busy")
+            error(client.get(PRICE_DAILY + QUERY + "&price_basis=close"), 503, "transport_busy")
             daily_query.assert_not_called()
         finally:
             release.set()
@@ -360,6 +364,7 @@ def test_typed_composed_openapi_business_422_and_other_operations(product):
     for path, method, op, schema in (
         (DAILY, "get", "query_futures_calendar_spread", "DailyResponse"),
         (EXECUTION, "post", "execute_futures_calendar_spread", "DailyResponse"),
+        (PRICE_DAILY, "get", "query_futures_calendar_spread_daily_by_price", "DailyPriceResponse"),
     ):
         operation = doc["paths"][path][method]
         assert operation["operationId"] == op
@@ -386,6 +391,7 @@ def test_typed_composed_openapi_business_422_and_other_operations(product):
     assert business_422 == {
         (DAILY, "get"): {"$ref": "#/components/schemas/DailyErrorResponse"},
         (EXECUTION, "post"): {"$ref": "#/components/schemas/DailyErrorResponse"},
+        (PRICE_DAILY, "get"): {"$ref": "#/components/schemas/DailyErrorResponse"},
         ("/research/v2/futures-basis/annualized-basis-distribution", "post"): {
             "$ref": "#/components/schemas/AnnualizedBasisDistributionErrorResponse",
         },
@@ -659,7 +665,7 @@ def test_cancelled_requests_hold_shared_capacity(product, include_history):
     count = 0
     lock = threading.Lock()
 
-    def slow(*args):
+    def slow(*args, **kwargs):
         nonlocal count
         entered.wait(timeout=10)
         assert release.wait(timeout=10)
@@ -914,3 +920,103 @@ def test_daily_spot_omission_preserved_for_both_generations_of_legacy_bundle():
         legacy = DailyResponse.model_validate_json(json.dumps(payload))
         assert "futures_spot_comparisons" not in legacy.model_dump()
         assert json.loads(legacy.model_dump_json()) == payload
+
+
+def test_price_aware_http_history_and_daily(product, monkeypatch):
+    app, client, _ = product
+    exports = HistoryExports()
+    distinct_prices(exports)
+
+    def query(code, day, *, price_basis):
+        return daily_product.query_daily_spreads_by_price(
+            code, day, price_basis=price_basis, calendar_service=exports,
+            futures_service=exports, index_service=exports,
+        )
+
+    daily_query = Mock(side_effect=query)
+    history_query = Mock(side_effect=exports.history)
+    app.dependency_overrides[get_daily_price_query] = lambda: daily_query
+    app.dependency_overrides[get_history_query] = lambda: history_query
+
+    path = PRICE_DAILY + QUERY + "&price_basis=settle"
+    assert TestClient(app).get(path).status_code == 401
+    daily_query.assert_not_called()
+    response = client.get(path)
+    assert response.status_code == 200, response.text
+    day = response.json()
+    assert day["request"] == {
+        **DAILY_BODY, "price_basis": "settle", "operation": "query_daily_spreads_by_price",
+    }
+    assert response.headers["cache-control"] == "no-store"
+    assert (day["futures_price_field"], day["index_price_field"]) == ("settle", "close")
+    assert day["underlying_index"]["price"] == 100
+    assert day["day"]["observations"][0]["near"]["price"] == 115
+    assert day["futures_spot_comparisons"][0]["signed_spread"] == 15
+    assert '"close":' not in response.text
+    assert "source_evidence" not in response.text
+
+    response = client.get(HISTORY, params={"product_code": "IM", "price_basis": "settle"})
+    assert response.status_code == 200, response.text
+    history_query.assert_called_once_with("IM", price_basis="settle")
+    hist = response.json()
+    assert (hist["price_basis"], hist["futures_price_field"], hist["index_price_field"]) == (
+        "settle", "settle", "close",
+    )
+    point = hist["series"][0]["observations"][0]
+    assert (point["slot"], point["futures_price"], point["underlying_price"]) == ("M0", 115, 100)
+    assert "unresolved_slots" not in hist
+    monkeypatch.setattr(transport, "MAX_RESPONSE_BYTES", 100)
+    error(client.get(path), 413, "response_too_large")
+
+
+@pytest.mark.parametrize(("path", "suffix", "param"), [
+    (HISTORY, "?product_code=IM&price_basis=Close", "price_basis"),
+    (HISTORY, "?product_code=IM&price_basis=high&price_basis=high", "price_basis"),
+    (PRICE_DAILY, QUERY, "price_basis"),
+    (PRICE_DAILY, QUERY + "&price_basis=delivery_settlement_price", "price_basis"),
+    (PRICE_DAILY, QUERY + "&price_basis=open&price_basis=close", "price_basis"),
+    (PRICE_DAILY, QUERY + "&price_basis=high&unexpected=1", None),
+    (DAILY, QUERY + "&price_basis=settle", None),
+])
+def test_price_parameter_validation_and_legacy_boundary(product, path, suffix, param):
+    app, client, old_query = product
+    operation = Mock()
+    app.dependency_overrides[get_daily_price_query] = lambda: operation
+    app.dependency_overrides[get_history_query] = lambda: operation
+    error(client.get(path + suffix), 400, "invalid_request", param)
+    operation.assert_not_called()
+    old_query.assert_not_called()
+    error(client.post(EXECUTION, json={**DAILY_BODY, "price_basis": "settle"}),
+          400, "invalid_request")
+
+
+@pytest.mark.parametrize(("mode", "expected"), [
+    ("missing", ("unavailable", "cache_incomplete")),
+    ("malformed", ("error", "malformed_export")),
+])
+def test_price_read_keeps_pairs_when_index_reference_is_unavailable(product, mode, expected):
+    app, client, _ = product
+    exports = HistoryExports()
+    if mode == "missing":
+        exports.index_rows = ()
+    else:
+        exports.index_rows = tuple(replace(row, high=float("nan")) for row in exports.index_rows)
+
+    def query(code, day, *, price_basis):
+        return daily_product.query_daily_spreads_by_price(
+            code, day, price_basis=price_basis, calendar_service=exports,
+            futures_service=exports, index_service=exports,
+        )
+
+    app.dependency_overrides[get_daily_price_query] = lambda: query
+    response = client.get(PRICE_DAILY + QUERY + "&price_basis=high")
+    assert response.status_code == 200, response.text
+    result = response.json()
+    ref = result["underlying_index"]
+    assert (ref["availability"], ref["reason_code"]) == expected
+    assert ref["price"] is None
+    assert result["accounting"]["valid_count"] == len(result["day"]["observations"]) == 6
+    assert all(
+        row["reason"] == "index_reference_unavailable" and row["signed_spread"] is None
+        for row in result["futures_spot_comparisons"]
+    )

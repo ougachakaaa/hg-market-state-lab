@@ -31,9 +31,15 @@ from .preparation import ExecutionFuturesService as ExecutionFuturesService
 from .preparation import FuturesService as FuturesService
 from .preparation import prepare_inputs as prepare_inputs
 from .preparation import prepare_inputs_for_execution as prepare_inputs_for_execution
+from .prices import IndexPriceField as IndexPriceField
+from .prices import PriceBasis as PriceBasis
+from .prices import select_prices as select_prices
 from .queries import execute_daily_spreads as execute_daily_spreads
 from .queries import query_daily_spreads as query_daily_spreads
+from .queries import query_daily_spreads_by_price as query_daily_spreads_by_price
 from .query_models import CalendarSpreadQueryError as CalendarSpreadQueryError
+from .query_models import DailyPriceSpreadsRequest as DailyPriceSpreadsRequest
+from .query_models import DailyPriceSpreadsResult as DailyPriceSpreadsResult
 from .query_models import DailySpreadsRequest as DailySpreadsRequest
 from .query_models import DailySpreadsResult as DailySpreadsResult
 from .source_context import EXECUTION_SOURCE_CONTEXT as EXECUTION_SOURCE_CONTEXT
