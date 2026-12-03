@@ -3,11 +3,12 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createRequestBoundary, installRequestBoundary } from '../../../shared/http/protectedRequest'
 import { loadQuery } from './query'
 import { errorMessage } from '../model/format'
-import { validateResult, type Query } from './validateResult'
+import { validateResult, type PriceQuery } from './validateResult'
 import legacy from '../testing/daily.json'
 import { referenceStates, withReference } from '../testing/reference'
-const fixture = spot
-const query: Query = { product_code: 'IM', trade_date: '2024-10-18' }
+import { priceDaily } from '../testing/priceDaily'
+const fixture = priceDaily()
+const query: PriceQuery = { product_code: 'IM', trade_date: '2024-10-18', price_basis: 'settle' }
 const unauthorized = vi.fn()
 let dispose: (() => void) | undefined
 function boundary() { const b = createRequestBoundary(unauthorized); dispose = installRequestBoundary(b); return b }
@@ -16,7 +17,7 @@ it('uses the correct gateway, same-origin credentials and a validated response',
   boundary(); const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(fixture)))
   vi.stubGlobal('fetch', fetch)
   expect(await loadQuery(query, new AbortController().signal)).toEqual(fixture)
-  expect(fetch.mock.calls[0][0]).toBe('/api/data/futures-calendar-spread?product_code=IM&trade_date=2024-10-18')
+  expect(fetch.mock.calls[0][0]).toBe('/api/data/futures-calendar-spread/daily?product_code=IM&trade_date=2024-10-18&price_basis=settle')
   expect(fetch.mock.calls[0][1]).toMatchObject({ credentials: 'same-origin', method: 'GET' })
   expect(fetch.mock.calls[0][1].body).toBeUndefined()
 })
@@ -93,11 +94,12 @@ it.each(referenceStates)('consumes the complete Online reference %s/%s/%s with u
     reason: state[0] === 'available' ? 'nonpositive_close' : 'index_reference_unavailable',
     failure_category: state[2],
   }))
-  const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(payload)))
+  const priced = priceDaily('settle', payload)
+  const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(priced)))
   vi.stubGlobal('fetch', fetch)
   const result = await loadQuery(query, new AbortController().signal)
-  expect(result).toEqual(payload)
-  expect(result.day).toEqual(legacy.day)
+  expect(result).toEqual(priced)
+  expect(result.day.observations.map(row => row.metrics)).toEqual(legacy.day.observations.map(row => row.metrics))
   expect(result.accounting).toEqual(legacy.accounting)
   expect(fetch).toHaveBeenCalledOnce()
 })
@@ -105,4 +107,19 @@ it.each(referenceStates)('consumes the complete Online reference %s/%s/%s with u
 it('rejects online collection omission even though legacy payloads are valid Demo results', async () => {
   boundary(); vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(withReference(legacy)))))
   await expect(loadQuery(query, new AbortController().signal)).rejects.toMatchObject({ kind: 'invalid_response' })
+})
+
+it('rejects a mismatched query identity, field binding, or spot price association', async () => {
+  boundary()
+  const mismatches = [
+    priceDaily('close'),
+    { ...fixture, index_price_field: 'high' },
+    { ...fixture, futures_price_field: 'close' },
+    { ...fixture, request: { ...fixture.request, trade_date: '2024-10-17' } },
+    { ...fixture, underlying_index: { ...fixture.underlying_index, price: 123 } },
+  ]
+  for (const body of mismatches) {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(body))))
+    await expect(loadQuery(query, new AbortController().signal)).rejects.toMatchObject({ kind: 'invalid_response' })
+  }
 })

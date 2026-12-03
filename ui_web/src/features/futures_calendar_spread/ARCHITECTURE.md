@@ -11,8 +11,7 @@ Transport belongs to [Daily HTTP](../../../../ui_http/products/futures_calendar_
 
 ## Online history and day selection
 
-This section defines the price-aware Online target. Until the Online cutover,
-the current page uses the default Close history response and original Daily GET.
+Online uses the price-aware History and Daily GETs.
 
 The independent Daily Data page stays at `/data/futures-calendar-spread`, titled
 “股指期货跨期价差”. Put the history chart above the existing day presentation.
@@ -43,9 +42,11 @@ viewport nor either selection.
 
 Use the price-aware single-day GET with `(product_code, price_basis, trade_date)`,
 including initial selection and explicit retry. On a price switch, reuse cached history
-or load the full history once for that key. Preserve viewport, contract and date where
-available. If the selected date is absent from the new basis's selectable dates, clear
-the Daily result and copy source and prompt for a new date. Chart and Daily use the
+or load the full history once for that key. Preserve viewport, contract and date
+where available. Intersect a partially overlapping viewport with the new history
+and use its initial window if disjoint. If the selected date is absent from the new
+basis's selectable dates, clear the Daily result and copy source and prompt for a
+new date. Chart and Daily use the
 same basis. Re-clicking the same date, highlighting, hovering, panning, zooming and
 switching metrics need no request. History is requested for a product/basis cache miss
 or explicit retry of a failed history load. There is no polling or automatic retry.
@@ -68,7 +69,8 @@ Preserve their precision and finite extremes. Apply the shared
 [formatting conventions](../../../PRESENTATION_FORMATTING.md) to labels and hover.
 Break lines across confirmed CFFEX trading days with missing observations and gaps
 between verified calendar intervals. Known closures between valid observations need
-no break. The bottom range control can reach the full loaded range.
+no break. The bottom range control can reach the full loaded range. Plotly tracks
+its drag live and commits presentation bounds when the gesture ends.
 
 Keep observations with `dte_days >= minDte` for both metrics. Break lines at removed
 observations and restrict hits to visible filtered observations. Show a distinct empty

@@ -1,13 +1,13 @@
 import { Button, Flex, Typography } from 'antd'
 import { useState } from 'react'
-import type { Result } from '../api/validateResult'
+import type { DailyResult } from '../api/validateResult'
 import { useClipboardWrite } from '../../../shared/clipboard/useClipboardWrite'
 import { serializeJson } from '../../../shared/clipboard/text'
 import { downloadText } from '../../../shared/download/download'
 import { downloadCsv } from '../../../shared/csv/csv'
 import { contextJson, exportFilename, resultCsv } from '../model/export'
 
-export function ExportActions({ result }: { result: Result }) {
+export function ExportActions({ result }: { result: DailyResult }) {
   const { copy, pending, feedback } = useClipboardWrite()
   const [downloadFeedback, setDownloadFeedback] = useState('')
   const [action, setAction] = useState<'copy' | 'download'>('copy')

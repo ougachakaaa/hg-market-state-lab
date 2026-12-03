@@ -6,7 +6,8 @@ import { DailyPresentation } from '../components/DailyPresentation'
 import { validateResult } from '../api/validateResult'
 import type { HistoryMetric, TimeRange } from '../model/history'
 import { createRequestBoundary, installRequestBoundary } from '../../../shared/http/protectedRequest'
-import fixture from '../testing/daily_spot.json'
+import { priceDaily } from '../testing/priceDaily'
+import type { PriceBasis } from '../model/prices'
 import closed from '../testing/closed.json'
 import empty from '../testing/empty.json'
 import excluded from '../testing/excluded.json'
@@ -29,8 +30,9 @@ vi.mock('../charts/HistoryChart', () => ({
 let dispose: (() => void) | undefined
 afterEach(() => { cleanup(); dispose?.(); vi.unstubAllGlobals() })
 const base = '/api/data/futures-calendar-spread'
-const historyUrl = (code: string) => base + '/history?product_code=' + code
-const dailyUrl = (date: string) => base + '?product_code=IM&trade_date=' + date
+const historyUrl = (code: string, basis = 'settle') => base + '/history?product_code=' + code + '&price_basis=' + basis
+const dailyUrl = (date: string, basis = 'settle') => base + '/daily?product_code=IM&price_basis=' + basis + '&trade_date=' + date
+const fixture = priceDaily()
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 function start(unauthorized = vi.fn()) {
   dispose = installRequestBoundary(createRequestBoundary(unauthorized))
@@ -46,7 +48,7 @@ function click(name: string) {
 
 it('uses GET for history and the current date, keeps all daily rows, and scopes exports to the current response', async () => {
   const fetch = vi.fn((url: string) => Promise.resolve(url === historyUrl('IM')
-    ? response(historyFixture()) : url === dailyUrl('2024-10-18') ? response(fixture)
+    ? response(historyFixture('IM', 'settle')) : url === dailyUrl('2024-10-18') ? response(fixture)
       : response({ error: { kind: 'incomplete_inputs', reason_code: 'cache_incomplete', param: null, detail: 'safe' } }, 409)))
   vi.stubGlobal('fetch', fetch)
   const writeText = vi.fn().mockResolvedValue(undefined)
@@ -97,13 +99,13 @@ it('isolates replaced dates and products, caches verified empty results, and abo
   product('IM')
   product('IF')
   expect(fetch.mock.calls[0][1].signal?.aborted).toBe(true)
-  const emptyHistory = { ...historyFixture('IF'), series: [], selectable_trade_dates: [] }
+  const emptyHistory = { ...historyFixture('IF', 'settle'), series: [], selectable_trade_dates: [] }
   await finish(historyUrl('IF'), response(emptyHistory))
-  await finish(historyUrl('IM'), response(historyFixture()))
+  await finish(historyUrl('IM'), response(historyFixture('IM', 'settle')))
   expect(screen.getByText('没有可选的历史交易日')).toBeTruthy()
   expect(fetch).toHaveBeenCalledTimes(2)
   product('IM')
-  await finish(historyUrl('IM'), response(historyFixture()))
+  await finish(historyUrl('IM'), response(historyFixture('IM', 'settle')))
   click('点其他日期')
   click('点更早日期')
   expect(fetch.mock.calls[3][1].signal?.aborted).toBe(true)
@@ -126,8 +128,8 @@ it('isolates replaced dates and products, caches verified empty results, and abo
 it('retries history only on demand and a new authenticated workspace fetches history again', async () => {
   const unauthorized = vi.fn()
   const fetch = vi.fn().mockRejectedValueOnce(new TypeError('offline'))
-    .mockResolvedValueOnce(response(historyFixture())).mockResolvedValueOnce(response({}, 401))
-    .mockResolvedValueOnce(response(historyFixture())).mockResolvedValueOnce(response(fixture))
+    .mockResolvedValueOnce(response(historyFixture('IM', 'settle'))).mockResolvedValueOnce(response({}, 401))
+    .mockResolvedValueOnce(response(historyFixture('IM', 'settle'))).mockResolvedValueOnce(response(fixture))
   vi.stubGlobal('fetch', fetch)
   const workspace = start(unauthorized)
   product('IM')
@@ -148,4 +150,77 @@ it('retries history only on demand and a new authenticated workspace fetches his
 it.each([[closed, '休市日'], [empty, '部分比较指标不适用或不可用'], [excluded, '部分比较指标不适用或不可用']] as const)('presents unavailable outcomes independently', (r, label) => {
   render(<DailyPresentation result={validateResult(r)} />)
   expect(screen.getByText(new RegExp(label))).toBeTruthy()
+})
+
+it('loads each basis on demand, keeps the viewport, and clears the export on a missing-date switch', async () => {
+  const fetch = vi.fn(async (url: string) => {
+    const target = new URL(url, 'http://test')
+    const basis = target.searchParams.get('price_basis') as PriceBasis
+    if (target.pathname.endsWith('/history')) {
+      const history = historyFixture('IM', basis)
+      if (basis === 'low') {
+        history.selectable_trade_dates.pop()
+        history.series[1].observations.pop()
+      }
+      return response(history)
+    }
+    return response(priceDaily(basis))
+  })
+  vi.stubGlobal('fetch', fetch)
+  start()
+  product('IM')
+  await screen.findByText('已查询数据')
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([historyUrl('IM'), dailyUrl('2024-10-18')])
+  click('点当前日期')
+  click('平移')
+  click('最小 DTE 14 天')
+  fireEvent.click(screen.getByText('按 Slot'))
+  fireEvent.click(screen.getByText('手动'))
+  fireEvent.change(screen.getByLabelText('纵轴最小值'), { target: { value: '-25' } })
+  fireEvent.change(screen.getByLabelText('纵轴最大值'), { target: { value: '5' } })
+  click('应用纵轴')
+  expect(fetch).toHaveBeenCalledTimes(2)
+  for (const [short, basis, label] of [
+    ['C', 'close', '近端收盘价'], ['O', 'open', '近端开盘价'], ['H', 'high', '近端最高价'], ['S', 'settle', '近端结算价'],
+  ]) {
+    fireEvent.click(screen.getByText(short, { exact: true }))
+    expect(screen.queryByRole('button', { name: '导出 CSV' })).toBeNull()
+    await screen.findByRole('columnheader', { name: label })
+    expect(fetch.mock.calls.at(-1)?.[0]).toBe(dailyUrl('2024-10-18', basis))
+    expect(screen.getByText('annualized_spread_ratio 2024-10-11 2024-10-16')).toBeTruthy()
+    expect(screen.getByText('选中合约 IM2412.CFX')).toBeTruthy()
+  }
+  fireEvent.click(screen.getByText('L', { exact: true }))
+  await screen.findByText(/请从图表重新选择交易日/)
+  expect(screen.queryByRole('button', { name: '复制原始 JSON' })).toBeNull()
+  expect(screen.getByLabelText('图表')).toBeTruthy()
+  const calls = fetch.mock.calls.map(([url]) => url)
+  expect(calls.at(-1)).toBe(historyUrl('IM', 'low'))
+  expect(calls.filter(url => url.startsWith(base + '/history'))).toEqual([
+    historyUrl('IM'), historyUrl('IM', 'close'), historyUrl('IM', 'open'), historyUrl('IM', 'high'), historyUrl('IM', 'low'),
+  ])
+})
+
+it('discards a late price response and only activates the newest history and daily identity', async () => {
+  let finish!: (res: Response) => void
+  const fetch = vi.fn((url: string, _init: RequestInit) => {
+    if (url === historyUrl('IM', 'open')) return new Promise<Response>(resolve => { finish = resolve })
+    if (url === historyUrl('IM')) return Promise.resolve(response(historyFixture('IM', 'settle')))
+    if (url === historyUrl('IM', 'high')) return Promise.resolve(response(historyFixture('IM', 'high')))
+    return Promise.resolve(response(priceDaily(url === dailyUrl('2024-10-18', 'high') ? 'high' : 'settle')))
+  })
+  vi.stubGlobal('fetch', fetch)
+  start()
+  product('IM')
+  await screen.findByRole('columnheader', { name: '近端结算价' })
+  fireEvent.click(screen.getByText('O', { exact: true }))
+  fireEvent.click(screen.getByText('H', { exact: true }))
+  await screen.findByRole('columnheader', { name: '近端最高价' })
+  await act(async () => finish(response(historyFixture('IM', 'open'))))
+  expect(fetch.mock.calls[2][1].signal?.aborted).toBe(true)
+  expect(screen.queryByRole('columnheader', { name: '近端开盘价' })).toBeNull()
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    historyUrl('IM'), dailyUrl('2024-10-18'), historyUrl('IM', 'open'),
+    historyUrl('IM', 'high'), dailyUrl('2024-10-18', 'high'),
+  ])
 })

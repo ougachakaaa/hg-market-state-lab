@@ -1,6 +1,8 @@
 import { protectedRequest } from '../../../shared/http/protectedRequest'
-import { matchesResponse, validateResult, type Query, type Result, type ErrorResult } from './validateResult'
+import { matchesPriceResponse, validatePriceResult, type PriceQuery, type PriceResult, type ErrorResult } from './validateResult'
 import { matchesHistoryResponse, validateHistory, type History, type ProductCode } from './validateHistory'
+
+import type { PriceBasis } from '../model/prices'
 
 const gateway = '/api/data/futures-calendar-spread'
 
@@ -16,7 +18,7 @@ const errors: Record<number, string[]> = {
   422: ['slot_resolution_error', 'calculation_failure', 'statistical_failure'],
   502: ['input_contract_error'], 503: ['upstream_unavailable', 'transport_busy'], 500: ['internal_error'],
 }
-async function read(url: string, signal: AbortSignal, matches: typeof matchesResponse): Promise<unknown> {
+async function read(url: string, signal: AbortSignal, matches: typeof matchesPriceResponse): Promise<unknown> {
   let response: Response
   try { response = await protectedRequest(url, signal, { method: 'GET' }) }
   catch (e) { if (signal.aborted || (e instanceof DOMException && e.name === 'AbortError')) throw e; throw new QueryError('network') }
@@ -40,17 +42,14 @@ async function read(url: string, signal: AbortSignal, matches: typeof matchesRes
   return body
 }
 
-export async function loadHistory(product: ProductCode, signal: AbortSignal): Promise<History> {
-  const body = await read(gateway + '/history?' + new URLSearchParams({ product_code: product }), signal, matchesHistoryResponse)
-  try { return validateHistory(body, product) }
+export async function loadHistory(product: ProductCode, basis: PriceBasis, signal: AbortSignal): Promise<History> {
+  const body = await read(gateway + '/history?' + new URLSearchParams({ product_code: product, price_basis: basis }), signal, matchesHistoryResponse)
+  try { return validateHistory(body, product, basis) }
   catch { throw new QueryError('invalid_response') }
 }
 
-export async function loadQuery(query: Query, signal: AbortSignal): Promise<Result> {
-  const body = await read(gateway + '?' + new URLSearchParams(query), signal, matchesResponse)
-  try {
-    const result = validateResult(body, query)
-    if (!Object.hasOwn(result, 'underlying_index') || !Object.hasOwn(result, 'futures_spot_comparisons')) throw new Error('Missing online Daily fields')
-    return result
-  } catch { throw new QueryError('invalid_response') }
+export async function loadQuery(query: PriceQuery, signal: AbortSignal): Promise<PriceResult> {
+  const body = await read(gateway + '/daily?' + new URLSearchParams(query), signal, matchesPriceResponse)
+  try { return validatePriceResult(body, query) }
+  catch { throw new QueryError('invalid_response') }
 }

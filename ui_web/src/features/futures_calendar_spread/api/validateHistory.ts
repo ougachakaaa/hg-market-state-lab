@@ -1,3 +1,4 @@
+import { matchesPriceFields, type PriceBasis } from '../model/prices'
 import openapi from './calendarSpread.openapi.json'
 import type { components } from './calendarSpread.generated'
 import { compileSchema, indexCodes, responseMatcher, type Query } from './validateResult'
@@ -14,10 +15,14 @@ function strictlyIncreasing(values: readonly string[]) {
   return values.every((value, i) => i === 0 || values[i - 1] < value)
 }
 
-export function validateHistory(body: unknown, product: ProductCode): History {
+export function validateHistory(body: unknown, product: ProductCode, basis: PriceBasis): History {
   check(validSchema(body))
   const history = body as History
   check(history.product_code === product && history.underlying_index_code === indexCodes[product])
+  check(history.price_basis === basis && matchesPriceFields(basis, history.futures_price_field, history.index_price_field))
+  const canonicalCode = new RegExp('^' + product + '\\d{2}(0[1-9]|1[0-2])\\.CFX$')
+  check(strictlyIncreasing(history.contract_codes) && history.contract_codes.every(code => canonicalCode.test(code)))
+  const codes = new Set(history.contract_codes)
   const { read_window: window, calendar_covered_ranges: ranges, cffex_open_dates: open, selectable_trade_dates: dates, series } = history
   check(window.start_date <= window.end_date)
   ranges.forEach(({ start_date: start, end_date: end }, i) => {
@@ -37,7 +42,7 @@ export function validateHistory(body: unknown, product: ProductCode): History {
   const observed = new Set<string>()
   check(strictlyIncreasing(series.map(curve => curve.contract_code)))
   for (const { contract_code: code, observations } of series) {
-    check(code.startsWith(product) && strictlyIncreasing(observations.map(point => point.trade_date)))
+    check(codes.has(code) && strictlyIncreasing(observations.map(point => point.trade_date)))
     for (const point of observations) {
       check(openDates.has(point.trade_date) && Number.isSafeInteger(point.dte_days) && point.dte_days > 0)
       observed.add(point.trade_date)
