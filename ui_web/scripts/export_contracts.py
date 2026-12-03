@@ -124,7 +124,14 @@ def create_annualized_basis_distribution_app() -> FastAPI:
     return create_projection({path, path + "/metadata"})
 
 
+def create_conditional_forward_return_app() -> FastAPI:
+    path = "/research/v2/futures-basis/conditional-forward-return"
+    return create_projection({path, path + "/metadata"})
+
+
 CONTRACTS: tuple[tuple[str, Callable[[], FastAPI], Path], ...] = (
+    ("Conditional Forward Return", create_conditional_forward_return_app,
+     WEB_UI_ROOT / "src/features/conditional_forward_return/api/forwardReturn.openapi.json"),
     ("Annualized Basis Distribution", create_annualized_basis_distribution_app,
      WEB_UI_ROOT / "src/features/annualized_basis_distribution/api/annualizedBasis.openapi.json"),
     ("Futures Calendar Spread", create_calendar_spread_daily_app,

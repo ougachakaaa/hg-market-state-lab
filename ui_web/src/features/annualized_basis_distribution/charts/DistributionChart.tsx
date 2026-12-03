@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Layout, PlotMouseEvent, PlotRelayoutEvent } from 'plotly.js'
 import Plot from 'react-plotly.js'
 import type { BasisCombination, BasisResult } from '../api/annualizedBasis'
-import { defaultRange, distributionTraces, majorTicks, type NumericRange } from './distribution'
+import { defaultRange, majorTicks, type NumericRange } from '../../../shared/visualization/distributionAxes'
+import { distributionTraces } from './distribution'
 
 const margins = { l: 74, r: 44, t: 20, b: 76 }
 const plotConfig = { displaylogo: false, modeBarButtonsToRemove: ['autoScale2d', 'resetScale2d'] as ['autoScale2d', 'resetScale2d'], doubleClick: false as const }

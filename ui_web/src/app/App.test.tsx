@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { StrictMode } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
-import { annualizedBasisPath, futuresBasisStudyPath, researchV2Path } from './routeInventory'
+import { annualizedBasisPath, forwardReturnPath, futuresBasisStudyPath, researchV2Path } from './routeInventory'
 import { metadata } from '../features/annualized_basis_distribution/testing/metadataFixture'
 import backtestFixture from '../features/backtesting/api/result.fixture.json'
 
@@ -316,6 +316,22 @@ describe('authentication regressions across the workspace', () => {
 })
 
 describe('Workspace navigation composition', () => {
+  it('opens the conditional forward return study card inside the online Workspace', async () => {
+    window.history.replaceState(null, '', futuresBasisStudyPath)
+    const fetch = vi.fn((url: string) => Promise.resolve(url === '/auth/me' ? response(identity) : response({
+      listing_dates: { IM: '2022-07-22' }, default_product: 'IM',
+      calendar_status: 'available', beijing_current_date: '2024-06-13',
+      observation_upper_bound: '2024-06-12', min_dte: 0, min_forward_horizon: 1, max_forward_horizon: 250,
+    })))
+    stubAuthenticatedFetch(fetch)
+    const { container } = render(<App />)
+    fireEvent.click(await screen.findByRole('link', { name: '打开 Basis Conditional Forward Return & Attribution' }))
+    expect(window.location.pathname).toBe(forwardReturnPath)
+    await screen.findByRole('button', { name: '执行研究' })
+    expect(container.querySelector('.ant-menu-item-selected')?.textContent).toBe('Basis Conditional Forward Return & Attribution')
+    expect(fetch).toHaveBeenCalledWith(`/api${forwardReturnPath}/metadata`, expect.anything())
+  })
+
   it('opens V2 overview and study and restores the Case path through history', async () => {
     window.history.replaceState(null, '', researchV2Path)
     const fetch = vi.fn((url: string) => Promise.resolve(url === '/auth/me' ? response(identity) : response(metadata)))

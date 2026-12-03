@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { executeBasis, getBasisMetadata, type BasisResult } from '../api/annualizedBasis'
 import AnnualizedBasisPage from './AnnualizedBasisPage'
 import { metadata } from '../testing/metadataFixture'
-import { defaultRange, distributionTraces, intervalLabels, majorTicks } from '../charts/distribution'
+import { defaultRange, intervalLabels, majorTicks } from '../../../shared/visualization/distributionAxes'
+import { distributionTraces } from '../charts/distribution'
 
 vi.mock('../api/annualizedBasis', () => ({ executeBasis: vi.fn(), getBasisMetadata: vi.fn() }))
 vi.mock('../charts/DistributionChart', () => ({

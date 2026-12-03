@@ -19,11 +19,13 @@ export function strategyIdFromPath(path: string): string | undefined {
 export const researchV2Path = '/research/v2'
 export const futuresBasisStudyPath = '/research/v2/futures-basis'
 export const annualizedBasisPath = '/research/v2/futures-basis/annualized-basis-distribution'
+export const forwardReturnPath = '/research/v2/futures-basis/conditional-forward-return'
 
 export const workspaceRoutes = [
   { path: researchV2Path, title: '研究总览', area: researchV2Path, icon: 'overview', productionOnly: true },
   { path: futuresBasisStudyPath, title: 'Futures Basis', area: researchV2Path, icon: 'overview', productionOnly: true },
   { path: annualizedBasisPath, title: 'Annualized Basis Distribution', area: researchV2Path, icon: 'instance', productionOnly: true },
+  { path: forwardReturnPath, title: 'Basis Conditional Forward Return & Attribution', area: researchV2Path, icon: 'instance', productionOnly: true },
   { path: '/data', title: '数据总览', area: '/data', icon: 'overview' },
   { path: '/data/mo-option-chain', title: 'MO Option Chain', area: '/data', icon: 'instance' },
   { path: '/data/mo-premium-plane', title: 'MO Premium Plane', area: '/data', icon: 'instance' },

@@ -1,14 +1,13 @@
 """Validate and execute the Annualized Basis Distribution Case."""
 
 import logging
-from bisect import bisect_right
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date
 from fractions import Fraction
 from itertools import pairwise
-from math import ceil, floor, isfinite
+from math import floor, isfinite
 from time import perf_counter
 from typing import Literal
 
@@ -28,6 +27,14 @@ from market_statistics import (
     compute,
 )
 
+from .._distribution import (
+    HistogramDomainError,
+    bin_indices,
+    histogram_edges,
+    kde_grid,
+    validate_density,
+    validate_histogram,
+)
 from .data import prepare
 from .metadata import CONSTRAINTS, DEFAULTS, LISTING, PRICE_TYPES, require_end
 from .metadata import today as _today
@@ -263,49 +270,24 @@ def _extrema(samples: Sequence[tuple[float, ...]]) -> tuple[float, float] | None
     return (min(map(min, nonempty)), max(map(max, nonempty))) if nonempty else None
 
 
-def _covers(domain: tuple[float, ...], minimum: float, maximum: float) -> bool:
-    return (
-        all(map(isfinite, domain))
-        and domain[0] <= minimum
-        and domain[-1] >= maximum
-        and all(a < b for a, b in pairwise(domain))
-    )
-
-
 def _edges(samples: Sequence[tuple[float, ...]], width: float) -> tuple[float, ...]:
     extrema = _extrema(samples)
     if extrema is None:
         return ()
-    minimum, maximum = extrema
-    step = Fraction(width)
-    left = floor(Fraction(minimum) / step)
-    right = max(left + 1, ceil(Fraction(maximum) / step))
-    if right - left > CONSTRAINTS.max_histogram_bins:
-        raise _invalid_width()
     try:
-        edges = tuple(float(index * step) for index in range(left, right + 1))
-    except OverflowError:
+        return histogram_edges(*extrema, width, CONSTRAINTS.max_histogram_bins)
+    except HistogramDomainError:
         raise _invalid_width() from None
-    if not _covers(edges, minimum, maximum):
-        raise _invalid_width()
-    return edges
 
 
 def _grid(samples: Sequence[tuple[float, ...]], bandwidth: float) -> tuple[tuple[float, ...], bool]:
     extrema = _extrema(samples)
     if extrema is None:
         return (), False
-    minimum, maximum = extrema
-    h = Fraction(bandwidth)
-    left, right = Fraction(minimum) - 4 * h, Fraction(maximum) + 4 * h
-    step = (right - left) / 512
     try:
-        grid = tuple(float(left + i * step) for i in range(513))
-    except OverflowError:
-        grid = ()
-    if not grid or not _covers(grid, minimum, maximum):
-        raise _calculation_failed("The shared KDE evaluation grid cannot be represented.")
-    return grid, step > h / 2
+        return kde_grid(*extrema, bandwidth, 513)
+    except CalculationFailure:
+        raise _calculation_failed("The shared KDE evaluation grid cannot be represented.") from None
 
 
 def _histogram(
@@ -313,24 +295,8 @@ def _histogram(
     values: tuple[float, ...],
     edges: tuple[float, ...],
 ) -> tuple[tuple[HistogramBin, ...], tuple[int, ...]]:
-    last = len(edges) - 2
-    indices = tuple(min(last, bisect_right(edges, x) - 1) for x in values)
-    counts = [0] * (last + 1)
-    for index in indices:
-        counts[index] += 1
-    if (
-        result.edges != edges
-        or result.underflow_count
-        or result.overflow_count
-        or any(x < edges[0] or x > edges[-1] for x in values)
-        or len(result.bins) != len(counts)
-        or result.sample_count != len(values)
-        or any(
-            bin.count != count or bin.frequency != count / len(values)
-            for bin, count in zip(result.bins, counts, strict=True)
-        )
-    ):
-        raise CalculationFailure("interval_count", "Histogram accounting mismatch.")
+    indices = bin_indices(values, edges)
+    validate_histogram(result, edges, indices)
     return tuple(HistogramBin(bin.count, bin.frequency) for bin in result.bins), indices
 
 
@@ -377,16 +343,7 @@ def _statistics(
             ):
                 histogram, bins = _histogram(distribution, values, spec.edges)
             elif isinstance(spec, GaussianKDESpec) and isinstance(distribution, GaussianKDEResult):
-                density = distribution.density
-                if (
-                    distribution.grid != spec.grid
-                    or distribution.bandwidth != spec.bandwidth
-                    or distribution.sample_count != len(values)
-                    or distribution.unit != UNIT
-                    or len(density) != len(spec.grid)
-                    or any(not isfinite(y) or y < 0 for y in density)
-                ):
-                    raise CalculationFailure(method, "KDE density mismatch.")
+                density = validate_density(distribution, spec, len(values))
             else:
                 raise CalculationFailure(method, "Unexpected statistical result.")
 

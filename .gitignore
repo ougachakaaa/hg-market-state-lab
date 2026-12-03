@@ -69,3 +69,6 @@ data_lake/experiments/**/output/
 /ui_web/dist-demo-public/
 
 /ui_web/.build/
+
+# Basis Data Check local latest artifact
+/tools/basis_data_check/output/

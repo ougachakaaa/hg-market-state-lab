@@ -9,6 +9,7 @@
 | MO Option Chain | 已实现；展示指定交易日的完整 MO 期权链价格分布 | [mo_option_chain/ARCHITECTURE.md](src/features/mo_option_chain/ARCHITECTURE.md) |
 | MO Premium Plane | 已实现；检视指定 observation 与取价口径下的 MO 稀疏年化权利金数值平面 | [mo_option_premium/ARCHITECTURE.md](src/features/mo_option_premium/ARCHITECTURE.md) |
 | Annualized Basis Distribution | Online Workspace Consumer | [Presentation](src/features/annualized_basis_distribution/ARCHITECTURE.md) |
+| Basis Conditional Forward Return & Attribution | Online Workspace Consumer | [Presentation](src/features/conditional_forward_return/ARCHITECTURE.md) |
 
 ## Calendar Spread WP6 consumers
 

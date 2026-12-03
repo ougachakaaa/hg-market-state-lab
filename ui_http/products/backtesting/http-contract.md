@@ -45,13 +45,18 @@ strategy-parameter overrides.
 
 ## Auth and privacy
 
-The existing AccessGate validates JWT Cookie, active user and POST same-origin
-before product parsing or invocation. The stable authenticated user ID alone is
-owner_scope. It never enters public DTOs. Malformed, unknown and foreign Run IDs
-are indistinguishable 404 run_not_found. Result authorizes through get_status before
-trying HTTP delivery capacity, so foreign IDs do not observe reader contention.
-All responses are Cache-Control: no-store; only successful responses renew the
-Cookie under existing Auth rules. No cache, ETag or alternate authentication exists.
+The existing AccessGate applies the configured access policy before product parsing
+or invocation. In authenticated mode it validates the JWT Cookie, active user and
+POST same-origin. The stable authenticated user UUID is the owner scope. In local
+mode it checks loopback and origin under the local access policy. Only an explicit
+local access grant selects the fixed internal scope `local-workspace`, shared across
+local requests and restarts. Missing trusted access context fails closed.
+
+Owner scope stays server-side. Malformed, unknown and foreign Run IDs are
+indistinguishable 404 run_not_found, including across access modes. Result authorizes
+through get_status before trying HTTP delivery capacity. All responses are
+Cache-Control: no-store. Only successful authenticated responses renew the Cookie
+under existing Auth rules. Local responses carry no session Cookie.
 
 ## Concrete DTO projections
 

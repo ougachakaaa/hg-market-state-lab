@@ -7,6 +7,7 @@
 | 当前任务 | 进入 |
 | --- | --- |
 | 股指期货基差研究问题与优先级 | [Futures Basis Study](studies/futures_basis/README.md) |
+| 基差条件远期收益、收益归因与参数敏感性语义 | [Basis Conditional Forward Return & Attribution](studies/futures_basis/conditional_forward_return/ARCHITECTURE.md) |
 | 参数化研究执行的职责边界 | [Execution authority](execution/ARCHITECTURE.md) |
 | 上游市场事实与调用要求 | [DataLake authority](../data_lake/ARCHITECTURE.md) → [Dataset catalog](../data_lake/DATASETS.md) → owning Dataset 公共契约 |
 | 数值输入、方法、结果与失败语义 | [Statistics authority](../market_statistics/ARCHITECTURE.md) → [公共数值契约](../market_statistics/CONTRACT.md) |

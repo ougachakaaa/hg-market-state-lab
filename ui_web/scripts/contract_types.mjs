@@ -4,6 +4,7 @@ import openapiTS, { astToString, COMMENT_HEADER } from 'openapi-typescript'
 
 const contracts = [
   { name: 'Annualized Basis Distribution', input: 'src/features/annualized_basis_distribution/api/annualizedBasis.openapi.json', output: 'src/features/annualized_basis_distribution/api/annualizedBasis.generated.ts' },
+  { name: 'Conditional Forward Return', input: 'src/features/conditional_forward_return/api/forwardReturn.openapi.json', output: 'src/features/conditional_forward_return/api/forwardReturn.generated.ts' },
   { name: 'Futures Calendar Spread', input: 'src/features/futures_calendar_spread/api/calendarSpread.openapi.json', output: 'src/features/futures_calendar_spread/api/calendarSpread.generated.ts' },
   { name: 'Backtesting', input: 'src/features/backtesting/api/backtesting.openapi.json', output: 'src/features/backtesting/api/backtesting.generated.ts' },
   {
