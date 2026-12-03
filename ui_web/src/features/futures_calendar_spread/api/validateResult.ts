@@ -9,13 +9,23 @@ export type Query = Pick<S['DailyEcho'], 'product_code' | 'trade_date'>
 export const pairs = ['M0/M1', 'M0/Q1', 'M0/Q2', 'M1/Q1', 'M1/Q2', 'Q1/Q2'] as const
 export const products = ['IF', 'IH', 'IC', 'IM'] as const
 export const units = { signed_spread: 'index_points', annualized_point_spread: 'index_points_per_365_natural_days', annualized_spread_ratio: 'decimal_ratio' } as const
+export const indexCodes = { IF: '000300.SH', IH: '000016.SH', IC: '000905.SH', IM: '000852.SH' } as const
 const ajv = new Ajv2020({ strictSchema: false, strictTypes: false, strictNumbers: true, formats: {
   date: (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= '0001-01-01' && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v,
 } })
-const schema = ajv.compile({ ...openapi.components.schemas.DailyResponse, components: openapi.components })
-const operation = openapi.paths['/data/futures-calendar-spread/query'].post
-const responses = new Map(Object.entries(operation.responses).map(([status, response]) => [Number(status), ajv.compile({ ...response.content['application/json'].schema, components: openapi.components })]))
-export const matchesResponse = (status: number, value: unknown) => responses.get(status)?.(value) === true
+
+export function compileSchema(schema: object) {
+  return ajv.compile({ ...schema, components: openapi.components })
+}
+
+export function responseMatcher(responses: Record<string, { content: { 'application/json': { schema: object } } }>) {
+  const validators = new Map(Object.entries(responses).map(([status, response]) =>
+    [Number(status), compileSchema(response.content['application/json'].schema)]))
+  return (status: number, body: unknown) => validators.get(status)?.(body) === true
+}
+
+const schema = compileSchema(openapi.components.schemas.DailyResponse)
+export const matchesResponse = responseMatcher(openapi.paths['/data/futures-calendar-spread'].get.responses)
 function check(ok: unknown): asserts ok { if (!ok) throw new Error('Invalid Calendar Spread result association') }
 function accounting(a: S['Accounting'], count?: number) {
   const ns = [a.candidate_count, a.valid_count, a.not_applicable_count, a.excluded_count]
@@ -50,7 +60,6 @@ export function validateResult(value: unknown, query?: Query): Result {
   check(r.day.trade_date === r.request.trade_date)
   if (Object.hasOwn(r, 'underlying_index')) {
     const ref = r.underlying_index!
-    const indexCodes = { IF: '000300.SH', IH: '000016.SH', IC: '000905.SH', IM: '000852.SH' }
     check(ref.index_code === indexCodes[r.request.product_code] && ref.trade_date === r.request.trade_date)
     const states: Record<string, readonly [string, string | null]> = {
       non_trading_day: ['not_applicable', null], cache_incomplete: ['unavailable', null],

@@ -71,7 +71,7 @@ Shared CSV utility 仅拥有 ordered header、scalar encoding、quoting、BOM/CR
 
 ## 6. Shared Download UX
 
-成功结果顶部动作依次为 `Copy Raw JSON | Copy Context JSON | Export CSV | Export Context JSON`，使用现有简洁布局；用户可见按钮及反馈可按 feature authority 中文化，四项能力和顺序不变。下载独立于 Clipboard；复制 pending 时整个动作区禁用。
+股指期货跨期价差 Online 页的动作放在单日表格和数据说明之后，Static Demo 沿用结果顶部。四项动作依次为 `Copy Raw JSON | Copy Context JSON | Export CSV | Export Context JSON`，使用现有简洁布局；用户可见按钮及反馈可按 feature authority 中文化，四项能力和顺序不变。下载独立于 Clipboard；复制 pending 时整个动作区禁用。
 
 以指定 MIME 构建 Blob、Object URL 和临时 anchor，触发一次下载；正常触发后下一事件循环释放 URL/DOM，失败也清理资源。正常触发反馈 `Download started`，异常反馈 `Export failed`，不声称浏览器已保存文件，不暴露内部异常。当前成功结果退出时反馈一同退出；旧操作反馈不得进入新结果。
 

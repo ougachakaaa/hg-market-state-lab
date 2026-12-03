@@ -1,7 +1,7 @@
 # Daily Data — Futures Calendar Spread Presentation authority
 
 Online and Static Demo implement the shared single-day presentation and copy/export.
-The Online history and date-selection contract below is the WP3 target.
+Online loads real-contract history and lets users select the day from the chart.
 
 Inherits [Web boundaries](../../../ARCHITECTURE.md),
 [Presentation architecture](../../../presentation-architecture.md) and the
@@ -75,9 +75,8 @@ with [Static Demo](../../../demo/CALENDAR_SPREAD.md). Online loads via feature
 controllers and Static Demo loads the admitted single-day Bundle. Use generated
 OpenAPI and TypeScript for the wire schema.
 
-WP3 verifies defaults, product switches, exact request counts, stale-response
-isolation, chart gaps, viewport and selection independence, full daily results and
-existing Demo Bundle compatibility with scoped fixture and component tests.
+Online puts the four export actions after the tables and reading notes.
+Static Demo keeps the actions at the top of the result.
 
 ## Chinese presentation and index
 

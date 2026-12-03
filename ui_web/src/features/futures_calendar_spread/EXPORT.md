@@ -13,7 +13,8 @@ do not use Table projections or reconstruct from draft inputs. Known reference e
 states still belong to a successful Result and remain exportable. Invalid/failed
 whole results, loading and stale results are not export sources.
 
-At the top of the successful result, in this order, expose 复制原始 JSON、复制上下文 JSON、
+Online places the actions after the daily tables and reading notes. Static Demo
+places them at the top of the successful result. In both surfaces expose 复制原始 JSON、复制上下文 JSON、
 导出 CSV、导出上下文 JSON. Clipboard feedback is 复制成功/复制失败; downloads report
 已开始下载/导出失败, never that a file was saved. Reuse the existing shared CSV and
 download utilities; keep feature builders pure and local, and feedback/lifecycle in

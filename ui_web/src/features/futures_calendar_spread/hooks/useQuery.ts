@@ -6,10 +6,19 @@ export function useQuery() {
   const [state, setState] = useState<QueryState>({ status: 'idle' })
   const active = useRef<AbortController | null>(null)
   const sequence = useRef(0)
+  const currentQuery = useRef<Query | null>(null)
   useEffect(() => () => { ++sequence.current; active.current?.abort() }, [])
+
+  function reset() {
+    ++sequence.current
+    active.current?.abort()
+    currentQuery.current = null
+    setState({ status: 'idle' })
+  }
   function submit(input: Query) {
     active.current?.abort()
-    const query = structuredClone(input)
+    const query = { ...input }
+    currentQuery.current = query
     const id = ++sequence.current
     const controller = new AbortController(); active.current = controller
     setState({ status: 'loading', query })
@@ -19,5 +28,9 @@ export function useQuery() {
       if (!controller.signal.aborted && id === sequence.current && error?.name !== 'AbortError') setState({ status: 'error', query, error: error instanceof QueryError ? error : new QueryError('network') })
     })
   }
-  return { state, submit, retry: () => { if (state.status === 'error') submit(state.query) } }
+  function select(input: Query) {
+    if (currentQuery.current?.product_code === input.product_code && currentQuery.current.trade_date === input.trade_date) return
+    submit(input)
+  }
+  return { state, select, reset, retry: () => { if (state.status === 'error') submit(state.query) } }
 }

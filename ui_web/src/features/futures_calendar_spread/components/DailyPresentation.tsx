@@ -7,7 +7,8 @@ import { ExportActions } from './ExportActions'
 type Observation = Result['day']['observations'][number]
 type Spot = NonNullable<Result['futures_spot_comparisons']>[number]
 const metricValue = (value: number | null | undefined, ratio = false) => value == null ? '—' : number(value, ratio)
-export function DailyPresentation({ result }: { result: Result }) {
+export function DailyPresentation({ result, actionsBelow = false }: { result: Result; actionsBelow?: boolean }) {
+  const actions = <ExportActions key={JSON.stringify(result)} result={result} />
   const reasons = { no_active_contract: '没有活跃合约', nonpositive_close: '收盘价非正', index_reference_unavailable: '同日指数参考不可用', expiry_day: '合约到期日，年化指标不适用', calculation_failure: '数值计算失败，指标未提供' }
   const spots = result.futures_spot_comparisons
   const notes = [...result.day.observations.filter(o => o.reason).map(o => `${o.near_slot}/${o.far_slot}：${reasons[o.reason!]}`), ...(spots ?? []).filter(o => o.reason).map(o => `${o.slot}/现货：${reasons[o.reason!]}`)]
@@ -15,7 +16,7 @@ export function DailyPresentation({ result }: { result: Result }) {
   return <Flex vertical gap="middle">
     <Card title="已查询数据">
       <Flex vertical gap="middle">
-        <ExportActions key={JSON.stringify(result)} result={result} />
+        {!actionsBelow && actions}
         <Descriptions items={[{ key: 'product', label: '品种', children: result.request.product_code }, { key: 'date', label: '查询日期', children: result.request.trade_date }]} />
         <Card size="small" title="标的指数参考">
           {ref ? <Descriptions size="small" items={[
@@ -56,5 +57,6 @@ export function DailyPresentation({ result }: { result: Result }) {
       <Typography.Paragraph>数据源：{result.source_context.provider} / 交易所：{result.source_context.exchange} / 价格字段：{result.source_context.price_field === 'close' ? '收盘价' : result.source_context.price_field}</Typography.Paragraph>
       {result.source_context.limitations.map((text, i) => <Typography.Paragraph key={i}>{sourceNote(text)}</Typography.Paragraph>)}
     </> }]} />
+    {actionsBelow && actions}
   </Flex>
 }

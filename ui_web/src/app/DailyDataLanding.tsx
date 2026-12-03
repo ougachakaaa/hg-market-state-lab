@@ -23,7 +23,7 @@ export default function DailyDataLanding({ navigate }: { mode?: 'production' | '
       </Card>
       <Card title="Futures Calendar Spread" style={{ flex: '1 1 280px', minWidth: 0 }}>
         <Typography.Text type="success">已完成</Typography.Text>
-        <Typography.Paragraph type="secondary">查看指定产品、日期的六组真实合约跨期价差。</Typography.Paragraph>
+        <Typography.Paragraph type="secondary">浏览真实合约的历史基差，选择交易日查看跨期与期现比较。</Typography.Paragraph>
         <Button icon={<FileTextOutlined aria-hidden="true" />} onClick={() => navigate('/data/futures-calendar-spread')}>打开 Futures Calendar Spread</Button>
       </Card>
     </Flex>
