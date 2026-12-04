@@ -1,0 +1,52 @@
+# Options Daily WP1 审计
+
+[审计证据和 WP2 实施范围](EVIDENCE.md)记录 2026-12-04 至 2026-12-05（Asia/Shanghai）的结果。实验遵循 [DataLake Experiments](../../EXPERIMENTS.md)，使用仓库根 Python 环境及正式 Tushare Provider。Provider 通过既有配置读取凭证。下面的命令从仓库根目录执行。
+
+```bash
+audit=data_lake/experiments/options_daily_audit
+last=2026-12-04
+mkdir -p "$audit/output"
+
+# 正式服务逐窗口 ensure → export → coverage。按正常规则复用成功缓存。
+.venv/bin/python "$audit/history.py" --last-day "$last" --output "$audit/output/history.json"
+
+# 在重试前保留上条命令的记录，以区分瞬时失败和稳定缺口。
+.venv/bin/python "$audit/history.py" --last-day "$last" --window MO 2022-07-22 "$last" \
+  --output "$audit/output/mo-final.json"
+.venv/bin/python "$audit/history.py" --last-day "$last" --window HO 2022-12-20 2022-12-20 \
+  --output "$audit/output/ho-retry.json"
+
+# 直接检查另一个受同日缺失影响的产品日集合及 CLI delegation。
+.venv/bin/lab datalake ensure tushare_equity_index_options --product-codes IO HO \
+  --start-date 2023-04-06 --end-date 2023-04-06
+.venv/bin/lab datalake export tushare_equity_index_options --product-codes IO HO \
+  --start-date 2023-04-06 --end-date 2023-04-06 --output "$audit/output/io-ho-april6.json"
+
+# 同一正式 Provider 的请求方式和参数对照，不访问 SQLite。
+.venv/bin/python "$audit/source.py" --last-day "$last" --extra-day 20221220 \
+  --extra-day 20250325 --extra-day 20250326 --extra-day 20250327 \
+  --output "$audit/output/source-final.json"
+
+# 中金所月包和每日 XML 独立对账，先完成正式历史调用以准备 Calendar。
+.venv/bin/python "$audit/archive.py" --start 2022-07-22 --end "$last" \
+  --cache-dir "$audit/output/cffex-archives" --compare-export \
+  --output "$audit/output/archive-final.json"
+.venv/bin/python "$audit/cffex.py" --history "$audit/output/history.json" \
+  --output "$audit/output/cffex-final.json"
+
+# 热缓存及隔离冷月。冷月目录必须是新目录，重复实验使用不同名字。
+.venv/bin/python "$audit/history.py" --last-day "$last" --window MO 2023-04-07 "$last" \
+  --output "$audit/output/warm.json"
+.venv/bin/python "$audit/history.py" --last-day "$last" --window MO 2022-07-22 2022-08-22 \
+  --isolated-root "$audit/output/cold-month" --output "$audit/output/cold-month.json"
+
+.venv/bin/python -m pytest -q "$audit/test_audit_tools.py" \
+  data_lake/datasets/tushare_equity_index_options/tests/test_options_runtime.py \
+  ui_cli/tests/test_datalake.py::test_coverage_constructs_semantic_range_and_accepts_incomplete \
+  ui_cli/tests/test_datalake.py::test_ensure_exit_codes_and_failures \
+  ui_cli/tests/test_datalake.py::test_export_delivers_wire_types_without_terminal_records
+```
+
+`history.py` 输出所有请求窗口的 accounting、失败清单、每日已验证合约数、阶段耗时与 Export 峰值内存抽样。该脚本在单独的命令进程中计时现有 normalization、checker 和 SQLite 成功写入方法。隔离方式使用既有 service composition seam 和各 Dataset 独占 SQLite。冷月与按顺序复用缓存的首月分开计量。基准运行使用固定历史截止日。重跑时，前序成功缓存和当时供应商响应会影响请求次数、写入数和耗时。
+
+`archive.py` 保存下载来源与 SHA-256，并核对中金所档案日期、现行 catalog 生命周期推导结果及正式 Export 的逐日合约集合。`cffex.py` 将 XML 中的前结算与前收盘分开。失败日使用标明来源的 Tushare 原始行做独立对账，覆盖仍以正式 Export 为准。`output/` 中的 JSON、日志、归档和隔离 SQLite 均为本地运行证据。实际运行产生的正式 Options 与 Calendar 缓存由各 Dataset 按正常操作维护。
