@@ -324,3 +324,87 @@ def test_encoding_failure_after_buffer_write_preserves_previous_output(
     assert partial_sizes and max(partial_sizes) > 1024 * 1024
     assert output.read_bytes() == b"previous"
     assert list(tmp_path.iterdir()) == [output]
+
+
+def test_options_export_delegates_v3_and_preserves_nullable_prices(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    options = datalake.options
+    requests = []
+    output = tmp_path / "options.json"
+    row = options.OptionsDailyRow(
+        contract_code="IO2401-C-3000.CFX",
+        product_code="IO",
+        symbol="IO2401-C-3000",
+        name="option",
+        exchange="CFFEX",
+        source_underlying_code="OP000300.SH",
+        underlying_index_code="000300.SH",
+        option_type="指数期权",
+        exercise_type="E",
+        quote_unit="point",
+        settlement_month="202401",
+        call_put="CALL",
+        list_date=DAY,
+        delist_date=DAY,
+        expiry=DAY,
+        last_exercise_date=DAY,
+        trade_date=DAY,
+        last_delivery_date=None,
+        per_unit=100.0,
+        opt_multiplier=100.0,
+        strike=3000.0,
+        pre_settle=1.0,
+        pre_close=None,
+        close=1.2,
+        settle=1.3,
+        volume=3.0,
+        amount=4.0,
+        open_interest=5.0,
+        open=None,
+        high=None,
+        low=None,
+    )
+
+    class OptionsService:
+        def export(self, request: Any) -> Any:
+            requests.append(request)
+            return options.OptionsDailyExport(
+                "tushare_equity_index_options",
+                "options_daily",
+                3,
+                options.OptionsDailyScope(("IO",)),
+                request,
+                CoverageResult(1, 1, 0, 0, 0, True),
+                (row,),
+            )
+
+    monkeypatch.setattr(options, "create_service", OptionsService)
+    assert (
+        cli.main(
+            [
+                "datalake",
+                "export",
+                "tushare_equity_index_options",
+                "--product-codes",
+                "IO",
+                "--start-date",
+                str(DAY),
+                "--end-date",
+                str(DAY),
+                "--output",
+                str(output),
+            ]
+        )
+        == 0
+    )
+    assert requests == [options.OptionsDailyRange(("IO",), DAY, DAY)]
+    payload = json.loads(output.read_text())
+    assert payload["export_schema_version"] == 3
+    assert {key: payload["records"][0][key] for key in ("pre_close", "open", "high", "low")} == {
+        "pre_close": None,
+        "open": None,
+        "high": None,
+        "low": None,
+    }
+    assert payload["records"][0]["volume"] == 3.0

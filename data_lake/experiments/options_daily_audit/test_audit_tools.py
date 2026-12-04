@@ -64,11 +64,21 @@ def archive_bytes(codes):
 
 
 def test_exchange_archive_enforces_daily_identity():
-    assert read_month(archive_bytes(["MO2208-C-6300 ", "IM2208"]), "202207") == {
+    assert read_month(archive_bytes(["MO2208-C-6300 ", "IM2208"]), "202207", "MO") == {
         "2022-07-22": {"MO2208-C-6300.CFX"}
     }
     with pytest.raises(ValueError, match="Duplicate CFFEX contract"):
-        read_month(archive_bytes(["MO2208-C-6300", "MO2208-C-6300"]), "202207")
+        read_month(archive_bytes(["MO2208-C-6300", "MO2208-C-6300"]), "202207", "MO")
+
+
+@pytest.mark.parametrize("product", ["IO", "HO", "MO"])
+def test_archive_selects_product_and_rejects_invalid_selected_codes(product):
+    codes = [f"{family}2212-C-3000" for family in ("IO", "HO", "MO")]
+    assert read_month(archive_bytes(codes), "202207", product) == {
+        "2022-07-22": {f"{product}2212-C-3000.CFX"}
+    }
+    with pytest.raises(ValueError, match="Malformed CFFEX"):
+        read_month(archive_bytes([f"{product}2213-C-3000"]), "202207", product)
 
 
 def test_comparison_distinguishes_missing_contracts_from_value_differences():

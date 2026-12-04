@@ -38,12 +38,13 @@ SAMPLES = {
     "20220819": ("MO",),
     "20220822": ("MO",),
     "20221219": ("HO",),
+    "20221220": ("HO",),
     "20230404": ("MO",),
     "20230406": ("IO", "HO", "MO"),
     "20240927": ("IO", "HO", "MO"),
     "20240930": ("IO", "HO", "MO"),
     "20241008": ("MO",),
-    "20261204": ("MO",),
+    "20261204": ("IO", "HO", "MO"),
 }
 
 
@@ -139,7 +140,7 @@ def run(destination, history_path):
     if history_path:
         windows = json.loads(history_path.read_text())["windows"]
         for window in windows.values():
-            for failure in window["ensure"].get("failures", []):
+            for failure in window.get("ensure", {}).get("failures", []):
                 product, day = failure["identity"]
                 day = day.replace("-", "")
                 samples[day] = tuple(sorted(set(samples.get(day, ()) + (product,))))
@@ -215,17 +216,40 @@ def run(destination, history_path):
                     }
                     for row in raw_product
                 }
+            if records:
+                entry["nullable_prices"] = {
+                    field: sum(getattr(row, field) is None for row in records)
+                    for field in ("pre_close", "open", "high", "low")
+                }
                 if day == "20230406" and product == "MO":
                     code = "MO2304-C-6000.CFX"
-                    candidate = next((row for row in raw_product if row["ts_code"] == code), None)
                     previous = exchange_days.get("20230404", {}).get("MO", {}).get(code)
-                    if candidate and previous and code in exchange[product]:
+                    if previous and code in observed:
+                        row = next(row for row in records if row.contract_code == code)
                         entry["pre_close_case"] = {
                             "contract": code,
-                            "source_pre_close": str(number(candidate["pre_close"])),
+                            "export_pre_close": row.pre_close,
                             "previous_cffex_close": str(previous["close"]),
                             "cffex_trade_date_close": str(exchange[product][code]["close"]),
-                            "cffex_trade_date_volume": str(exchange[product][code]["volume"]),
+                        }
+                if day == "20221220" and product == "HO":
+                    code = "HO2303-P-2800.CFX"
+                    if code in observed:
+                        row = next(row for row in records if row.contract_code == code)
+                        entry["positive_volume_case"] = {
+                            "contract": code,
+                            **{
+                                field: getattr(row, field)
+                                for field in (
+                                    "open",
+                                    "high",
+                                    "low",
+                                    "close",
+                                    "settle",
+                                    "volume",
+                                    "amount",
+                                )
+                            },
                         }
             entry.update(compare(exchange[product], observed))
             underlying = None

@@ -16,7 +16,7 @@ from data_lake.datasets.tushare_equity_index_options import _domain, _service, _
 from data_lake.datasets.tushare_trade_calendar import TradeCalendarRange
 from data_lake.datasets.tushare_trade_calendar._service import _create_service as calendar_create
 from data_lake.datasets.tushare_trade_calendar._source import TradeCalSource
-from data_lake.domain import ExecutionFailure, Unit
+from data_lake.domain import ExecutionFailure, Unit, UnitRecords
 
 
 @pytest.mark.parametrize("defect", ["code", "symbol", "product", "unowned", "unrelated"])
@@ -77,6 +77,7 @@ class Executor:
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.error = False
         self.unpaged = False
+        self.partitions: dict[str, Any] = {}
         self.catalog = catalog()
         self.daily = [daily(meta) for meta in self.catalog]
 
@@ -93,19 +94,42 @@ class Executor:
                         "exchange": params["exchange"],
                         "cal_date": (first + timedelta(days=i)).strftime("%Y%m%d"),
                         "is_open": 1,
-                        "pretrade_date": "20231229",
+                        "pretrade_date": (first + timedelta(days=i - 1)).strftime("%Y%m%d"),
                     }
                     for i in range((last - first).days + 1)
                 ]
             )
         if endpoint.endswith("basic"):
-            if params.get("fut_type") == "2":
-                return Frame([])
-            return Frame(
-                self.catalog
-                if self.unpaged
-                else self.catalog[int(params["offset"]) : int(params["offset"]) + 1]
-            )
+            records = self.catalog[:]
+            for product, underlying in _domain.UNDERLYING.items():
+                opt_code = "OP" + underlying
+                if not any(meta["opt_code"] == opt_code for meta in self.catalog):
+                    continue
+                listing = _domain.LISTING_DATES[product].replace("-", "")
+                expiry = (
+                    date.fromisoformat(_domain.LISTING_DATES[product]) + timedelta(days=31)
+                ).strftime("%Y%m%d")
+                symbol = f"{product}{expiry[2:6]}-C-3000"
+                records.append(
+                    dict(
+                        catalog()[0],
+                        ts_code=symbol + ".CFX",
+                        symbol=symbol,
+                        opt_code=opt_code,
+                        s_month=expiry[:6],
+                        list_date=listing,
+                        maturity_date=expiry,
+                        delist_date=expiry,
+                        last_edate=expiry,
+                    )
+                )
+            selector = params.get("opt_code")
+            if selector:
+                records = [row for row in records if row["opt_code"] == selector]
+                if selector in self.partitions:
+                    records = self.partitions[selector](deepcopy(records))
+            offset = 0 if self.unpaged else int(params["offset"])
+            return Frame(records[offset : offset + min(int(params["limit"]), 2)])
         return Frame(self.daily[int(params.get("offset", 0)) : int(params.get("offset", 0)) + 4000])
 
 
@@ -194,12 +218,13 @@ def test_public_runtime_atomic_success_and_cached_read_only(setup: Any) -> None:
     assert service.export(request).coverage.complete
     assert repo.path.read_bytes() == before and len(executor.calls) == calls
     cached = repo.snapshot((Unit(("IO", DAY)),)).successful[0]
-    assert cached.basis is not None
+    assert cached.basis["acquisition_proof"] == _domain.CATALOG_PROOF
     assert len(cached.records) == len(executor.daily)
     assert "__all__" not in vars(public)
     for name in (
         "OptionsDailyService",
         "OptionsDailyRange",
+        "OptionsDailyScope",
         "OptionsDailyRow",
         "OptionsDailyExport",
         "create_service",
@@ -265,13 +290,37 @@ def test_catalog_failure_is_unit_failure_and_retry_succeeds(setup: Any) -> None:
 
 
 def test_proven_empty_universe_retains_product_day(setup: Any) -> None:
-    service, repo, executor, request = setup
-    executor.catalog = []
+    service, repo, executor, _ = setup
+    before_listing = date(2019, 12, 20)
+    request = public.OptionsDailyRange(["IO"], before_listing, before_listing)
     executor.daily = []
     result = service.ensure(request)
     assert result.complete and result.succeeded_units == 1 and result.records_written == 0
     assert service.export(request).records == ()
-    assert repo.snapshot((Unit(("IO", DAY)),)).successful[0].basis["catalog"] == []
+    assert repo.snapshot((Unit(("IO", before_listing)),)).successful[0].basis["catalog"]
+
+
+@pytest.mark.parametrize(
+    "defect", ["empty_exchange", "empty_partition", "truncated", "metadata", "ignored_filter"]
+)
+def test_unproven_catalog_fails_closed(setup: Any, defect: str) -> None:
+    service, _, executor, request = setup
+    if defect == "empty_exchange":
+        executor.catalog = []
+    else:
+        variants = {
+            "empty_partition": lambda rows: [],
+            "truncated": lambda rows: rows[:-1],
+            "metadata": lambda rows: [dict(rows[0], name="different"), *rows[1:]],
+            "ignored_filter": lambda rows: [
+                *rows,
+                dict(rows[0], opt_code="OP000016.SH"),
+            ],
+        }
+        executor.partitions["OP000300.SH"] = variants[defect]
+    result = service.ensure(request)
+    assert result.failed_units == 1 and result.records_written == 0
+    assert not any(endpoint == "opt_daily" for endpoint, _ in executor.calls)
 
 
 def test_basis_and_old_metadata_survive_later_catalog_changes(setup: Any) -> None:
@@ -304,10 +353,17 @@ def test_missing_chain_dimension_fails_whole_product(setup: Any, dimension: str)
 
 
 @pytest.mark.parametrize("field", ["vol", "amount"])
-def test_positive_trading_forbids_nullable_price(setup: Any, field: str) -> None:
+def test_positive_trading_retains_nullable_prices(setup: Any, field: str, caplog: Any) -> None:
     service, _, executor, request = setup
     executor.daily[0][field] = 1
-    assert service.ensure(request).failed_units == 1
+    executor.daily[0]["pre_close"] = None
+    assert service.ensure(request).complete
+    view = service.export(request)
+    row = view.records[0]
+    assert row.pre_close is row.open is row.high is None
+    assert row.low == 0 and row.open_interest == 3
+    assert view.coverage == service.coverage(request)
+    assert "nullable_prices product=IO date=2024-01-02" in caplog.text
 
 
 def test_export_uses_one_committed_snapshot(setup: Any, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -436,25 +492,23 @@ def test_listing_day_pre_close_is_absent_source_fact(setup: Any, missing: object
     executor.daily[0].update(vol=10, amount=20, open=1, high=2, low=1)
     assert service.ensure(request).complete
     view = service.export(request)
-    assert view.export_schema_version == 2
+    assert view.export_schema_version == 3
     assert view.records[0].pre_close is None
     assert view.records[0].pre_settle == 1
     assert service.coverage(request).complete
 
 
-@pytest.mark.parametrize("defect", ["later_day", "missing_field", "infinity", "boolean"])
+@pytest.mark.parametrize("defect", ["missing_field", "infinity", "boolean", "text_nan"])
 def test_listing_exception_does_not_hide_bad_source_facts(setup: Any, defect: str) -> None:
     service, _, executor, request = setup
     executor.catalog[0]["list_date"] = "20240102"
     executor.daily[0]["pre_close"] = None
-    if defect == "later_day":
-        executor.catalog[0]["list_date"] = "20240101"
-    elif defect == "missing_field":
+    if defect == "missing_field":
         executor.daily[0].pop("pre_close")
     elif defect == "infinity":
         executor.daily[0]["pre_close"] = float("inf")
     else:
-        executor.daily[0]["pre_close"] = True
+        executor.daily[0]["pre_close"] = True if defect == "boolean" else "NaN"
     result = service.ensure(request)
     assert not result.complete and result.failed_units == 1
     assert service.export(request).records == ()
@@ -523,7 +577,7 @@ def test_small_window_shares_cross_section_across_products_and_releases_response
     assert result.complete and result.succeeded_units == 8
     daily_calls = [params for endpoint, params in executor.calls if endpoint == "opt_daily"]
     assert len(daily_calls) == 4
-    assert not source.daily_cache
+    assert len(source.bases) == 2
 
 
 def test_basis_validation_reuse_is_operation_local_but_records_still_checked(
@@ -607,10 +661,10 @@ def test_lifecycle_index_preserves_inclusive_edges_and_out_of_order_dates() -> N
         assert index.at(target) == expected
 
 
-@pytest.mark.parametrize("unowned", [False, True])
+@pytest.mark.parametrize("code", ["IObad", "MALFORMED", "ZZ2401-C-3000.CFX", "?", None])
 def test_malformed_cross_section_is_isolated_by_product_and_day(
     setup: Any,
-    unowned: bool,
+    code: str | None,
 ) -> None:
     service, _, executor, _ = setup
     family = "IO"
@@ -627,7 +681,8 @@ def test_malformed_cross_section_is_isolated_by_product_and_day(
         for meta in executor.catalog
     ]
     # An extra malformed row must not disappear during the initial product split.
-    executor.daily.append(dict(executor.daily[0], ts_code="bad" if unowned else family + "bad"))
+    executor.daily.append(dict(executor.daily[0], ts_code=code))
+    unowned = code != "IObad"
     request = public.OptionsDailyRange([family, other_family], DAY, DAY + timedelta(days=1))
     result = service.ensure(request)
     assert result.failed_units == (2 if unowned else 1)
@@ -635,3 +690,114 @@ def test_malformed_cross_section_is_isolated_by_product_and_day(
         {(family, DAY), (other_family, DAY)} if unowned else {(family, DAY)}
     )
     assert result.succeeded_units + result.failed_units == 4
+
+
+def test_existing_generation_three_basis_is_read_without_rewrite(setup: Any) -> None:
+    service, repo, executor, request = setup
+    assert service.ensure(request).complete
+    unit = Unit(("IO", DAY))
+    cached = repo.snapshot((unit,)).successful[0]
+    legacy = {"exhausted": True, "catalog": cached.basis["catalog"]}
+    repo.pending(unit)
+    repo.succeed(unit, UnitRecords(cached.records, cached.instruments, legacy))
+    calls = len(executor.calls)
+    assert service.ensure(request).already_successful_units == 1
+    assert service.export(request).export_schema_version == 3
+    assert repo.snapshot((unit,)).successful[0].basis == legacy
+    assert len(executor.calls) == calls
+
+
+def test_cached_nullable_price_must_have_canonical_representation(setup: Any) -> None:
+    service, repo, _, request = setup
+    assert service.ensure(request).complete
+    unit = Unit(("IO", DAY))
+    cached = repo.snapshot((unit,)).successful[0]
+    first, *rest = cached.records
+    corrupt = replace(first, fields=dict(first.fields, open=""))
+    repo.pending(unit)
+    repo.succeed(unit, UnitRecords((corrupt, *rest), cached.instruments, cached.basis))
+    for operation in (service.coverage, service.export, service.ensure):
+        with pytest.raises(OperationError, match="Successful cache violates"):
+            operation(request)
+
+
+def test_public_export_v3_contract(setup: Any) -> None:
+    service, _, executor, _ = setup
+    selected = public.OptionsDailyRange(("IO", "HO", "IO"), DAY, DAY + timedelta(days=1))
+    assert selected.product_codes == ("HO", "IO")
+    executor.daily[0].update(vol=5, amount=13.75, oi=11, low=0, high=2, open=1)
+    assert service.ensure(selected).requested_units == 4
+    view = service.export(selected)
+    assert type(view) is public.OptionsDailyExport
+    assert view.scope == public.OptionsDailyScope(("HO", "IO"))
+    assert view.view == "options_daily" and view.export_schema_version == 3
+    assert (view.window.start_date, view.window.end_date) == (DAY, DAY + timedelta(days=1))
+    assert view.coverage.successful_units == 1
+    assert view.coverage == service.coverage(selected)
+    keys = [(row.product_code, row.trade_date, row.contract_code) for row in view.records]
+    assert list(keys) == sorted(set(keys))
+    assert isinstance(view.records, tuple)
+    first = view.records[0]
+    assert type(first) is public.OptionsDailyRow
+    assert (first.volume, first.amount, first.open_interest) == (5.0, 13.75, 11.0)
+    assert type(first.strike) is float and type(first.expiry) is date
+    assert all(type(value) is float for value in (first.volume, first.amount, first.open_interest))
+    assert set(vars(first)) == set(
+        """
+        contract_code product_code symbol name exchange source_underlying_code underlying_index_code
+        option_type exercise_type quote_unit settlement_month call_put list_date delist_date expiry
+        last_exercise_date trade_date last_delivery_date per_unit opt_multiplier strike pre_settle
+        pre_close close settle volume amount open_interest open high low
+    """.split()
+    )
+
+
+def test_valid_unselected_product_and_nontarget_date_are_excluded(setup: Any) -> None:
+    service, _, executor, request = setup
+    executor.daily += [
+        dict(executor.daily[0], ts_code="HO2401-C-3000.CFX"),
+        dict(executor.daily[0], ts_code="MALFORMED", trade_date="20240103"),
+    ]
+    assert service.ensure(request).complete
+    assert len(service.export(request).records) == len(executor.daily) - 2
+
+
+def test_catalog_paths_agree_but_both_miss_the_first_listing(
+    setup: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, _, executor, request = setup
+    original = executor.call
+
+    def missing_listing(endpoint: str, **params: Any) -> Frame:
+        response = original(endpoint, **params)
+        if endpoint == "opt_basic":
+            response.records = [
+                dict(row, list_date="20191224") if row["list_date"] == "20191223" else row
+                for row in response.records
+            ]
+        return response
+
+    monkeypatch.setattr(executor, "call", missing_listing)
+    result = service.ensure(request)
+    assert result.failed_units == 1 and not result.records_written
+    assert "first listing" in result.failures[0].reason
+
+
+def test_catalog_partition_failure_is_isolated_to_its_product(
+    setup: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, _, executor, _ = setup
+    original = executor.call
+
+    def failed_partition(endpoint: str, **params: Any) -> Frame:
+        if endpoint == "opt_basic" and params.get("opt_code") == "OP000016.SH":
+            raise ExecutionFailure("Provider timed out", "source_request")
+        return original(endpoint, **params)
+
+    monkeypatch.setattr(executor, "call", failed_partition)
+    request = public.OptionsDailyRange(["HO", "IO"], DAY, DAY)
+    result = service.ensure(request)
+    assert (result.succeeded_units, result.failed_units) == (1, 1)
+    assert result.failures[0].identity == ("HO", DAY)
+    assert "offset=0" in result.failures[0].reason
+    assert service.export(request).records

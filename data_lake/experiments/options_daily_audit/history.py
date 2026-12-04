@@ -18,7 +18,9 @@ from unittest.mock import patch
 from data_lake._runtime import database_path
 from data_lake.adapters.outbound.sqlite import Repository
 from data_lake.datasets.tushare_equity_index_options import (
+    OptionsDailyExport,
     OptionsDailyRange,
+    OptionsDailyService,
     _composition,
     _domain,
     _service,
@@ -130,7 +132,13 @@ def summarize(view):
     distribution = [*counts.values(), *([0] * zero_units)]
     return {
         "coverage": asdict(view.coverage),
+        "export_schema_version": view.export_schema_version,
         "records": len(view.records),
+        "coverage_pct": (
+            100 * view.coverage.successful_units / view.coverage.requested_units
+            if view.coverage.requested_units
+            else 100
+        ),
         "nonempty_product_days": len(counts),
         "zero_record_product_days": zero_units,
         "min_contracts": min(distribution, default=None),
@@ -140,7 +148,7 @@ def summarize(view):
     }
 
 
-def consumer_checks(view, service):
+def consumer_checks(view: OptionsDailyExport, service: OptionsDailyService):
     if not view.records:
         return {}
     contract, _ = Counter(row.contract_code for row in view.records).most_common(1)[0]
@@ -149,7 +157,14 @@ def consumer_checks(view, service):
     expiry_panel = [row for row in view.records if row.expiry == expiry]
     day = max(row.trade_date for row in view.records)
     expected = tuple(row for row in view.records if row.trade_date == day)
-    day_view = service.export(OptionsDailyRange(("MO",), day, day))
+    day_view = service.export(OptionsDailyRange(view.scope.product_codes, day, day))
+    strike, leg = expected[0].strike, expected[0].call_put
+    selected = [row for row in expected if row.strike == strike and row.call_put == leg]
+    settle_only = sum(row.open is None and row.settle is not None for row in view.records)
+    settle_sample = next((row for row in view.records if row.open is None and row.pre_settle), None)
+    settle_return = settle_sample.settle / settle_sample.pre_settle - 1 if settle_sample else None
+    opens = sum(row.open is not None for row in view.records)
+    previous_closes = sum(row.pre_close is not None for row in view.records)
     return {
         "single_day": str(day),
         "single_day_records": len(expected),
@@ -161,6 +176,14 @@ def consumer_checks(view, service):
         "expiry": str(expiry),
         "expiry_rows": len(expiry_panel),
         "expiry_days": len({row.trade_date for row in expiry_panel}),
+        "strike": strike,
+        "call_put": leg,
+        "strike_and_leg_rows": len(selected),
+        "settle_available_with_missing_open": settle_only,
+        "settle_return_sample": settle_return,
+        "settle_return_sample_contract": settle_sample.contract_code if settle_sample else None,
+        "open_available": opens,
+        "pre_close_available": previous_closes,
         "unique_panel_keys": len({(row.trade_date, row.contract_code) for row in view.records}),
     }
 
@@ -191,7 +214,7 @@ def isolated_service(root):
     return service, path
 
 
-def run(last_day, destination, selected=None, isolated_root=None):
+def run(last_day, destination, selected=None, isolated_root=None, *, export_only=False):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     logger = logging.getLogger("data_lake.providers.tushare._executor")
     metrics = Measurements()
@@ -228,8 +251,11 @@ def run(last_day, destination, selected=None, isolated_root=None):
             request = OptionsDailyRange((product,), start, end)
             window = {"product": product, "start": str(start), "end": str(end)}
             batch["windows"][name] = window
-            ensured, stats = attempt(service.ensure, request, metrics)
-            window["ensure"] = {**stats, **(asdict(ensured) if ensured else {})}
+            if not export_only:
+                initial, stats = attempt(service.coverage, request, metrics)
+                window["initial_coverage"] = {**stats, **(asdict(initial) if initial else {})}
+                ensured, stats = attempt(service.ensure, request, metrics)
+                window["ensure"] = {**stats, **(asdict(ensured) if ensured else {})}
             window["sqlite_main_bytes"] = database.stat().st_size if database.exists() else 0
             checkpoint()
             view, stats = attempt(service.export, request, metrics)
@@ -238,7 +264,7 @@ def run(last_day, destination, selected=None, isolated_root=None):
             window["coverage"] = {**stats, **(asdict(final) if final else {})}
             if view is not None and final is not None:
                 window["coverage_agrees"] = view.coverage == final
-            if product == "MO" and start == MO_FIRST and end == last_day and view is not None:
+            if end == last_day and view is not None:
                 try:
                     window["consumer"] = consumer_checks(view, service)
                 except OperationError as error:
@@ -247,7 +273,8 @@ def run(last_day, destination, selected=None, isolated_root=None):
                         "reason": str(error),
                     }
             if (
-                name in {"full_mo", "explicit"}
+                not export_only
+                and name in {"full_mo", "explicit"}
                 and view
                 and view.coverage.complete
                 and view.coverage == final
@@ -270,6 +297,7 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--window", nargs=3, metavar=("PRODUCT", "START", "END"))
     parser.add_argument("--isolated-root", type=Path, help="new directory for both Dataset caches")
+    parser.add_argument("--export-only", action="store_true", help="fresh-process read benchmark")
     args = parser.parse_args()
     selected = None
     if args.window:
@@ -278,4 +306,4 @@ if __name__ == "__main__":
         OptionsDailyRange((product,), selected[2], selected[3])
         if selected[3] > args.last_day:
             parser.error("window ends after --last-day")
-    run(args.last_day, args.output, selected, args.isolated_root)
+    run(args.last_day, args.output, selected, args.isolated_root, export_only=args.export_only)

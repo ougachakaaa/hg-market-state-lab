@@ -3,7 +3,7 @@
 import re
 from collections.abc import Iterable
 from datetime import date
-from typing import Any, cast
+from typing import Any
 
 from data_lake._serialization import Json
 from data_lake.domain import ExecutionFailure, Unit
@@ -11,14 +11,17 @@ from data_lake.providers.tushare import Executor
 from data_lake.providers.tushare._executor import CancellableExecutor
 
 from ._domain import (
+    LISTING_DATES,
+    UNDERLYING,
     ContractIndex,
+    check_listing,
+    contract_identity,
     day,
     fail,
     freeze_catalog,
     identity,
     normalize_daily,
     reconcile_catalog,
-    text,
 )
 
 
@@ -32,21 +35,52 @@ def rows(response: Any) -> list[dict[str, Any]]:
     return result
 
 
-def exhaust(executor: Executor, endpoint: str, **params: object) -> list[dict[str, Any]]:
-    # Continue even after a short page. Empty terminal page proves exhaustion;
-    # Repeated pages detect non-progress; Dataset reconciliation detects duplicates.
+def fetch_page(
+    executor: Executor, endpoint: str, offset: int, limit: int, params: dict[str, object]
+) -> list[dict[str, Any]]:
+    try:
+        page = rows(executor.call(endpoint, offset=offset, limit=limit, **params))
+    except ExecutionFailure as exc:
+        selectors = " ".join(
+            f"{key}={params[key]}"
+            for key in ("opt_code", "start_date", "end_date")
+            if key in params
+        )
+        raise ExecutionFailure(
+            f"{exc.reason}; endpoint={endpoint} offset={offset} {selectors}".rstrip(), exc.code
+        ) from None
+    if len(page) > limit:
+        fail(f"Source exceeded page limit; endpoint={endpoint} offset={offset}")
+    return page
+
+
+def exhaust(
+    executor: Executor,
+    endpoint: str,
+    *,
+    limit: int = 4000,
+    verify_boundaries: bool = False,
+    **params: object,
+) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
     seen_pages: set[str] = set()
-    for _ in range(10000):
-        page = rows(executor.call(endpoint, offset=len(result), limit=4000, **params))
+    page_bound = 256 if verify_boundaries else 10000
+    for _ in range(page_bound):
+        offset = len(result)
+        page = fetch_page(executor, endpoint, offset, limit, params)
+        if verify_boundaries and offset:
+            overlap = fetch_page(executor, endpoint, offset - 1, 2, params)
+            expected = [result[-1], *page[:1]]
+            if [row.get("ts_code") for row in overlap] != [row.get("ts_code") for row in expected]:
+                fail(f"Inconsistent catalog page boundary; endpoint={endpoint} offset={offset}")
         if not page:
             return result
         signature = repr(page)
         if signature in seen_pages:
-            fail("Source pagination repeated a page; exhaustion cannot be proven")
+            fail(f"Source pagination repeated a page; endpoint={endpoint} offset={offset}")
         seen_pages.add(signature)
         result.extend(page)
-    return fail("Source exhaustion could not be proven")
+    return fail(f"Source page bound reached; endpoint={endpoint} offset={len(result)}")
 
 
 BASIC_FIELDS = (
@@ -64,103 +98,190 @@ DAILY_FIELDS = (
 class DailySource:
     def __init__(self, executor: Executor) -> None:
         self.executor = CancellableExecutor(executor)
-        self.catalog: list[dict[str, Any]] | None = None
+        self.catalog: dict[str, dict[str, dict[str, Any]]] | None = None
         self.catalog_error: ExecutionFailure | None = None
         self.product_errors: dict[str, ExecutionFailure] = {}
+        self.unrelated: set[str] = set()
         self.bases: dict[str, dict[str, Json]] = {}
-        self.daily_cache: dict[tuple[str, date], list[dict[str, Any]]] = {}
-        self.daily_errors: dict[tuple[str, date], ExecutionFailure] = {}
         self.indices: dict[str, ContractIndex] = {}
 
     def cancel(self) -> None:
         self.executor.cancel()
 
-    def _load_catalog(self) -> None:
-        if self.catalog is None and self.catalog_error is None:
-            try:
-                raw_catalog = exhaust(
-                    self.executor, "opt_basic", exchange="CFFEX", fields=BASIC_FIELDS
-                )
-                catalog, self.product_errors = reconcile_catalog(raw_catalog)
-                self.catalog = catalog
-            except ExecutionFailure as exc:
-                self.catalog_error = exc
+    def _load_catalog(self, products: set[str]) -> None:
         if self.catalog_error is not None:
             raise self.catalog_error
-        assert self.catalog is not None
+        if self.catalog is None:
+            try:
+                raw = exhaust(
+                    self.executor,
+                    "opt_basic",
+                    exchange="CFFEX",
+                    fields=BASIC_FIELDS,
+                    verify_boundaries=True,
+                )
+                if not raw:
+                    fail("Empty CFFEX catalog response; endpoint=opt_basic offset=0")
+                catalog, self.product_errors = reconcile_catalog(raw, unrelated=self.unrelated)
+            except ExecutionFailure as exc:
+                self.catalog_error = exc
+                raise
+            self.catalog = {product: {} for product in UNDERLYING}
+            for meta in catalog:
+                self.catalog[meta["product_code"]][meta["contract_code"]] = meta
+
+        for product in sorted(products - self.bases.keys() - self.product_errors.keys()):
+            try:
+                catalog = self._verify_product(product, self.catalog[product])
+            except ExecutionFailure as exc:
+                self.product_errors[product] = ExecutionFailure(
+                    f"{exc.reason}; product={product}", exc.code
+                )
+                continue
+            self.bases[product] = freeze_catalog(catalog)
+            self.indices[product] = ContractIndex(catalog)
+
+    def _verify_product(
+        self, product: str, exchange_catalog: dict[str, dict[str, Any]]
+    ) -> dict[str, dict[str, Any]]:
+        opt_code = "OP" + UNDERLYING[product]
+        raw = exhaust(
+            self.executor,
+            "opt_basic",
+            exchange="CFFEX",
+            opt_code=opt_code,
+            fields=BASIC_FIELDS,
+            limit=1500,
+            verify_boundaries=True,
+        )
+        if not raw:
+            fail("Empty product catalog response; endpoint=opt_basic offset=0")
+        normalized, errors = reconcile_catalog(raw)
+        if errors:
+            raise errors.get(product) or next(iter(errors.values()))
+        if len(normalized) != len(raw) or any(
+            meta["product_code"] != product for meta in normalized
+        ):
+            fail("Catalog product filter returned unrelated contracts")
+        partition = {meta["contract_code"]: meta for meta in normalized}
+        missing = exchange_catalog.keys() - partition.keys()
+        extra = partition.keys() - exchange_catalog.keys()
+        changed = sorted(
+            code
+            for code in partition.keys() & exchange_catalog.keys()
+            if partition[code] != exchange_catalog[code]
+        )
+        if missing or extra or changed:
+            fail(
+                f"Catalog paths disagree; partition_missing={len(missing)} {sorted(missing)[:3]} "
+                f"partition_extra={len(extra)} {sorted(extra)[:3]} "
+                f"metadata_conflicts={len(changed)} {changed[:3]}"
+            )
+        check_listing(product, exchange_catalog)
+        return exchange_catalog
 
     def fetch(self, units: tuple[Unit, ...]) -> dict[str, object]:
-        self._load_catalog()
-        if all(identity(unit)[0] in self.product_errors for unit in units):
-            return {unit.key: self.product_errors[identity(unit)[0]] for unit in units}
-        days = sorted({identity(unit)[1] for unit in units})
-        response = exhaust(
-            self.executor,
-            "opt_daily",
-            exchange="CFFEX",
-            start_date=days[0].strftime("%Y%m%d"),
-            end_date=days[-1].strftime("%Y%m%d"),
-            fields=DAILY_FIELDS,
-        )
-        self.daily_cache = {identity(unit): [] for unit in units}
-        self.daily_errors.clear()
+        identities = {unit.key: identity(unit) for unit in units}
+        self._load_catalog({product for product, _ in identities.values()})
+        active = {
+            key: pair for key, pair in identities.items() if pair[0] not in self.product_errors
+        }
+        results: dict[str, object] = {
+            key: self.product_errors[product]
+            for key, (product, _) in identities.items()
+            if key not in active
+        }
+        if not active:
+            return results
+        days = sorted({target for _, target in active.values()})
+        try:
+            response = exhaust(
+                self.executor,
+                "opt_daily",
+                exchange="CFFEX",
+                start_date=days[0].strftime("%Y%m%d"),
+                end_date=days[-1].strftime("%Y%m%d"),
+                fields=DAILY_FIELDS,
+            )
+        except ExecutionFailure as exc:
+            results.update(dict.fromkeys(active, exc))
+            return results
         selected_days = {target.isoformat(): target for target in days}
+        partitions: dict[tuple[str, date], list[dict[str, Any]]] = {
+            pair: [] for pair in active.values()
+        }
+        errors = self._partition(response, selected_days, partitions)
+        for unit in units:
+            if unit.key not in active:
+                continue
+            product, target = active[unit.key]
+            try:
+                if (product, target) in errors:
+                    raise errors[product, target]
+                expected = self.indices[product].at(target)
+                if not expected and target.isoformat() >= LISTING_DATES[product]:
+                    fail(
+                        "Catalog has no active contract after listing;"
+                        f" product={product} date={target}"
+                    )
+                results[unit.key] = normalize_daily(
+                    unit, partitions[product, target], expected, self.bases[product]
+                )
+            except ExecutionFailure as exc:
+                results[unit.key] = exc
+        return results
+
+    def _partition(
+        self,
+        response: list[dict[str, Any]],
+        selected_days: dict[str, date],
+        partitions: dict[tuple[str, date], list[dict[str, Any]]],
+    ) -> dict[tuple[str, date], ExecutionFailure]:
+        errors: dict[tuple[str, date], ExecutionFailure] = {}
+        selected_products = {product for product, _ in partitions}
         for raw in response:
             try:
                 source_day = day(raw.get("trade_date"))
             except ExecutionFailure:
-                self.daily_cache.clear()
-                self.daily_errors.clear()
-                raise
-            if source_day not in selected_days:
+                source_day = None
+            target = selected_days.get(source_day) if source_day is not None else None
+            if source_day is not None and target is None:
                 continue
-            target = selected_days[source_day]
-            try:
-                code = text(raw.get("ts_code"))
-            except ExecutionFailure as exc:
-                for key in self.daily_cache:
-                    if key[1] == target:
-                        self.daily_errors.setdefault(key, exc)
-                continue
-            match = re.fullmatch(r"([A-Z]+)[0-9]{4}-[CP]-[0-9]+(?:\.[0-9]+)?\.CFX", code)
-            if not match:
-                prefix = re.match(r"^([A-Z]+)", code)
-                failure = ExecutionFailure("Unclassifiable daily contract", "completeness")
-                for key in self.daily_cache:
-                    if key[1] == target and (prefix is None or prefix[1] == key[0]):
-                        self.daily_errors.setdefault(key, failure)
-                continue
-            key = match[1], target
-            if key in self.daily_cache:
-                self.daily_cache[key].append(raw)
-        result: dict[str, object] = {}
-        try:
-            for unit in units:
-                try:
-                    result[unit.key] = self._fetch_unit((unit,))[unit.key]
-                except ExecutionFailure as exc:
-                    result[unit.key] = exc
-            return result
-        finally:
-            self.daily_cache.clear()
-            self.daily_errors.clear()
 
-    def _fetch_unit(self, units: tuple[Unit, ...]) -> dict[str, object]:
-        product, target = identity(units[0])
-        assert self.catalog is not None
-        if product in self.product_errors:
-            raise self.product_errors[product]
-        if (product, target) in self.daily_errors:
-            raise self.daily_errors[product, target]
-        if product not in self.bases:
-            self.bases[product] = freeze_catalog(self.catalog, product)
-        frozen = self.bases[product]
-        basis = cast(list[dict[str, Any]], frozen["catalog"])
-        if product not in self.indices:
-            self.indices[product] = ContractIndex({meta["contract_code"]: meta for meta in basis})
-        expected = self.indices[product].at(target)
-        response = self.daily_cache[product, target]
-        return {units[0].key: normalize_daily(units[0], response, expected, frozen)}
+            code = raw.get("ts_code")
+            match = contract_identity(code)
+            exchange_valid = raw.get("exchange") == "CFFEX"
+            product = match[1] if match else None
+            if match and exchange_valid:
+                if code in self.unrelated:
+                    continue
+                if product in UNDERLYING and target is not None:
+                    key = product, target
+                    if key in partitions:
+                        partitions[key].append(raw)
+                    continue
+
+            prefix = re.match(r"^[A-Z]+", code) if isinstance(code, str) else None
+            candidate = prefix[0] if prefix and prefix[0] in UNDERLYING else None
+            if not match and candidate not in selected_products:
+                # A broken code alone cannot rule out the selected products.
+                candidate = None
+            for key in partitions:
+                product, day_to_fail = key
+                if (target is not None and target != day_to_fail) or (
+                    candidate and product != candidate
+                ):
+                    continue
+                kind = (
+                    "Invalid daily trade date"
+                    if source_day is None
+                    else "Unclassifiable daily contract"
+                )
+                context = f"; product={product} date={day_to_fail}"
+                if match:
+                    context += f" contract={code}"
+                errors.setdefault(key, ExecutionFailure(kind + context, "completeness"))
+        return errors
 
 
 def batches(units: tuple[Unit, ...]) -> Iterable[tuple[Unit, ...]]:

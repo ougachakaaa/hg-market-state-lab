@@ -1,7 +1,9 @@
 """Dataset targets, canonical facts, completeness and business export policies."""
 
+import logging
 import math
 import re
+from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import fields
 from datetime import date
@@ -31,7 +33,11 @@ def text(value: object) -> str:
 
 
 def absent(value: object) -> bool:
-    return value is None or value == "" or (type(value) is float and math.isnan(value))
+    return (
+        value is None
+        or (isinstance(value, str) and value == "")
+        or (type(value) is float and math.isnan(value))
+    )
 
 
 def day(value: object, nullable: bool = False) -> str | None:
@@ -51,8 +57,10 @@ def _parse_number(
 ) -> float | None:
     if nullable and absent(value):
         return None
-    if isinstance(value, bool) or value is None:
+    if value is None:
         fail("Missing required numeric fact")
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        fail("Invalid numeric fact")
     try:
         result = float(cast(Any, value))
     except (ValueError, TypeError, OverflowError):
@@ -128,7 +136,6 @@ NUMBERS = [
     "opt_multiplier",
     "strike",
     "pre_settle",
-    "pre_close",
     "close",
     "settle",
     "volume",
@@ -137,7 +144,7 @@ NUMBERS = [
 ]
 
 
-OPTIONAL_NUMBERS = ["open", "high", "low"]
+NULLABLE_PRICES = ("pre_close", "open", "high", "low")
 
 
 CANONICAL_FIELDS = frozenset(field.name for field in fields(OptionsDailyRow))
@@ -165,24 +172,32 @@ def read_row(record: Record) -> OptionsDailyRow:
         if parsed.isoformat() != value:
             fail("Invalid canonical date")
         data[key] = parsed
-    for key in NUMBERS + OPTIONAL_NUMBERS:
+    for key in (*NUMBERS, *NULLABLE_PRICES):
+        value = data[key]
+        if key in NULLABLE_PRICES and value is None:
+            continue
+        if type(value) not in (int, float):
+            fail(f"Invalid canonical numeric fact; field={key}")
         data[key] = number(
-            data[key],
-            nullable=key in OPTIONAL_NUMBERS
-            or (key == "pre_close" and data["trade_date"] == data["list_date"]),
-            positive=key in ("multiplier", "per_unit", "opt_multiplier", "strike"),
+            value,
+            positive=key in ("per_unit", "opt_multiplier", "strike"),
             nonnegative=key in ("volume", "amount", "open_interest"),
         )
     if data["call_put"] not in ("CALL", "PUT"):
         fail("Invalid option leg")
-    if (data["volume"] != 0 or data["amount"] != 0) and any(
-        data[key] is None for key in ("open", "high", "low")
-    ):
-        fail("Nullable price requires zero volume and amount")
     return OptionsDailyRow(**data)
 
 
 UNDERLYING = {"IO": "000300.SH", "HO": "000016.SH", "MO": "000852.SH"}
+LISTING_DATES = {"IO": "2019-12-23", "HO": "2022-12-19", "MO": "2022-07-22"}
+CATALOG_PROOF = "exchange_and_product_partitions"
+CONTRACT_CODE = re.compile(r"([A-Z]+)[0-9]{2}(?:0[1-9]|1[0-2])-[CP]-([0-9]+(?:\.[0-9]+)?)\.CFX")
+logger = logging.getLogger(__name__)
+
+
+def contract_identity(code: object) -> re.Match[str] | None:
+    match = CONTRACT_CODE.fullmatch(code) if isinstance(code, str) else None
+    return match if match and any(digit in "123456789" for digit in match[2]) else None
 
 
 def metadata_products(raw: dict[str, Any]) -> set[str]:
@@ -200,7 +215,7 @@ def metadata_products(raw: dict[str, Any]) -> set[str]:
 
 def classify_metadata(raw: dict[str, Any]) -> str | None:
     symbol = text(raw.get("symbol"))
-    match = re.fullmatch(r"([A-Z]+)[0-9]{2}(0[1-9]|1[0-2])-[CP]-[0-9]+(?:\.[0-9]+)?", symbol)
+    match = contract_identity(raw.get("ts_code"))
     if (
         not match
         or raw.get("ts_code") != symbol + ".CFX"
@@ -284,8 +299,7 @@ def daily(raw: dict[str, Any], meta: dict[str, Any], target: date) -> Record:
             field=key,
             context=f"contract={meta['contract_code']} date={target}",
         )
-    zero = result["volume"] == 0 and result["amount"] == 0
-    for key in ("pre_settle", "pre_close", "open", "high", "low", "close", "settle"):
+    for key in ("pre_settle", "close", "settle", *NULLABLE_PRICES):
         if key not in raw:
             fail(
                 f"Missing required daily field; field={key} "
@@ -293,8 +307,7 @@ def daily(raw: dict[str, Any], meta: dict[str, Any], target: date) -> Record:
             )
         result[key] = number(
             raw[key],
-            nullable=(zero and key in OPTIONAL_NUMBERS)
-            or (key == "pre_close" and target.isoformat() == meta["list_date"]),
+            nullable=key in NULLABLE_PRICES,
             field=key,
             context=f"contract={meta['contract_code']} date={target}",
         )
@@ -338,7 +351,10 @@ def normalize(unit: Unit, raw: object) -> UnitRecords:
 
 
 def validated_catalog(product: str, basis: object) -> dict[str, dict[str, Any]]:
-    if not isinstance(basis, dict) or basis.get("exhausted") is not True:
+    if not isinstance(basis, dict):
+        fail("Missing complete catalog basis")
+    has_proof = basis.get("acquisition_proof") == CATALOG_PROOF
+    if not has_proof and not ("acquisition_proof" not in basis and basis.get("exhausted") is True):
         fail("Missing complete catalog basis")
     catalog = cast(list[dict[str, Any]], basis.get("catalog"))
     if not isinstance(catalog, list):
@@ -357,6 +373,8 @@ def validated_catalog(product: str, basis: object) -> dict[str, dict[str, Any]]:
         if verified != meta:
             fail("Invalid frozen metadata")
         verified_catalog[code] = meta
+    if has_proof:
+        check_listing(product, verified_catalog)
     return verified_catalog
 
 
@@ -388,7 +406,15 @@ class CompletenessChecker:
             _, cached_product, catalog = cached
             if cached_product != product:
                 fail("Frozen catalog product mismatch")
-        check_records(unit, facts, catalog.at(target), self.row)
+        expected = catalog.at(target)
+        if (
+            isinstance(facts.basis, dict)
+            and facts.basis.get("acquisition_proof") == CATALOG_PROOF
+            and not expected
+            and target.isoformat() >= LISTING_DATES[product]
+        ):
+            fail(f"Catalog has no active contract after listing; product={product} date={target}")
+        check_records(unit, facts, expected, self.row)
 
 
 def check_complete(unit: Unit, facts: UnitRecords) -> None:
@@ -456,7 +482,7 @@ def project(
     return OptionsDailyExport(
         DATASET,
         "options_daily",
-        2,
+        3,
         OptionsDailyScope(tuple(request.product_codes)),
         DailyWindow(request.start_date, request.end_date),
         coverage,
@@ -471,6 +497,7 @@ def targets(request: OptionsDailyRange, days: tuple[date, ...]) -> tuple[Unit, .
 
 def reconcile_catalog(
     raw_catalog: list[dict[str, Any]],
+    unrelated: set[str] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, ExecutionFailure]]:
     errors: dict[str, ExecutionFailure] = {}
     catalog: list[dict[str, Any]] = []
@@ -479,25 +506,37 @@ def reconcile_catalog(
         candidates = metadata_products(raw)
         try:
             if classify_metadata(raw) is None:
+                if unrelated is not None:
+                    unrelated.add(raw["ts_code"])
                 continue
             normalized = metadata(raw)
             if normalized["contract_code"] in catalog_codes:
-                fail("Duplicate catalog contract identity")
+                fail(f"Duplicate catalog contract identity; contract={normalized['contract_code']}")
             catalog_codes.add(normalized["contract_code"])
             catalog.append(normalized)
         except ExecutionFailure as exc:
             if not candidates:
                 raise
-            errors.update(dict.fromkeys(candidates, exc))
+            code = raw.get("ts_code")
+            reason = exc.reason
+            if contract_identity(code):
+                reason += f"; contract={code}"
+            errors.update(dict.fromkeys(candidates, ExecutionFailure(reason, exc.code)))
     return catalog, errors
 
 
-def freeze_catalog(catalog: list[dict[str, Any]], product: str) -> dict[str, Json]:
+def check_listing(product: str, catalog: dict[str, dict[str, Any]]) -> None:
+    earliest = min((meta["list_date"] for meta in catalog.values()), default=None)
+    if earliest != LISTING_DATES[product]:
+        fail(f"Catalog does not confirm first listing; product={product}")
+
+
+def freeze_catalog(catalog: dict[str, dict[str, Any]]) -> dict[str, Json]:
     return cast(
         dict[str, Json],
         {
-            "catalog": [meta for meta in catalog if meta["product_code"] == product],
-            "exhausted": True,
+            "catalog": [catalog[code] for code in sorted(catalog)],
+            "acquisition_proof": CATALOG_PROOF,
         },
     )
 
@@ -508,13 +547,38 @@ def normalize_daily(
     expected: dict[str, dict[str, Any]],
     frozen: dict[str, Json],
 ) -> UnitRecords:
-    _, target = identity(unit)
-    observed: list[Record] = []
+    product, target = identity(unit)
+    codes = Counter(raw["ts_code"] for raw in response)
+    missing = expected.keys() - codes.keys()
+    unexpected = codes.keys() - expected.keys()
+    duplicate = sorted(code for code, count in codes.items() if count > 1)
+    if missing or unexpected or duplicate:
+        fail(
+            f"Incomplete contract universe; product={product} date={target} "
+            f"missing={len(missing)} {sorted(missing)[:3]} "
+            f"unexpected={len(unexpected)} {sorted(unexpected)[:3]} "
+            f"duplicate={len(duplicate)} {duplicate[:3]}"
+        )
+    missing_prices: Counter[str] = Counter()
+    examples: dict[str, list[str]] = defaultdict(list)
+    observed = []
     for raw in response:
-        code = raw["ts_code"]
-        if code not in expected:
-            fail("Unexpected active contract")
-        observed.append(daily(raw, expected[code], target))
+        record = daily(raw, expected[raw["ts_code"]], target)
+        observed.append(record)
+        if record.fields["volume"] or record.fields["amount"]:
+            absent_prices = [key for key in NULLABLE_PRICES if record.fields[key] is None]
+            missing_prices.update(absent_prices)
+            for field in absent_prices:
+                if len(examples[field]) < 3:
+                    examples[field].append(raw["ts_code"])
+    if missing_prices:
+        logger.warning(
+            "nullable_prices product=%s date=%s counts=%s contracts=%s",
+            product,
+            target,
+            dict(missing_prices),
+            dict(examples),
+        )
     return UnitRecords(
         tuple(observed), tuple(instrument(meta) for meta in expected.values()), frozen
     )

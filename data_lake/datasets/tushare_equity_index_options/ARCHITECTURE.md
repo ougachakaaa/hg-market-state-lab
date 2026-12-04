@@ -38,7 +38,7 @@ Canonical FetchUnit identity 为 `(product_code, trade_date)`，是当日该 pro
 | Source Port / Adapter | 本 Dataset 的 opt_basic/opt_daily Adapter；[FACTS.md](FACTS.md) 拥有 Source mapping / bounded strategy，Provider 只执行请求 |
 | Normalizer | Options Domain；[FACTS.md](FACTS.md) 拥有 anchored identity / product normalization、Instrument、underlying 与 daily facts mapping |
 | Completeness Validator | Options Domain；[CONTRACT_UNIVERSE.md](CONTRACT_UNIVERSE.md) 拥有完整 catalog、全部 active expiry/strike/CALL-PUT expected set、observed multiset、零 Records success 与历史 basis；nullable 条件只由 FACTS.md 拥有 |
-| Export Projector | Options Domain 的业务 view projection；[SERVICE.md](SERVICE.md) 唯一拥有 `options_daily` V2、fields、ordering 与 wire meaning |
+| Export Projector | Options Domain 的业务 view projection；[SERVICE.md](SERVICE.md) 唯一拥有 `options_daily` view identity、fields、ordering 与 wire meaning |
 | Repository Port / Adapter | Kernel 标准 SQLite Adapter；Options Composition Root 绑定自己的 identity/source/storage context，basis 存储与 snapshot 机制归 [PERSISTENCE.md](../../PERSISTENCE.md) |
 
 本 Dataset 有一个 Dataset-owned Calendar Prerequisite Resolver，按 [TRADING_DAYS.md](TRADING_DAYS.md) 将合法 Options request + operation permission 转为已验证 CFFEX Calendar context（由匹配 Window 的完整 view 验证得到的固定 D）。Composition Root 绑定该 Resolver、Calendar public service、上述六角色与 Adapters，发布 OptionsDailyService / create_service()。Public Service 先验证 request，再调用 Resolver；纯 FetchUnitPlanner 消费 request/context 展开 products × D，不读库、不调用 Calendar/Source、不按 expiry、strike、CALL-PUT、缓存、缺 metadata 或 Source rows 改变目标；Kernel 随后检查缓存并选择待执行 units。

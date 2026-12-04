@@ -41,6 +41,8 @@ CFFEX 产品关系由本 Dataset 的 Instrument market contract table 拥有；o
 
 本表是当前可扩展产品分类/关系契约，不是永久 enum whitelist；未来产品先补充市场关系与 Source identity，再使用同一 product Scope，不新增 expiry/strike selection 或 registry。
 
+产品正式首个交易日为 IO 2019-12-23、HO 2022-12-19、MO 2022-07-22，作为 catalog lifecycle 的历史事实使用。[中金所 IO 上市通知（华泰期货转引）](https://www.htfc.com/main/a/20191219/80109245.shtml) · [中金所 HO 上市通知](https://edu.xzfutures.cn/citic/web/indexMenu/toArticleDetail?id=6dc5fd7988ed4077a5e7c61ea6258418) · [证监会 MO 上市公告](https://www.csrc.gov.cn/csrc/c100028/c4576490/content.shtml)
+
 ## 4. Canonical OptionsDailyRecord
 
 Record identity 为 `(contract_code, trade_date)`；product_code 与 unit 一致，Record 同时表达合法 Instrument 的 expiry、strike、call_put。日行情 Source 为 [opt_daily](https://tushare.pro/document/2?doc_id=159)。
@@ -53,11 +55,9 @@ Record identity 为 `(contract_code, trade_date)`；product_code 与 unit 一致
 | open, high, low, close, settle | 同名 Source 日行情价格，nullable rule 见下方 |
 | volume, amount, open_interest | vol（手）、amount（万元）、oi（手） |
 
-Volume、amount、open_interest required 且 finite/non-negative；pre_settle、pre_close、close、settle required 且 finite。拒绝 bool、非法数值/infinity，不把缺行、缺字段或 required missing value 当零。
+Volume、amount、open_interest required 且 finite/non-negative；pre_settle、close、settle required 且 finite。所有字段必须由 Source 提供。拒绝 bool、非法数值和 Infinity。
 
-Source 明确返回 pre_close 字段但其值合法缺席，且 trade_date == owning Instrument 的 list_date 时，pre_close 为 None，表示首次挂牌没有前收盘价。此条件与零成交规则独立；首日有成交仍可没有前收盘。不用 pre_settle 或零替代。非上市首日缺席、字段本身缺失、非法数值仍失败，pre_settle/close/settle 继续 required finite。
-
-仅当 Source 明确 volume=0 且 amount=0 时，open/high/low 中的合法缺席可以分别为 None，其他实际提供值照原值保留；不补零、不前值填充。正成交量或正成交额却缺 open/high/low 时整 unit 失败。该规则允许合法无成交 record，不改变 expected contract set、exactly-one cardinality 或其他 required facts；Source 未提供 required field 本身仍是 contract failure。
+pre_close、open、high、low 是 nullable Source facts。字段值为 None、空字符串或来源 DataFrame 的浮点 NaN 时，canonical value 为 None。此语义适用于任何合法 contract-day，包括正成交、零成交、挂牌首日和到期日。正成交量或成交额的可空价格缺席按产品日汇总诊断，保留全部其他事实。实际零值原样保留；不补零、不以 close/settle 等价格替代、不做前值填充。缺少字段、缺少整行、非法值或 required facts 缺席均失败。
 
 不 rounding、补算或暗换单位，不生成 IV、Greeks、moneyness、DTE、option risk premium 或其他 research features。Expiry/strike/call_put 是 metadata Source facts，参与完整横截面解释，不能据此补造 catalog 未声明的合约。
 

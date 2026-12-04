@@ -50,3 +50,31 @@ mkdir -p "$audit/output"
 `history.py` 输出所有请求窗口的 accounting、失败清单、每日已验证合约数、阶段耗时与 Export 峰值内存抽样。该脚本在单独的命令进程中计时现有 normalization、checker 和 SQLite 成功写入方法。隔离方式使用既有 service composition seam 和各 Dataset 独占 SQLite。冷月与按顺序复用缓存的首月分开计量。基准运行使用固定历史截止日。重跑时，前序成功缓存和当时供应商响应会影响请求次数、写入数和耗时。
 
 `archive.py` 保存下载来源与 SHA-256，并核对中金所档案日期、现行 catalog 生命周期推导结果及正式 Export 的逐日合约集合。`cffex.py` 将 XML 中的前结算与前收盘分开。失败日使用标明来源的 Tushare 原始行做独立对账，覆盖仍以正式 Export 为准。`output/` 中的 JSON、日志、归档和隔离 SQLite 均为本地运行证据。实际运行产生的正式 Options 与 Calendar 缓存由各 Dataset 按正常操作维护。
+
+## WP2 全历史验收
+
+沿用 WP1 的中金所月包缓存。验收运行逐产品使用公开 Options 服务执行
+coverage → ensure → export → coverage，并记录热 ensure 的请求数和写入数。
+当初始 Calendar 不完整时，coverage 记录 prerequisite error，随后由 ensure 准备同一窗口。
+分开启动各产品的读进程可比较 Export 的独立 RSS 峰值。
+
+```bash
+audit=data_lake/experiments/options_daily_audit
+last=2026-12-04
+mkdir -p "$audit/output"
+for item in 'IO 2019-12-23' 'HO 2022-12-19' 'MO 2022-07-22'; do
+  read -r product start <<< "$item"
+  .venv/bin/python "$audit/history.py" --last-day "$last" --window "$product" "$start" "$last" \
+    --output "$audit/output/wp2-$product.json"
+  .venv/bin/python "$audit/archive.py" --product "$product" --start "$start" --end "$last" \
+    --cache-dir "$audit/output/cffex-archives" --compare-export \
+    --output "$audit/output/wp2-archive-$product.json"
+  .venv/bin/python "$audit/history.py" --last-day "$last" --window "$product" "$start" "$last" \
+    --export-only --output "$audit/output/wp2-export-$product.json"
+done
+.venv/bin/python "$audit/cffex.py" --output "$audit/output/wp2-cffex.json"
+```
+
+按月归档核对 Calendar、当前 catalog 生命周期、已提交 Export 的逐日合约全集和唯一 keys。
+每日 XML 样本单独核对价格、成交与持仓，记录两项 WP1 空值异常的当前公开 Export。
+冷单日与冷月复测沿用 `history.py --isolated-root`，每次使用新的隔离目录。
