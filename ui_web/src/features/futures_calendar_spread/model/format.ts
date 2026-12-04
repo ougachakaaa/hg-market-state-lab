@@ -13,6 +13,7 @@ export const errorMessages: Record<string, string> = {
   request_too_large: '请求超出服务限制，请检查查询参数。', response_too_large: '完整结果超出服务限制，请联系维护人员。',
   slot_resolution_error: '合约阶段解析失败。', calculation_failure: '领域计算失败。', statistical_failure: '统计执行失败。',
   input_contract_error: '上游数据不符合服务契约。', upstream_unavailable: '上游服务暂不可用。', transport_busy: '服务处理容量已满，请稍后手动重试。',
+  gateway_timeout: '服务响应超时，数据准备可能仍在继续。请稍后手动重试。',
   internal_error: '服务发生内部错误。', network: '无法连接数据服务。', invalid_response: '服务返回的数据未通过完整性验证，未展示结果。',
 }
 
@@ -37,6 +38,7 @@ export const indexStatusLabels = {
   malformed_ensure_result: '数据准备结果异常', upstream_request_rejected: '数据请求被上游拒绝',
 }
 const sourceNotes: Record<string, string> = {
+  'Daily price relationships are descriptive and do not establish executable quotes, forecasts or investment recommendations.': '日线价格关系仅用于描述，不构成可成交报价、预测或投资建议。',
   'Daily SSE Calendar and Index exports are independent snapshots; the same-day index Close supplies independent Daily futures–spot comparisons, never calendar-spread or historical calculations. Reference preparation follows the selected read-only or explicit execution permission.': '每日上交所交易日历与指数导出是独立快照；同日指数收盘价用于独立期现比较，不参与跨期或历史研究计算。参考数据准备遵循所选的只读查询或显式执行权限。',
   'Daily SSE Calendar and Index exports are independent snapshots; the same-day index Close is reference-only and never enters futures calculations. Reference preparation follows the selected read-only or explicit execution permission.': '每日上交所交易日历与指数导出是独立快照；同日指数收盘价仅供参考，不参与期货计算。参考数据准备遵循所选的只读查询或显式执行权限。',
   'Calendar and Futures exports are independent snapshots with no common acquisition time or freshness guarantee.': '交易日历和期货导出是独立快照，不保证共同采集时间或数据新鲜度。',

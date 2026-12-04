@@ -1,5 +1,6 @@
 """Daily-only, independent SSE/Index acquisition and immutable reference evidence."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, fields, replace
 from datetime import date
 from math import isfinite
@@ -31,6 +32,7 @@ from data_lake.datasets.tushare_trade_calendar import (
 
 from .inputs import UNDERLYING, CalendarSpreadRequest
 from .preparation import CalendarService, ExecutionCalendarService
+from .prices import PriceSelection, select_prices
 from .validation import (
     PublicInputError,
     _coverage,
@@ -61,6 +63,16 @@ class DailyUnderlyingIndexReference:
 
 
 @dataclass(frozen=True, slots=True)
+class DailyIndexPriceReference:
+    index_code: str
+    trade_date: date
+    price: float | None
+    availability: Literal["available", "not_applicable", "unavailable", "error"]
+    reason_code: str | None
+    failure_category: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class DailyIndexPreparationAttempt:
     dependency: Literal["sse_calendar", "index"]
     request: TradeCalendarRange | IndexDailyRange
@@ -82,7 +94,9 @@ class DailyUnderlyingIndexEvidence:
         object.__setattr__(self, "attempts", tuple(self.attempts))
 
 
-def validate_index_export(raw: Any, request: IndexDailyRange) -> IndexDailyExport:
+def validate_index_export(
+    raw: Any, request: IndexDailyRange, sessions: tuple[date, ...],
+) -> IndexDailyExport:
     require(type(raw.dataset) is str and raw.dataset == "tushare_index_daily", "Wrong dataset")
     require(type(raw.view) is str and raw.view == "index_daily", "Wrong view")
     require(
@@ -101,16 +115,17 @@ def validate_index_export(raw: Any, request: IndexDailyRange) -> IndexDailyExpor
         and raw.window.end_date == request.end_date,
         "Wrong index window",
     )
-    # Reached only after retained complete SSE proof of one open target.
-    proof = _coverage(raw.coverage, 1)
+    proof = _coverage(raw.coverage, len(sessions))
+    session_dates = set(sessions)
     records = []
+    previous = None
     for row in _sequence(raw.records):
         values = {}
         for field in fields(IndexDailyRow):
             name = field.name
             value = getattr(row, name)
             if name == "trade_date":
-                require(type(value) is date and value == request.start_date, "Wrong index date")
+                require(type(value) is date and value in session_dates, "Wrong index date")
             elif name in {"index_code", "symbol", "name", "market", "publisher", "category"}:
                 require(
                     (name in {"publisher", "category"} and value is None)
@@ -126,8 +141,9 @@ def validate_index_export(raw: Any, request: IndexDailyRange) -> IndexDailyExpor
             row.index_code == request.index_codes[0] and row.symbol == row.index_code.split(".")[0],
             "Wrong index identity",
         )
+        require(previous is None or previous < row.trade_date, "Duplicate/unordered index dates")
+        previous = row.trade_date
         records.append(IndexDailyRow(**values))
-    # One selected index/date: count equality proves uniqueness and ordering too.
     require(len(records) == proof.successful_units, "Index row/success mismatch")
     return IndexDailyExport(
         "tushare_index_daily",
@@ -153,6 +169,36 @@ def prepare_daily_index(
     index_service: IndexService | None,
     execution: bool,
 ) -> tuple[DailyUnderlyingIndexReference, DailyUnderlyingIndexEvidence]:
+    return _prepare_daily_index(
+        product_code, trade_date, calendar_service=calendar_service, index_service=index_service,
+        execution=execution, prices=select_prices("close"), reference=DailyUnderlyingIndexReference,
+    )
+
+
+def prepare_daily_index_price(
+    product_code: str,
+    trade_date: date,
+    *,
+    calendar_service: CalendarService | None,
+    index_service: IndexService | None,
+    prices: PriceSelection,
+) -> tuple[DailyIndexPriceReference, DailyUnderlyingIndexEvidence]:
+    return _prepare_daily_index(
+        product_code, trade_date, calendar_service=calendar_service, index_service=index_service,
+        execution=False, prices=prices, reference=DailyIndexPriceReference,
+    )
+
+
+def _prepare_daily_index[Reference](
+    product_code: str,
+    trade_date: date,
+    *,
+    calendar_service: CalendarService | None,
+    index_service: IndexService | None,
+    execution: bool,
+    prices: PriceSelection,
+    reference: Callable[..., Reference],
+) -> tuple[Reference, DailyUnderlyingIndexEvidence]:
     """Called only after the full Daily request and core construction succeeded."""
     index_code = UNDERLYING[product_code]
     context = CalendarSpreadRequest(product_code, trade_date, trade_date)
@@ -186,7 +232,7 @@ def prepare_daily_index(
                 return (
                     validate_calendar(raw, context, exchange="SSE")
                     if calendar
-                    else validate_index_export(raw, cast(IndexDailyRange, request))
+                    else validate_index_export(raw, cast(IndexDailyRange, request), (trade_date,))
                 )
             except (PublicInputError, AttributeError, TypeError) as exc:
                 raise _ReferenceFailure("malformed_export", "input_contract_error") from exc
@@ -228,15 +274,15 @@ def prepare_daily_index(
         calendar = obtain("sse_calendar")
         if calendar.records[0].is_open == 0:
             return (
-                DailyUnderlyingIndexReference(
+                reference(
                     index_code, trade_date, None, "not_applicable", "non_trading_day", None
                 ),
                 DailyUnderlyingIndexEvidence(tuple(attempts)),
             )
         index = obtain("index")
         return (
-            DailyUnderlyingIndexReference(
-                index_code, trade_date, index.records[0].close, "available", None, None
+            reference(
+                index_code, trade_date, prices.index(index.records[0]), "available", None, None
             ),
             DailyUnderlyingIndexEvidence(tuple(attempts)),
         )
@@ -251,7 +297,7 @@ def prepare_daily_index(
     except OperationError as exc:
         code, category, cause = "operation_unavailable", "upstream_unavailable", exc
     return (
-        DailyUnderlyingIndexReference(
+        reference(
             index_code,
             trade_date,
             None,

@@ -15,7 +15,7 @@
 
 | Frontend slice | 状态与用途 | Canonical authority entry |
 | --- | --- | --- |
-| Futures Calendar Spread | WP6 已实现；显式查询指定产品、日期的六组跨期价差 | [Daily Presentation](src/features/futures_calendar_spread/ARCHITECTURE.md) |
+| Futures Calendar Spread | 已实现单日对比与静态快照，在线真实合约历史图表及日期联动待实现 | [Daily Presentation](src/features/futures_calendar_spread/ARCHITECTURE.md) |
 
 Both pages are delivered Online and through the [static Demo integration](demo/CALENDAR_SPREAD.md).
 Cache, real-data and deployed-Gateway readiness are verified independently.

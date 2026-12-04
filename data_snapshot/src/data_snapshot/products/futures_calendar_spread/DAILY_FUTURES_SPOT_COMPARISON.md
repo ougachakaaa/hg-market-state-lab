@@ -12,7 +12,7 @@ again, acquire another quote, align to another date or substitute a continuous c
 Only M0, M1, Q1, Q2 are compared, in that order. CFFEX closed days have no comparisons;
 SSE closure independently makes the index reference not applicable.
 
-For each selected real contract, F is its same-day Close, S is underlying_index.close,
+In the original Close result, F is the selected contract’s same-day Close, S is underlying_index.close,
 and D is (actual delist_date - query trade_date).days. D must be nonnegative.
 Prices must be built-in int/float (not bool), finite binary64 and strictly positive.
 
@@ -50,3 +50,7 @@ a safe code and associated exception internally, never raw exception text in HTT
 
 [Query Results](QUERY_RESULTS.md) owns immutable carriers; HTTP projects them without
 calculating or reclassifying. Frontend and exports never calculate financial values.
+
+## Price-aware comparison
+
+Apply these formulas and states to the selected Futures and Index prices under the [field binding](APPLICATION.md#price-aware-reads). Price-aware exclusions use `nonpositive_price`. DTE zero retains the signed spread and null annualizations.

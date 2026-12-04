@@ -1,5 +1,12 @@
 import { protectedRequest } from '../../../shared/http/protectedRequest'
-import { matchesResponse, validateResult, type Query, type Result, type ErrorResult } from './validateResult'
+import { matchesPriceResponse, validatePriceResult, type PriceQuery, type PriceResult, type ErrorResult } from './validateResult'
+import {
+  matchesHistoryMetadata, matchesHistoryResponse, validateHistory, validateHistoryMetadata,
+  type History, type HistoryMetadata, type HistoryRequest,
+} from './validateHistory'
+
+const gateway = '/api/data/futures-calendar-spread'
+
 export class QueryError extends Error {
   readonly kind: string
   readonly param: string | null
@@ -12,15 +19,19 @@ const errors: Record<number, string[]> = {
   422: ['slot_resolution_error', 'calculation_failure', 'statistical_failure'],
   502: ['input_contract_error'], 503: ['upstream_unavailable', 'transport_busy'], 500: ['internal_error'],
 }
-export async function loadQuery(query: Query, signal: AbortSignal): Promise<Result> {
+async function read(
+  url: string, signal: AbortSignal, matches: typeof matchesPriceResponse,
+  init: RequestInit = { method: 'GET' },
+): Promise<unknown> {
   let response: Response
-  try { response = await protectedRequest('/api/data/futures-calendar-spread/query', signal, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(query) }) }
+  try { response = await protectedRequest(url, signal, init) }
   catch (e) { if (signal.aborted || (e instanceof DOMException && e.name === 'AbortError')) throw e; throw new QueryError('network') }
   if (response.status === 401) throw new DOMException('Authentication required', 'AbortError')
+  if (response.status === 504) throw new QueryError('gateway_timeout')
   let body: unknown
   try { body = await response.json() } catch { throw new QueryError('invalid_response') }
   if (signal.aborted) throw new DOMException('Cancelled', 'AbortError')
-  if (!matchesResponse(response.status, body)) throw new QueryError('invalid_response')
+  if (!matches(response.status, body)) throw new QueryError('invalid_response')
   if (response.status !== 200) {
     const error = (body as ErrorResult).error
     if (!errors[response.status]?.includes(error.kind)) throw new QueryError('invalid_response')
@@ -33,9 +44,25 @@ export async function loadQuery(query: Query, signal: AbortSignal): Promise<Resu
     if (reason != null && !allowed[error.kind]?.includes(reason)) throw new QueryError('invalid_response')
     throw new QueryError(error.kind, error.param ?? null, reason ?? null)
   }
-  try {
-    const result = validateResult(body, query)
-    if (!Object.hasOwn(result, 'underlying_index') || !Object.hasOwn(result, 'futures_spot_comparisons')) throw new Error('Missing online Daily fields')
-    return result
-  } catch { throw new QueryError('invalid_response') }
+  return body
+}
+
+export async function loadHistory(request: HistoryRequest, signal: AbortSignal): Promise<History> {
+  const body = await read(gateway + '/history/query', signal, matchesHistoryResponse, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request),
+  })
+  try { return validateHistory(body, request.product_code, request.price_basis, request) }
+  catch { throw new QueryError('invalid_response') }
+}
+
+export async function loadHistoryMetadata(signal: AbortSignal): Promise<HistoryMetadata> {
+  const body = await read(gateway + '/history/metadata', signal, matchesHistoryMetadata)
+  try { return validateHistoryMetadata(body) }
+  catch { throw new QueryError('invalid_response') }
+}
+
+export async function loadQuery(query: PriceQuery, signal: AbortSignal): Promise<PriceResult> {
+  const body = await read(gateway + '/daily?' + new URLSearchParams(query), signal, matchesPriceResponse)
+  try { return validatePriceResult(body, query) }
+  catch { throw new QueryError('invalid_response') }
 }

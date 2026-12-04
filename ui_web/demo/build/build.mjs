@@ -86,7 +86,7 @@ export async function readSnapshotBundles(snapshot) {
   const manifest = JSON.parse(await readFile(resolve(snapshot, 'manifest.json'), 'utf8'))
   return Promise.all(manifest.bundles.map(async entry => JSON.parse(await readFile(resolve(snapshot, entry.path), 'utf8'))))
 }
-async function compileDemo(snapshot, artifact) {
+export async function compileDemo(snapshot, artifact) {
   const bundles = await readSnapshotBundles(snapshot)
   const modules = new Map(bundles.map(bundle => ['virtual:demo-bundle/' + bundle.bundle_id, bundle]))
   await build({ configFile: resolve(web, 'demo/build/vite.config.ts'),

@@ -56,6 +56,12 @@ boundary and `ui_web` consumes the published HTTP/OpenAPI contract.
 
 DataLake 不拥有 Snapshot Product semantics、Preparation、analysis-ready computation、Research、Modeling、HTTP 或 UI。`data_snapshot` 继续拥有 Product-specific source scope、Capture orchestration、Preparation、analysis-ready result 及产品已声明的 persisted Raw Artifact；新增 DataLake 不转移这些所有权。DataSet 对外发布 public Application Service，consumer 通过 semantic request/result/view 消费，不直接访问 SQLite、Repository 或 Source adapter，也不通过 CLI 或反向解析 JSON export 获取 Python semantic result。稳定方向为 consumer → DataSet public Application Service → internal Source adapter / Repository；`lab` 的 delivery contract 见其 authority。Research V2 消费已发布的 [DataLake Dataset 公共契约](data_lake/DATASETS.md)。
 
+#### DataLake 消费端默认准备策略
+
+所有模块新建或调整通过 DataLake 获取数据的业务工作流时，除非任务或 owning contract 明确要求只读、仅用缓存或其他准备策略，默认由消费端应用入口在读取前调用所需 Dataset 的公开 `ensure`。按实际业务请求确定 Scope 与 Window，遵循各 Dataset 的前置依赖契约，复用已成功缓存的 units。准备后通过公开 `export` 获取已验证的事实，以最终 Export 为依据判断覆盖，并按业务契约处理缺口和失败。
+
+明确的只读接口与覆盖检查继续遵循 [DataLake 公共操作契约](data_lake/APPLICATION.md#1-application-service-与公共-operation-family)。`coverage` 和 `export` 始终只读，Ensure 由有准备权限的消费端入口显式调用。
+
 ### `data_snapshot`
 
 从外部市场数据 Source 捕捉事实，按明确数据需求进行确定性准备，并产出 analysis-ready artifacts。

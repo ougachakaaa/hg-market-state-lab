@@ -47,7 +47,7 @@ execution permits conditional Ensure. Consume public Calendar/Index services onl
    day; records must match successful_units. A complete Export must contain exactly
    the selected index/date row. Apply the same read-only incomplete outcome or
    execution's at-most-once Ensure/validated final Export sequence.
-5. Use only the complete legal final row's close, in index points, unrounded and
+5. Use the bound price field from the complete legal final row, in index points, unrounded and
    without adding a positivity requirement to the producer's finite-value contract.
 
 Ensure only follows legal incomplete Export. A normal EnsureResult, including
@@ -101,3 +101,7 @@ EnsureResults for each reached dependency, plus safe dependency/operation/reason
 exception association on failure. Unreached dependencies have no attempt; invalid
 objects are never labeled validated evidence. Final Export is proof, not Ensure.complete.
 HTTP exposes only its declared safe result fields, never raw evidence or exceptions.
+
+## Price-aware index reference
+
+Apply the same independent evidence and state matrix. The price-aware available reference carries `price` from the [selected field](APPLICATION.md#price-aware-reads). All other states carry null.

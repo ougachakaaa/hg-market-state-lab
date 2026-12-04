@@ -116,6 +116,9 @@ def create_backtesting_app() -> FastAPI:
 def create_calendar_spread_daily_app() -> FastAPI:
     return create_projection({
         "/data/futures-calendar-spread", "/data/futures-calendar-spread/query",
+        "/data/futures-calendar-spread/history", "/data/futures-calendar-spread/daily",
+        "/data/futures-calendar-spread/history/query",
+        "/data/futures-calendar-spread/history/metadata",
     })
 
 

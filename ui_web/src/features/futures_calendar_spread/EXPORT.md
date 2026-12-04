@@ -1,19 +1,20 @@
 # Futures Calendar Spread Daily export
 
-DD-02 WP-02 implemented; inherits [feature authority](ARCHITECTURE.md) and
+Inherits [feature authority](ARCHITECTURE.md) and
 [Daily Data Copy / Export](../../../data-copy-export.md). This document owns only
 feature-local source, Context metadata, CSV mapping and filenames. It creates no
 HTTP schema or financial calculation.
 
 ## Source, actions and Context
 
-Use the entire current validated DailyResponse as received, or the entire validated
-Bundle.result in Demo. Preserve fields, arrays, null/zero and omitted reference fields;
-do not use Table projections or reconstruct from draft inputs. Known reference error
+Use the entire current validated DailyPriceResponse in Online or the entire validated
+DailyResponse in Bundle.result in Demo. Preserve fields, arrays, null/zero and omitted
+reference fields; do not use Table projections or reconstruct from draft inputs. Known reference error
 states still belong to a successful Result and remain exportable. Invalid/failed
 whole results, loading and stale results are not export sources.
 
-At the top of the successful result, in this order, expose 复制原始 JSON、复制上下文 JSON、
+Online places the actions after the daily tables and reading notes. Static Demo
+places them at the top of the successful result. In both surfaces expose 复制原始 JSON、复制上下文 JSON、
 导出 CSV、导出上下文 JSON. Clipboard feedback is 复制成功/复制失败; downloads report
 已开始下载/导出失败, never that a file was saved. Reuse the existing shared CSV and
 download utilities; keep feature builders pure and local, and feedback/lifecycle in
@@ -41,7 +42,7 @@ actual futures_spot_comparisons in M0/M1/Q1/Q2 order (futures_spot). Closed days
 header-only. Omitted collections never produce synthetic rows. All values retain
 raw precision, original decimal ratios, null/zero distinction and formal row outcomes.
 
-The fixed 35-column order is:
+The fixed 35-column Close order is:
 
 ```text
 case,definition_version,product_code,trade_date,day_status,day_reason,comparison_type,comparison_definition_version,slot_a,slot_b,instrument_a_type,instrument_a_code,instrument_a_close,instrument_a_delist_date,instrument_b_type,instrument_b_code,instrument_b_close,instrument_b_delist_date,delta_days,remaining_days,expiry_stage,signed_spread,annualized_point_spread,annualized_spread_ratio,outcome,reason,failure_category,underlying_index_present,underlying_index_code,underlying_index_trade_date,underlying_index_close,underlying_index_availability,underlying_index_reason_code,underlying_index_failure_category,futures_spot_comparisons_present
@@ -63,9 +64,19 @@ futures_spot_comparisons_present using Object.hasOwn; omission is distinct from 
 empty provided collection. Keep BOM, CRLF, escaping, formula protection and literal
 null/numeric zero under the shared CSV contract. No financial recomputation.
 
-Filenames remain futures-calendar-spread_{product_code}_{trade_date}.csv and
+Close filenames remain futures-calendar-spread_{product_code}_{trade_date}.csv and
 futures-calendar-spread_{product_code}_{trade_date}_context.json. Context is UTF-8
 without BOM and retains complete response dates, states, omission and new results.
 Reading notes distinguish near-minus-far/between-contract annualization from
 futures-minus-index/remaining-life annualization; missing collections add the exact
 historical-omission explanation. The existing four export actions are unchanged.
+
+## Online price-aware export
+
+Online uses the entire validated DailyPriceResponse for Raw and Context.
+Context response identity includes price_basis, futures_price_field and index_price_field.
+Insert those three CSV columns in that order after trade_date. Online uses
+instrument_a_price, instrument_b_price and underlying_index_price columns and appends price_basis after the date in export filenames. Use actual field
+labels in Tooltip, table and notes, including Futures Settle / Index Close and the
+High/Low timing limitation. Legacy DailyResponse and the Static Bundle retain the
+Close export contract. Share formatters and local actions.

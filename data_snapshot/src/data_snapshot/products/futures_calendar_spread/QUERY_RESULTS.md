@@ -61,3 +61,7 @@ and safe calculation failure association, remain caller-retained internal eviden
 Open/closed item counts are four/zero, independent of existing six-pair accounting.
 Daily source disclosure now distinguishes reference consumption by these independent
 comparisons from its exclusion from calendar-spread and historical calculations.
+
+## Price-aware Daily result
+
+The new read-only result echoes product, date, operation and basis. It supplies the two price field identities, ordered day and accounting, selected Futures prices keyed by contract, index reference with `price` and the spot outcomes tied to that reference. Retain source evidence within the Product. Original Daily Results retain the Close carriers.

@@ -17,8 +17,22 @@ from .schemas import DailyErrorResponse, ErrorBody, ErrorKind, Param, ReasonCode
 MAX_BODY_BYTES = 16 * 1024
 MAX_RESPONSE_BYTES = 32 * 1024 * 1024
 _CAPACITY = BoundedSemaphore(2)
-PATHS = frozenset({"/data/futures-calendar-spread", "/data/futures-calendar-spread/query"})
+HISTORY_PATH = "/data/futures-calendar-spread/history"
+HISTORY_EXECUTION_PATH = HISTORY_PATH + "/query"
+HISTORY_METADATA_PATH = HISTORY_PATH + "/metadata"
+PRICE_DAILY_PATH = "/data/futures-calendar-spread/daily"
+PATHS = frozenset({
+    "/data/futures-calendar-spread", "/data/futures-calendar-spread/query",
+    HISTORY_PATH, HISTORY_EXECUTION_PATH, HISTORY_METADATA_PATH, PRICE_DAILY_PATH,
+})
 PARAMS = frozenset({"product_code", "trade_date"})
+HISTORY_PARAMS = frozenset({"product_code", "price_basis", "start_date", "end_date"})
+ROUTE_PARAMS = {
+    HISTORY_PATH: HISTORY_PARAMS,
+    HISTORY_EXECUTION_PATH: HISTORY_PARAMS,
+    HISTORY_METADATA_PATH: frozenset(),
+    PRICE_DAILY_PATH: PARAMS | {"price_basis"},
+}
 ERRORS: dict[str, tuple[int, str]] = {
     "invalid_request": (400, "Invalid Calendar Spread request."),
     "incomplete_inputs": (409, "Required market data is incomplete."),
@@ -95,21 +109,24 @@ def error_response(
     )
 
 
-def validation_response(error: ValidationError | RequestValidationError) -> JSONResponse:
+def validation_response(
+    error: ValidationError | RequestValidationError, *, path: str,
+) -> JSONResponse:
     from typing import cast
 
+    accepted = ROUTE_PARAMS.get(path, PARAMS)
     param = next(
-        (part for e in error.errors() for part in e["loc"] if part in PARAMS),
+        (part for e in error.errors() for part in e["loc"] if part in accepted),
         None,
     )
     return error_response("invalid_request", cast(Param | None, param))
 
 
-def unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+def unique_keys(pairs: list[tuple[str, Any]], params: frozenset[str]) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for name, value in pairs:
         if name in result:
-            raise TransportError("invalid_request", name if name in PARAMS else None)  # type: ignore[arg-type]
+            raise TransportError("invalid_request", name if name in params else None)  # type: ignore[arg-type]
         result[name] = value
     return result
 
@@ -117,6 +134,7 @@ def unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 class CalendarSpreadRoute(APIRoute):
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
         original = super().get_route_handler()
+        query_params = ROUTE_PARAMS.get(self.path, PARAMS)
 
         async def bounded(request: Request) -> Response:
             try:
@@ -124,7 +142,7 @@ class CalendarSpreadRoute(APIRoute):
                     raise TransportError("invalid_request")
                 if request.method == "GET":
                     for name in request.query_params:
-                        if name not in {"product_code", "trade_date"}:
+                        if name not in query_params:
                             raise TransportError("invalid_request")
                         if len(request.query_params.getlist(name)) != 1:
                             raise TransportError("invalid_request", name)  # type: ignore[arg-type]
@@ -152,7 +170,7 @@ class CalendarSpreadRoute(APIRoute):
                     # keys before FastAPI can discard them.
                     json.loads(
                         bytes(data).decode("utf-8"),
-                        object_pairs_hook=unique_keys,
+                        object_pairs_hook=lambda pairs: unique_keys(pairs, query_params),
                         parse_constant=lambda _: (_ for _ in ()).throw(
                             TransportError("invalid_request")
                         ),
@@ -161,7 +179,7 @@ class CalendarSpreadRoute(APIRoute):
             except TransportError as error:
                 return error_response(error.kind, error.param)
             except (RequestValidationError, ValidationError) as error:
-                return validation_response(error)
+                return validation_response(error, path=self.path)
             except (ValueError, UnicodeError, RecursionError):
                 return error_response("invalid_request")
             except Exception:

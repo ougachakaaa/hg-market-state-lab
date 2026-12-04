@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import { validateResult } from '../api/validateResult'
 import { serializeJson } from '../../../shared/clipboard/text'
 import { contextJson, csvHeader, exportFilename, resultCsv } from './export'
+import { priceDaily } from '../testing/priceDaily'
 import daily from '../testing/daily.json'
 import closed from '../testing/closed.json'
 import empty from '../testing/empty.json'
@@ -78,4 +79,23 @@ it('exports ten actual comparisons with separate instruments, definitions and de
   expect(JSON.parse(contextJson(r)).data).toEqual(r)
   expect(JSON.parse(serializeJson(r))).toEqual(r)
   expect(JSON.parse(contextJson(validateResult(daily))).metadata.reading_notes).toContain('历史数据包未提供期现比较结果')
+})
+
+it('exports price-aware identity and general price columns with complete raw facts', () => {
+  const result = priceDaily('settle')
+  const context = JSON.parse(contextJson(result))
+  expect(context.data).toEqual(result)
+  expect(context.metadata.response_identity).toMatchObject({
+    operation: 'query_daily_spreads_by_price', price_basis: 'settle', futures_price_field: 'settle', index_price_field: 'close',
+  })
+  const csv = resultCsv(result)
+  const [header, ...rows] = csv.trimEnd().split('\r\n')
+  expect(header).toBe('\uFEFF' + expectedHeader.replace('trade_date,day_status', 'trade_date,price_basis,futures_price_field,index_price_field,day_status').replaceAll('_close', '_price'))
+  expect(rows).toHaveLength(10)
+  expect(rows.every(row => row.includes(',settle,settle,close,'))).toBe(true)
+  expect(rows[0]).toContain(',0,')
+  expect(rows[0]).toContain(',null,')
+  expect(exportFilename(result)).toBe('futures-calendar-spread_IM_2024-10-18_settle.csv')
+  expect(exportFilename(result, true)).toBe('futures-calendar-spread_IM_2024-10-18_settle_context.json')
+  expect(JSON.parse(contextJson(priceDaily('high'))).metadata.reading_notes.join(' ')).toContain('不能用于确定日内基差极值')
 })
