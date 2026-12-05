@@ -7,7 +7,10 @@ import contract from '../api/optionTradeReturn.openapi.json'
 import OptionTradeReturnPage from '../page/OptionTradeReturnPage'
 import { ResearchResults } from '../page/ResearchResults'
 import { useOptionTradeResearch } from '../page/useOptionTradeResearch'
-import { addGroup, initialDraft, newCondition, removeGroup, researchRequest, shanghaiDate } from './researchDraft'
+import {
+  addGroup, changeDirection, changeTarget, fullHistory, initialDraft, newCondition, newGroup,
+  quickConfiguration, removeGroup, researchRequest, shanghaiDate,
+} from './researchDraft'
 
 const chart = vi.hoisted(() => ({ render: vi.fn() }))
 vi.mock('react-plotly.js', () => ({ default: (props: unknown) => {
@@ -46,10 +49,11 @@ const metadata: ResearchMetadata = {
 }
 
 const today = '2026-12-05'
+const singleGroupDraft = () => ({ ...initialDraft(metadata, today), groups: [newGroup(metadata)] })
 
 describe('Option Trade Return draft adaptation', () => {
   it('adds, duplicates with unique identity and deep copies, and enforces group limits', () => {
-    const draft = initialDraft(metadata)
+    const draft = singleGroupDraft()
     const first = draft.groups[0]
     expect(removeGroup(draft, first.group_id)).toBe(draft)
     const added = addGroup(draft, metadata)
@@ -64,7 +68,7 @@ describe('Option Trade Return draft adaptation', () => {
   })
 
   it('submits ordered groups, conditions, exact percentage conversion and optional pairing', () => {
-    const first = initialDraft(metadata)
+    const first = singleGroupDraft()
     const draft = addGroup(first, metadata, first.groups[0])
     const [a, b] = draft.groups
     draft.left = a.group_id
@@ -85,7 +89,7 @@ describe('Option Trade Return draft adaptation', () => {
   })
 
   it('rejects invalid ranges, unsupported price positions, and dates outside the Shanghai window', () => {
-    const draft = initialDraft(metadata)
+    const draft = singleGroupDraft()
     const group = draft.groups[0]
     expect(() => researchRequest({ ...draft, observation_end_date: '2028-01-01' }, metadata, today)).toThrow('上海当前日')
     expect(researchRequest({ ...draft, entry_start_date: '2022-07-22' }, metadata, today).entry_start_date).toBe('2022-07-22')
@@ -101,6 +105,28 @@ describe('Option Trade Return draft adaptation', () => {
     group.active_exit_price = 'OPEN'
     expect(() => researchRequest(draft, metadata, today)).toThrow('价格函数不可用')
     expect(shanghaiDate(new Date('2026-12-04T16:00:00Z'))).toBe(today)
+  })
+
+  it('adapts target, direction and history while keeping preset identities stable', () => {
+    const draft = initialDraft(metadata, today)
+    const resized = changeTarget(draft, 60)
+    const putOnly = changeDirection(resized, 'PUT', 60)
+    expect(putOnly.groups).toEqual([resized.groups[1]])
+    const both = changeDirection(putOnly, 'both', 60)
+    expect(both.groups.map(group => group.group_id)).toEqual(draft.groups.map(group => group.group_id))
+    expect(quickConfiguration(both, today)).toEqual({ direction: 'both', target: 60 })
+    expect(researchRequest({ ...both, binWidthPercent: .5 }, metadata, today)).toMatchObject({
+      grouping: { dimension: 'entry_moneyness', bin_width: .005 },
+      groups: ['CALL', 'PUT'].map(side => ({
+        name: `${side} · DTE 60 Crossing`, dte_range: [1, 60],
+        entry_conditions: [{ id: 'DTE_CROSS_BELOW', parameters: { target_dte: 60 } }],
+      })),
+    })
+    expect(fullHistory({ ...both, entry_start_date: '2025-11-01' }, '2022-07-22', today)).toMatchObject({
+      entry_start_date: '2022-07-22', entry_end_date: today, observation_end_date: today, groups: both.groups,
+    })
+    expect(quickConfiguration({ ...both, observation_end_date: '2026-12-01' }, today)).toBeUndefined()
+    expect(() => initialDraft({ ...metadata, conditions: [] }, today)).toThrow('Metadata')
   })
 })
 
@@ -161,28 +187,57 @@ afterEach(() => {
   chart.render.mockClear()
 })
 
-it('loads an editable Crossing preset and explicitly submits unlimited Moneyness and grouping', async () => {
+it('explicitly submits the initial full-history Crossing draft with unlimited Moneyness and grouping', async () => {
   const run = vi.fn(async (request: ResearchRequest) => json(resultFixture(request)))
   const transport = mockTransport(run)
   try {
     render(createElement(OptionTradeReturnPage))
-    fireEvent.click(await screen.findByRole('button', { name: 'MO · DTE 30 Crossing' }))
+    const button = await screen.findByRole('button', { name: '运行研究' })
     expect(run).not.toHaveBeenCalled()
-    const first = screen.getByRole('group', { name: '研究组 1' })
-    const target = within(first).getByRole('spinbutton', { name: '目标 DTE（自然日）' })
-    fireEvent.change(target, { target: { value: '31' } })
-    fireEvent.click(screen.getByRole('button', { name: '运行研究' }))
+    expect(screen.queryByRole('group', { name: '研究组 1' })).toBeNull()
+    fireEvent.click(button)
     await screen.findByText('execution-1')
     const request = run.mock.calls[0][0]
-    expect(request.entry_start_date).toBe('2022-07-22')
+    expect(request).toMatchObject({ product_code: 'MO', entry_start_date: '2022-07-22',
+      entry_end_date: shanghaiDate(), observation_end_date: shanghaiDate() })
+    expect(request).not.toHaveProperty('comparison')
     expect(request.grouping).toEqual({ dimension: 'entry_moneyness', bin_width: .01 })
-    expect(request.groups).toMatchObject(['CALL', 'PUT'].map((call_put, index) => ({
+    expect(request.groups).toMatchObject(['CALL', 'PUT'].map(call_put => ({
       call_put, moneyness_range: 'UNLIMITED', premium_cost_range: 'UNLIMITED',
-      dte_range: [1, 30], entry_price: 'CLOSE', exit_condition: { id: 'AT_EXPIRY' },
-      entry_conditions: [{ id: 'DTE_CROSS_BELOW', parameters: { target_dte: index ? 30 : 31 } }],
+      dte_range: [1, 30], entry_price: 'CLOSE', active_exit_price: 'CLOSE', exit_condition: { id: 'AT_EXPIRY' },
+      entry_conditions: [{ id: 'DTE_CROSS_BELOW', parameters: { target_dte: 30 } }],
     })))
     expect(request.groups[0].group_id).not.toBe(request.groups[1].group_id)
     expect(screen.getByText('暂无可分组的完成交易')).toBeTruthy()
+  } finally { transport.close() }
+})
+
+it('preserves advanced edits through collapse, submits them and resets only the draft', async () => {
+  const run = vi.fn(async (request: ResearchRequest) => json(resultFixture(request)))
+  const transport = mockTransport(run)
+  try {
+    render(createElement(OptionTradeReturnPage))
+    const button = await screen.findByRole('button', { name: '运行研究' })
+    fireEvent.change(screen.getByRole('spinbutton', { name: '目标 DTE（自然日）' }), { target: { value: '60' } })
+    const advanced = screen.getByRole('button', { name: '高级设置' })
+    fireEvent.click(advanced)
+    const first = await screen.findByRole('group', { name: '研究组 1' })
+    fireEvent.change(within(first).getByRole('textbox', { name: '研究组名称' }), { target: { value: '自定义 CALL' } })
+    fireEvent.click(advanced)
+    expect(screen.getByText('自定义配置')).toBeTruthy()
+    await waitFor(() => expect(screen.queryAllByRole('spinbutton', { name: '目标 DTE（自然日）' })).toHaveLength(0))
+    fireEvent.change(screen.getByRole('spinbutton', { name: '分组间距（百分点）' }), { target: { value: '0.5' } })
+    fireEvent.click(button)
+    await screen.findByText('execution-1')
+    expect(run.mock.calls[0][0]).toMatchObject({
+      grouping: { bin_width: .005 },
+      groups: [{ name: '自定义 CALL', dte_range: [1, 60] }, { name: 'PUT · DTE 60 Crossing', dte_range: [1, 60] }],
+    })
+    fireEvent.click(screen.getByRole('button', { name: '恢复默认' }))
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('spinbutton', { name: '目标 DTE（自然日）' })).toHaveProperty('value', '30')
+    expect(screen.getByText('execution-1')).toBeTruthy()
+    expect(screen.getByText(/当前结果仍对应上一次执行/)).toBeTruthy()
   } finally { transport.close() }
 })
 
@@ -191,13 +246,14 @@ it('shows Metadata controls, isolates group failures, and displays statistics in
   try {
     render(createElement(OptionTradeReturnPage))
     const run = await screen.findByRole('button', { name: '运行研究' })
+    fireEvent.click(screen.getByRole('button', { name: '高级设置' }))
     const first = screen.getByRole('group', { name: '研究组 1' })
     expect(within(first).getByText('Fixture expiry')).toBeTruthy()
-    expect(within(first).getAllByText('Fixture close')).toHaveLength(2)
+    expect(within(first).getByText('Fixture close')).toBeTruthy()
+    expect(within(first).queryByRole('combobox', { name: '主动退出价格函数' })).toBeNull()
     fireEvent.click(within(first).getByRole('button', { name: '添加入场条件' }))
     expect(within(first).getByText('Fixture signal description')).toBeTruthy()
-    fireEvent.click(within(first).getByRole('button', { name: '删除条件 1' }))
-    fireEvent.click(within(first).getByRole('button', { name: /复\s*制/ }))
+    fireEvent.click(within(first).getByRole('button', { name: '删除条件 2' }))
     expect((screen.getByRole('button', { name: '添加研究组' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(run)
     expect(await screen.findByText('execution-1')).toBeTruthy()
@@ -248,7 +304,7 @@ it('guards duplicate submissions, preserves the submitted snapshot on edit, and 
       { ...originalDraft.groups[0], name: 'unsubmitted' }, originalDraft.groups[1],
     ] }))
     await act(async () => respond(json(resultFixture(request))))
-    expect(result.current.execution?.snapshot.request.groups[0].name).toBe('研究组')
+    expect(result.current.execution?.snapshot.request.groups[0].name).toBe('CALL · DTE 30 Crossing')
     expect(result.current.draft?.groups[0].name).toBe('unsubmitted')
     const trace = { group_id: request.groups[0].group_id, kind: 'trades', offset: 10, limit: 10 } as const
     await act(async () => result.current.runTrace(trace))

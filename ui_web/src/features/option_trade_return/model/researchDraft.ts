@@ -37,30 +37,81 @@ export function newGroup(metadata: ResearchMetadata): GroupDraft {
   }
 }
 
-export function initialDraft(metadata: ResearchMetadata): ResearchDraft {
-  const product = metadata.products.find(item => item.product_code === 'MO' && item.settlement_readiness === 'verified')
-    ?? metadata.products.find(item => item.settlement_readiness === 'verified') ?? metadata.products[0]
+type Direction = GroupDraft['call_put']
+export type QuickDirection = Direction | 'both'
+
+const crossing = 'DTE_CROSS_BELOW'
+const expiry = 'AT_EXPIRY'
+const directions = ['CALL', 'PUT'] as const
+const presetId = (side: Direction) => `crossing-${side.toLowerCase()}`
+const presetName = (side: Direction, target: number | null) => `${side} · DTE ${target ?? '—'} Crossing`
+
+export function crossingTarget(metadata: ResearchMetadata) {
+  return metadata.conditions.find(item => item.id === crossing && item.position === 'entry')
+    ?.parameters.find(parameter => parameter.name === 'target_dte' && parameter.kind === 'integer')
+}
+
+function crossingGroup(call_put: Direction, target: number | null): GroupDraft {
   return {
-    product_code: product.product_code, entry_start_date: '2025-09-22', entry_end_date: '2025-12-12',
-    observation_end_date: '2026-01-16', groups: [newGroup(metadata)], left: '', right: '',
-    groupByMoneyness: false, binWidthPercent: 1,
+    group_id: presetId(call_put), call_put, name: presetName(call_put, target),
+    dte: [1, target], moneyness: [0, 3], moneynessUnlimited: true, premium: [0, null], unlimited: true,
+    entry: [{ id: crossing, parameters: { target_dte: target }, key: crossing }],
+    exit: { id: expiry, parameters: {} }, entry_price: 'CLOSE', active_exit_price: 'CLOSE',
   }
 }
 
-export function moCrossingPreset(draft: ResearchDraft, metadata: ResearchMetadata): ResearchDraft {
+export function initialDraft(metadata: ResearchMetadata, today = shanghaiDate()): ResearchDraft {
   const product = metadata.products.find(item => item.product_code === 'MO')
-  if (!product) return draft
-  const groups = (['CALL', 'PUT'] as const).map(call_put => ({
-    ...newGroup(metadata),
-    call_put, name: `${call_put} · DTE 30 Crossing`,
-    dte: [1, 30] as Bounds, moneynessUnlimited: true,
-    entry: [{ id: 'DTE_CROSS_BELOW', parameters: { target_dte: 30 }, key: crypto.randomUUID() }],
-    entry_price: 'CLOSE' as const, exit: { id: 'AT_EXPIRY', parameters: {} },
-  }))
-  return {
-    ...draft, product_code: 'MO', entry_start_date: product.listing_date, groups,
+  if (!product || !crossingTarget(metadata) || metadata.limits.max_entry_conditions < 1) {
+    throw new Error('当前研究 Metadata 缺少 MO DTE Crossing 默认配置所需的能力。')
+  }
+  const draft: ResearchDraft = {
+    product_code: product.product_code, entry_start_date: product.listing_date, entry_end_date: today,
+    observation_end_date: today, groups: directions.map(side => crossingGroup(side, 30)),
     groupByMoneyness: true, binWidthPercent: 1, left: '', right: '',
   }
+  researchRequest(draft, metadata, today)
+  return draft
+}
+
+export function quickConfiguration(draft: ResearchDraft, today = shanghaiDate()) {
+  const firstTarget = draft.groups[0]?.entry[0]?.parameters.target_dte
+  const target = typeof firstTarget === 'number' ? firstTarget : null
+  if (!draft.groupByMoneyness || draft.left || draft.right || draft.observation_end_date !== today
+    || !draft.groups.length || draft.groups.length > 2
+    || new Set(draft.groups.map(group => group.call_put)).size !== draft.groups.length
+    || draft.groups.some(group => {
+      const condition = group.entry[0]
+      return group.group_id !== presetId(group.call_put) || group.name !== presetName(group.call_put, target)
+        || group.dte[0] !== 1 || group.dte[1] !== target
+        || group.entry.length !== 1 || condition?.id !== crossing || condition.parameters.target_dte !== target
+        || !group.moneynessUnlimited || !group.unlimited || group.exit.id !== expiry
+        || group.entry_price !== 'CLOSE' || group.active_exit_price !== 'CLOSE'
+    })) return undefined
+  const direction: QuickDirection = draft.groups.length === 2 ? 'both' : draft.groups[0].call_put
+  return { target, direction }
+}
+
+export function changeTarget(draft: ResearchDraft, target: number | null): ResearchDraft {
+  return {
+    ...draft,
+    groups: draft.groups.map(group => ({
+      ...group, name: presetName(group.call_put, target), dte: [1, target],
+      entry: group.entry.map(condition => ({ ...condition, parameters: { ...condition.parameters, target_dte: target } })),
+    })),
+  }
+}
+
+export function changeDirection(draft: ResearchDraft, direction: QuickDirection, target: number | null): ResearchDraft {
+  return {
+    ...draft,
+    groups: (direction === 'both' ? directions : [direction]).map(side =>
+      draft.groups.find(group => group.call_put === side) ?? crossingGroup(side, target)),
+  }
+}
+
+export function fullHistory(draft: ResearchDraft, listingDate: string, today = shanghaiDate()): ResearchDraft {
+  return { ...draft, entry_start_date: listingDate, entry_end_date: today, observation_end_date: today }
 }
 
 export function addGroup(draft: ResearchDraft, metadata: ResearchMetadata, source?: GroupDraft): ResearchDraft {

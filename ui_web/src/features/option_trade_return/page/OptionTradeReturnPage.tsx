@@ -26,7 +26,8 @@ export default function OptionTradeReturnPage() {
       : !metadata || !draft ? <Spin aria-label="读取研究配置" /> : <>
         <ResearchEditor draft={draft} metadata={metadata} update={state.setDraft} />
         <Flex align="center" gap="middle" wrap>
-          <Button type="primary" loading={pending?.mode === 'research'} disabled={!!pending} onClick={state.run}>运行研究</Button>
+          <Button type="primary" aria-label="运行研究" loading={pending?.mode === 'research'}
+            disabled={!!pending} onClick={state.run}>运行研究</Button>
           {execution && draft !== execution.snapshot.draft && <Typography.Text type="secondary">
             编辑配置已变更，当前结果仍对应上一次执行。
           </Typography.Text>}
