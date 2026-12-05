@@ -1,7 +1,7 @@
 import acceptance from './fixtureV2.json'
 import type { ViewV2 } from './contractV2'
 
-/** Verbatim fixed WP1 fixture; variants never modify this object. */
+/** Fixed synthetic acceptance fixture; variants never modify this object. */
 export const fixtureV2 = acceptance as ViewV2
 export function extendedFixtureV2(): ViewV2 {
   const view = structuredClone(fixtureV2)

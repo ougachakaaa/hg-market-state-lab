@@ -4,7 +4,6 @@ set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 repo_root="$(cd -- "${script_dir}/../.." && pwd -P)"
-snapshot_dir="${repo_root}/data_snapshot"
 frontend_dir="${repo_root}/ui_web"
 
 missing_tools=()
@@ -47,15 +46,11 @@ for required_file in "${required_files[@]}"; do
 done
 
 local_env="${repo_root}/.env"
-legacy_env="${snapshot_dir}/.env"
 if [[ ! -e "${local_env}" ]]; then
     cp -- "${repo_root}/.env.example" "${local_env}"
     printf 'Created .env from .env.example.\n'
 else
     printf 'Using existing repository-root .env.\n'
-fi
-if [[ -e "${legacy_env}" ]]; then
-    printf 'warning: data_snapshot/.env is no longer read; move its contents to root .env and remove the legacy file.\n' >&2
 fi
 
 printf 'Installing repository Python dependencies into .venv...\n'

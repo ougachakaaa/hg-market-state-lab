@@ -73,7 +73,7 @@ if needed. `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` optionally selects an executabl
 `LD_LIBRARY_PATH` can supply user-local runtime libraries when system installation
 is unavailable. Screenshots and `acceptance.json` (including failures) default to
 `.build/tests/visualization-browser/`, outside Git; override with
-`WP1_BROWSER_EVIDENCE_DIR`.
+`VISUALIZATION_BROWSER_EVIDENCE_DIR`.
 
 `ChartView` accepts optional `minPlotHeight` (default 320 CSS pixels) for the V2
 plot frame, independently of missing/event disclosure height. This is frontend

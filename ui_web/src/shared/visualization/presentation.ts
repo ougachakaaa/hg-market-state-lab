@@ -1,4 +1,4 @@
-import type { DateMark, Detail, VisualizationView } from './contractV2'
+import type { DateMark, Detail } from './contractV2'
 import { unitKind } from '../format/unit'
 
 /** Frontend date-axis presentation modes; see ui_web/DATE_AXIS_PRESENTATION.md. */
@@ -38,17 +38,4 @@ export function plotlyAxisFormat(unit: string): { tickformat?: string; hoverform
     case 'decimal': return { tickformat: '.2f', hoverformat: '.2f' }
     default: return {}
   }
-}
-
-/** Bind ordered display labels to exact category identities, without parsing them. */
-export function categoryLabelOptions(view: VisualizationView, labels: readonly string[]): RenderOptions {
-  if (view.version !== 1) return {}
-  const categoryLabels: NonNullable<RenderOptions['categoryLabels']> = {}
-  for (const axis of view.axes.filter(a => a.coordinate.kind === 'category')) {
-    const categories = [...new Set(view.layers.filter(b => b[`${axis.orientation}_axis`] === axis.id)
-      .flatMap(b => b.layer.data.map(m => String(m[axis.orientation as keyof typeof m]))))]
-    if (categories.length !== labels.length) throw new Error('Category/display-label count mismatch')
-    categoryLabels[axis.id] = new Map(categories.map((category, i) => [category, labels[i]]))
-  }
-  return { categoryLabels }
 }

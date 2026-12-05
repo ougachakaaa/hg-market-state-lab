@@ -1,16 +1,17 @@
-import authority from '../../../VISUALIZATION_V2.md?raw'
 import { describe, expect, it } from 'vitest'
 import { validateChartView, validateLayer } from './contract'
 import { validateLineV2, validateViewV2, validateVisualizationView, validateVisualizationLayer } from './contractV2'
 import type { ViewV2 } from './contractV2'
 import { fixtures } from './fixtures'
+import fixtureJson from './fixtureV2.json?raw'
 import { extendedFixtureV2, fixtureV2 } from './fixturesV2'
 
 const copy = () => structuredClone(fixtureV2)
 describe('V2 strict contract', () => {
-  it.each(['\n', '\r\n'])('keeps the acceptance fixture identical to authority with %j newlines', newline => {
-    const document = authority.replace(/\r?\n/g, newline)
-    expect(fixtureV2).toEqual(JSON.parse(document.split(/```json\r?\n/)[1].split(/\r?\n```/)[0]))
+  it.each(['\n', '\r\n'])('validates the canonical acceptance fixture with %j newlines', newline => {
+    const parsed: unknown = JSON.parse(fixtureJson.replace(/\r?\n/g, newline))
+    validateViewV2(parsed)
+    expect(parsed).toEqual(fixtureV2)
   })
   it('accepts supplied order, empty/all-null content and independent ID namespaces without mutation', () => {
     const v = extendedFixtureV2(); const before = structuredClone(v)

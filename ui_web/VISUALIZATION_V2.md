@@ -111,7 +111,7 @@ no acquisition, numerical recomputation, aggregation, smoothing or mutation.
 
 ## Verification
 
-The [fixed fixture](src/shared/visualization/fixturesV2.ts) and its
+The [fixed JSON fixture](src/shared/visualization/fixtureV2.json) and its
 [validation](src/shared/visualization/contractV2.test.ts),
 [projection](src/shared/visualization/figureV2.test.ts) and
 [renderer](src/shared/visualization/ChartView.test.tsx) tests cover the semantic

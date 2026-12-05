@@ -3,14 +3,23 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import react from '@vitejs/plugin-react'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
-const output = resolve(process.env.WP1_BROWSER_EVIDENCE_DIR || resolve(root, '.build/tests/visualization-browser'))
+const output = resolve(process.env.VISUALIZATION_BROWSER_EVIDENCE_DIR || resolve(root, '.build/tests/visualization-browser'))
 await mkdir(output, { recursive: true })
 const evidence = { status: 'RUNNING', checks: [], errors: [] }
-const server = await createServer({ root, server: { host: '127.0.0.1', port: 0, open: false, proxy: {} } })
+const server = await createServer({
+  configFile: false,
+  root,
+  envDir: false,
+  cacheDir: resolve(output, 'vite-cache'),
+  plugins: [react()],
+  optimizeDeps: { entries: ['tests/visualization/visualization-harness.html'] },
+  server: { host: '127.0.0.1', port: 0, open: false },
+})
 let browser; let page
 function passed(message) { evidence.checks.push(message); console.log(`PASS: ${message}`) }
 try {

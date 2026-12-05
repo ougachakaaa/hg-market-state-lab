@@ -10,11 +10,12 @@ importing any UI code. No schema in Python, OpenAPI, or TypeScript is a competin
 
 ## Version navigation
 
-The V1 Layer and View contracts below remain unchanged. The independently defined
-[V2 date-series extension](VISUALIZATION_V2.md) owns exact date-line, point-detail,
-event, segmentation, missing-value and interaction shapes for future implementation.
-Version support is explicit; V2 does not authorize extra fields/nulls in V1, imply
-current renderer support, or extend a producer's publication/HTTP admission.
+The V1 Layer and View contracts below define a standalone generic capability.
+The [shared renderer guide](src/shared/visualization/README.md) lists the V1 shapes
+supported for rendering. The [V2 date-series contract](VISUALIZATION_V2.md)
+defines the date-line, point-detail, event, segmentation, missing-value and
+interaction shapes used by Backtesting. Each version has its own validation
+rules. Owning delivery contracts explicitly define which version they admit.
 
 ## Layer data contract V1
 

@@ -57,7 +57,7 @@ Application entry、认证交互与 gate、feature discovery/navigation 与 comp
 原始 wire 值、Raw/CSV/Context 内容或 feature 的 missing/单位语义。
 
 跨语言 domain-neutral Layer / View / Template contract 由 [Visualization authority](VISUALIZATION.md) 拥有；它不建立新的顶层模块或要求 producer 依赖 UI。
-该稳定入口按版本导航到 [V2 date-series contract](VISUALIZATION_V2.md)；V1 与现有 online consumer 的契约不因新版本设计而改变。
+该入口定义独立的 V1 通用契约，并导航到 Backtesting 使用的 [V2 date-series contract](VISUALIZATION_V2.md)。各 delivery contract 定义自身准入的版本。
 
 日期型研究图表（存在权威交易日 domain、以日期为 X 轴）的 `Trading Days` / `Calendar Days` 展示规范、domain ownership、多图联动与交互不变量由 [Date-axis presentation authority](DATE_AXIS_PRESENTATION.md) 拥有；它是 presentation policy，不覆盖 Visualization 的 generic 契约。
 

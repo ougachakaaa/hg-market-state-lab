@@ -6,7 +6,6 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-$snapshotDir = Join-Path $repoRoot 'data_snapshot'
 $frontendDir = Join-Path $repoRoot 'ui_web'
 $runtimeDir = Join-Path $repoRoot 'ui_http/data/one-click'
 $installPython = $Dependencies -ne 'frontend'
@@ -213,15 +212,11 @@ foreach ($path in $required) {
 }
 
 $localEnv = Join-Path $repoRoot '.env'
-$legacyEnv = Join-Path $snapshotDir '.env'
 if (-not (Test-Path -LiteralPath $localEnv)) {
     Copy-Item -LiteralPath (Join-Path $repoRoot '.env.example') -Destination $localEnv
     Write-Host 'Created .env from .env.example.'
 } else {
     Write-Host 'Using existing repository-root .env.'
-}
-if (Test-Path -LiteralPath $legacyEnv) {
-    Write-Warning 'data_snapshot/.env is no longer read; move its contents to root .env and remove the legacy file.'
 }
 
 Push-Location $repoRoot
