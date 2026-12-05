@@ -8,6 +8,8 @@
 
 Use the [canonical module paths](ARCHITECTURE.md#canonical-module-identities). The `lab` executable runs from the repository Python environment. Backtesting Run storage is documented in the [online storage authority](market_backtesting/cases/futures_roll_long/ONLINE_STORAGE.md).
 
+按 [Current Workspace First / Environment Parity](AGENTS.md#current-workspace-first--environment-parity)，从当前仓库根目录使用本平台的启动器和根 Python 环境。在原环境诊断并验证问题。复现时记录当前平台、repository root、branch 和 HEAD，避免把其他 checkout 的依赖或数据当作当前运行证据。
+
 ## Repository configuration
 
 The current shared local development login is recorded only in the Git-ignored root
@@ -43,9 +45,9 @@ Copy-Item .env.example .env
 # 需要行情获取或启用认证时，填入相应配置
 ```
 
-## Codex managed worktree 环境
+## 当前平台 Bootstrap 与 Codex managed worktree
 
-Codex 使用仓库内的 Local Environment 创建 managed worktree 时，会自动运行：
+Linux/WSL 从当前仓库根目录运行 Bash bootstrap。仓库的 [Codex Local Environment](.codex/environments/environment.toml) 也以此作为默认 managed worktree 初始化入口：
 
 ```bash
 bash .codex/scripts/setup.sh
@@ -59,7 +61,7 @@ Windows native 手工初始化从仓库根目录运行：
 .\.codex\scripts\setup.ps1
 ```
 
-PowerShell 脚本使用 Python 3.13、Poetry、Node 与 npm 达到相同终态。Codex Local Environment 仍调用上面的 Bash 脚本；WSL 使用 Bash 入口。两个脚本只负责 bootstrap，正式操作均使用 `lab`。
+PowerShell 脚本使用 Python 3.13、Poetry、Node 与 npm 达到相同终态。Codex Local Environment 的 Windows Native override 调用同一个 PowerShell 入口。两个脚本只负责 bootstrap，正式操作均使用 `lab`。
 
 每个 worktree 分别使用自己的根 `.venv` 与 `ui_web/node_modules`，不与其他 worktree 共享依赖目录。所有 repository Python packages 与 Python tools 共用该根 `.venv`；module directory 不拥有独立 Poetry environment 或 `.venv`。Codex managed worktree 会按根目录 `.worktreeinclude` 复制 source checkout 中已忽略的根 `.env`；如果 source checkout 没有该文件，setup 从根 `.env.example` 复制一份空模板，不会生成或猜测 secret。
 
@@ -215,6 +217,8 @@ Follow the [persistence authority](data_lake/PERSISTENCE.md) when DataLake repor
 1. Stop the backend and any tasks using the affected Dataset. Wait for its connections to close and verify its identity and resolved absolute cache path. The default is `data_lake/datasets/<dataset-id>/data/<dataset-id>.sqlite3`.
 2. Move only that database and any matching SQLite sidecars (`-journal`, `-wal`, `-shm`) together to a separate location outside the repository for diagnosis. Keep the source bytes and leave other stores and files in place.
 3. Run an explicit `ensure` with the original semantic request, or resubmit the operation that explicitly performs it. If Calendar was rebuilt, restore the required dates before running dependent market operations. Use `coverage` or `export` to inspect the rebuilt cache. These read-only operations and preflight do not rebuild it.
+
+Use the current worktree's Dataset path and root Python environment throughout. For a historical cache, record its generation and per-product successful unit ranges from read-only metadata if available. Rebuild the needed windows against the published service, and report which prior coverage remains available on demand. Verify a real window with `ensure → coverage → export`, then repeat `ensure` to confirm completed units are reused. Internal SQLite generation and the public Export schema version are independent.
 
 ## Verification policy
 

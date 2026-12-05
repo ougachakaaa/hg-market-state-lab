@@ -25,6 +25,15 @@ module taxonomy; continue into business authority only when an approved Task nee
 
 `_temp_docs/` 不属于 repository authority，不参与上述导航链。除非任务明确指定其中某个文件，否则不得读取、引用或把其内容当作项目事实；需要固化的内容必须先与当前 authority reconciliation，再写入正式 authority。
 
+## Current Workspace First / Environment Parity
+
+- Windows Native 与 WSL/Linux 是平等的一等开发和运行环境。默认任务范围是当前实际工作仓库，包含其源码、运行环境、依赖、配置、DataLake、缓存和运行产物。
+- 当前仓库遇到运行问题时，依据现行 Authority 在同一仓库准备数据、安装依赖、修复环境或重建兼容缓存。另一份仓库、worktree 或操作系统的可用性不能成为切换执行环境或替代当前环境验收的依据。未经用户明确要求，不修改其他环境的代码、配置、缓存或运行状态。
+- 各环境遵循相同的业务语义、公开接口、数据契约、版本兼容规则和验收标准。允许平台专用命令或实现。禁止将其他环境的绝对路径、用户目录、解释器或缓存位置作为运行时默认依赖。
+- 默认在当前环境按 scoped verification policy 验证。环境平等不要求普通改动执行双平台全量回归。当前环境若受不可解决的外部依赖、平台能力或权限限制，报告具体阻塞和未验证范围。
+
+当前平台的启动及缓存恢复操作见 [DEVELOPMENT.md](DEVELOPMENT.md)。
+
 ## Static Demo release routing
 
 用户要求发布静态 Demo、指定来源分支更新 Demo 或更新 Demo 作品集时，进入

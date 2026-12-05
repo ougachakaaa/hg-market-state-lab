@@ -3,3 +3,6 @@ name = "hg-market-state-lab"
 
 [setup]
 script = "bash .codex/scripts/setup.sh"
+
+[setup.win32]
+script = '& .\.codex\scripts\setup.ps1'
