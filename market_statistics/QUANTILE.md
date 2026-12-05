@@ -1,7 +1,7 @@
 # Quantile method authority
 
 Inherit the [public contract](CONTRACT.md) for samples, validation, errors and results.
-This file owns Quantile only (STAT-05).
+This file owns Quantile only.
 Status: implemented by STAT-IMP-01; numerical semantics unchanged.
 
 ## Spec and estimator

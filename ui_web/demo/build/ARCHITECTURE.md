@@ -6,7 +6,7 @@ current Bundle membership and capture bindings are declared in the Registry and 
 
 ## Explicit HTTP collection
 
-DDB-03 exposes `poetry run python ui_web/demo/build/collect.py --all --base-url
+The Collector exposes `poetry run python ui_web/demo/build/collect.py --all --base-url
 http://127.0.0.1:8011` and mutually exclusive, repeatable `--only <bundle_id>`. Username can be
 provided with `--username`; password is entered with getpass. Poll interval, Run deadline
 and HTTP request timeout default to 2, 1800 and 60 seconds and accept finite positive
@@ -14,7 +14,7 @@ CLI overrides. Origin comes exclusively from lab_config Auth settings. Requests 
 sequential, with no automatic redirects or retries.
 
 The internal Node bridge retains strictly parsed HTTP payloads and assembles canonical
-Bundle bytes using DDB-02 JSON tooling. Python receives navigation metadata and response
+Bundle bytes using the canonical Bundle JSON tooling. Python receives navigation metadata and response
 references, never serializes financial payloads. Complete generated HTTP envelopes are
 validated before extraction. Candidate admission always invokes the independent demo:check.
 
@@ -23,8 +23,8 @@ releases ownership; forced termination requires explicit stale-lock recovery.
 `pending.json` names one same-root candidate and its exact replacement hashes. Candidate
 bytes and journal are flushed before pending publication. Recovery verifies the complete
 candidate with Preflight, then repeats selected replacements and replaces Manifest last.
-Only explicit Collector invocations recover transactions. DDB-04 must coordinate with this
-lock and reject pending.json before loading inputs, as specified below. Corrupt pending
+Only explicit Collector invocations recover transactions. The build coordinates with this
+lock and rejects pending.json before loading inputs, as specified below. Corrupt pending
 resources fail closed.
 
 The Python Collector runs from repository root in the sole Poetry environment.
@@ -80,11 +80,9 @@ No startup-time data deletion is introduced.
 
 ## Build admission
 
-DDB-02 implements the standalone offline `demo:check` command and `demo:registry`
-export described in the [Bundle interface](../BUNDLES.md#offline-admission-interface).
-It validates a quiescent local dataset without Collector or serving dependencies.
-DDB-03 implements Collector locking, pending-transaction recovery and candidate staging.
-DDB-04 implements coordinated snapshot admission and Vite integration. The default
+The standalone offline `demo:check` command and `demo:registry`
+export are described in the [Bundle interface](../BUNDLES.md#offline-admission-interface).
+Admission validates a quiescent local dataset without Collector or serving dependencies. The default
 build admits the current five-Bundle dataset and fails closed on missing/corrupt input.
 
 ### Node Build coordination constraint
@@ -103,7 +101,7 @@ file only after confirming no process holds it. A file at the new lock path fail
 Build holds a separate `.build/demo-output.lock/` for its entire invocation to serialize
 output replacement. The same explicit stale-lock procedure applies. After acquiring it,
 Build removes prior formal output. Under the dataset lock it rejects pending.json, copies
-all dataset files to private staging and independently runs DDB-02 Preflight there.
+all dataset files to private staging and independently runs Bundle Preflight there.
 Only after admission fixes the snapshot does it release the dataset lock. Vite takes
 all business Result Bundles from that snapshot and validates the shared repository
 [Strategy Research Map definition](../../../docs/strategy-research/MAP_CONTRACT.md)
@@ -132,7 +130,7 @@ Filesystem enumeration never defines output order. Runtime dependency inventorie
 normalize paths and sort them lexically before serialization. These rules do not change Bundle bytes,
 Manifest identity, release admission or the requirement to validate all Bundles.
 
-Both source and private snapshot run independent DDB-02 Preflight. Source admission
+Both source and private snapshot run independent Bundle Preflight. Source admission
 preserves path/reparse protections across copying. Admission verifies Registry, Manifest,
 complete membership, deterministic exact bytes, SHA-256, envelopes, Presets and feature
 Result contracts.
@@ -191,8 +189,7 @@ Local build and GitHub Actions use the same entry, data and standards. Static pr
 the emitted directory. UI-only work can build existing valid data. Release requires local
 build/preview acceptance before commit, then independent Actions admission and artifact
 verification. Deploy consumes verified artifact bytes and never regenerates business data.
-Artifact integrity, publication permission and source disclosure remain applicable release
-requirements. DDB-05 owns their integration with existing deploy tooling.
+Artifact integrity and source disclosure remain release requirements under the [release contract](../release/ARCHITECTURE.md).
 
 Release specializes this build contract through [deployment authority](../../deploy/ARCHITECTURE.md).
 The root personal-study policy supersedes former authorization gates.

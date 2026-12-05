@@ -4,7 +4,6 @@
 
 [Structure](STRUCTURE.md) owns canonical placement. Current Demo tasks enter
 [Demo authority](demo/ARCHITECTURE.md), then its Bundle/build contracts as needed.
-Completed structural migrations and their verification remain in Git history.
 
 ## 适用范围
 

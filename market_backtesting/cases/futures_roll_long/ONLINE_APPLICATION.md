@@ -8,8 +8,8 @@ transaction, integrity, portable path and initialization requirements.
 
 This contract owns the case-specific online request, read-only readiness assessment,
 run lifecycle, runtime result store, owner boundary and read semantics for the
-[case](ARCHITECTURE.md). HTTP transport belongs to `ui_http` (WP6); browser interaction
-belongs to `ui_web` (WP7). This document does not define the HTTP DTO/OpenAPI or the Web
+[case](ARCHITECTURE.md). HTTP transport belongs to `ui_http`; browser interaction
+belongs to `ui_web`. This document does not define the HTTP DTO/OpenAPI or the Web
 layout, and does not own Policy, Core, Performance, Inputs or Result semantics.
 
 ## Scope and non-goals
@@ -36,7 +36,7 @@ strategy_profile  = expiry_to_M1_v1 | expiry_to_Q1_v1
 There is no product, date, profile, benchmark, multiplier or roll-rule default. The
 client cannot select a different case, benchmark, multiplier, roll rule, fee model or
 strategy parameter. The case is bound by the application; only the four client
-parameters above are accepted under the WP6 wire contract.
+parameters above are accepted under the published HTTP contract.
 
 Pure request validation delegates to the [case request contract](ARCHITECTURE.md#request-and-identity)
 before run creation or upstream I/O. It applies the canonical product/profile,
@@ -151,11 +151,11 @@ application meaning.
 
 | Stage | Meaning |
 | --- | --- |
-| `request` | WP3 pure request validation |
-| `export`, `ensure`, `prepare` | Actual WP3 public input operation |
-| `replay` | Actual WP3 replay operation, including Policy, Transition and Accounting |
-| `analysis` | Actual WP3 Analyzer operation |
-| `result_validation` | WP4 result construction and validation |
+| `request` | Pure request validation |
+| `export`, `ensure`, `prepare` | Actual public input operation |
+| `replay` | Actual replay operation, including Policy, Transition and Accounting |
+| `analysis` | Actual Analyzer operation |
+| `result_validation` | Result construction and validation |
 | `result_publication` | Bounded serialization and atomic publication |
 | `execution` | Thread startup, recovery or unknown failure |
 
@@ -222,7 +222,7 @@ No partial or orphaned result may appear completed.
 
 ## HTTP and Web ownership
 
-`ui_http` (WP6) owns the HTTP product contract: strict JSON parsing and transport
+`ui_http` owns the HTTP product contract: strict JSON parsing and transport
 limits, DTO projection, status/error mapping, OpenAPI publication, authentication
 integration and no-store behavior. It consumes only this application's published
 operations:
@@ -234,18 +234,17 @@ read run status
 read validated result
 ```
 
-Exact paths, operation IDs, DTO field names, HTTP statuses and OpenAPI components are
-WP6 deliverables and are not claimed by this authority gate. The HTTP DTO must remain a
+Exact paths, operation IDs, DTO field names, HTTP statuses and OpenAPI components belong to the
+[HTTP contract](../../../ui_http/products/backtesting/http-contract.md). The HTTP DTO must remain a
 faithful projection of the owning result; it must not compute PnL, returns, benchmark,
 drawdown, trades, coverage or limitations. There is no list/cancel/delete/retry
 operation in v1.
 
-`ui_web` (WP7) owns the `/backtesting` page interaction and presentation:
+`ui_web` owns the `/backtesting` page interaction and presentation:
 Ant Design controls, request/preflight presentation, submit/poll, producer-owned V2
 charts, trades/rolls table, evidence/limitations and busy/failed/interrupted/error
 states, plus the feature's generated OpenAPI/TypeScript contract freshness loop. The
-page must not fabricate results, controls or readiness. WP7 replaced the previously
-planned page with the real workflow. Current interaction belongs to the
+page must not fabricate results, controls or readiness. Current interaction belongs to the
 [Web feature](../../../ui_web/src/features/backtesting/ARCHITECTURE.md); manual
 integrated verification commands belong to [Evidence](EVIDENCE.md#explicit-integrated-verification).
 
@@ -268,22 +267,19 @@ Explicitly deferred or out of scope for W2 v1:
 - multi-process execution, distributed locking, workers and durable recovery beyond
   startup interruption;
 - a separate online evidence/replay endpoint (the result carries the evidence summary;
-  the full package/replay belongs to WP4);
+  the full package/replay belongs to [Evidence](EVIDENCE.md));
 - Workbench Run integration;
 - production deployment, public ingress, trusted-proxy client IP handling, Nginx/Docker
   packaging, SLA claims.
 
-These are not implied by a successful WP5/WP6/WP7 run. WP8 records the actual integrated
-acceptance and any NOT RUN platform/deployment boundaries.
-
-## WP5 public Python facade
+## Public Python facade
 
 The case package exports `create_futures_roll_online_application`,
 `FuturesRollOnlineApplication`, `OnlineRunStatus`, `OnlineFailure` and
 `FuturesRollOnlineError`. Operations are `preflight(request, owner_scope)`,
 `submit(request, owner_scope)`, `get_status(run_id, owner_scope)` and
 `get_result(run_id, owner_scope)`. Status/failure carriers are frozen; result is the
-existing BacktestResult. Preflight delegates to WP3 independently of store availability.
+existing BacktestResult. Preflight delegates to case input preparation independently of store availability.
 Every operation requires a nonempty string owner. Public operation errors classify as
 `invalid_request`, `run_busy`, `read_busy`, `run_not_found`, `result_not_ready`,
 `unavailable` or `corrupt`; messages contain only that fixed classification.

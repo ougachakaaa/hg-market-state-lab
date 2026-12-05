@@ -6,12 +6,10 @@ not a competing contract. The [Task catalog](../README.md) is the Workbench entr
 
 ## Status
 
-Task version 1 authority was approved in G1; the original approval evidence is
-[DESIGN_REQUEST.md](DESIGN_REQUEST.md). G2 implements the Task-local runtime under
-[`runtime/run_monitor.py`](runtime/run_monitor.py) and deterministic tests using fake
-public services. The three Gates, three deliverable files and same-Run evidence are
-implemented. Live acceptance has **not** been performed: Task approval is not
-authorization for Tushare or Calendar access.
+Task version 1 approval is recorded in [DESIGN_REQUEST.md](DESIGN_REQUEST.md).
+The [Task-local runtime](runtime/run_monitor.py) implements the three Gates,
+three deliverable files and same-Run evidence. Deterministic tests use fake
+public services. Live acceptance remains unverified.
 
 An Agent must obtain separate, explicit user authorization that states the intended
 family/date scope and the possible external acquisition. Never manufacture that

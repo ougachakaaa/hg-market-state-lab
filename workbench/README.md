@@ -4,7 +4,7 @@ Start agents at [AGENTS.md](AGENTS.md). [Architecture](ARCHITECTURE.md) routes t
 canonical Task / Run / Gate / storage contracts. This guide supplies usage only.
 Approved Tasks enter through the [Task catalog](tasks/README.md).
 
-**Futures Basis Monitor status:** its G2 Task-local runtime and deterministic tests
+**Futures Basis Monitor status:** its Task-local runtime and deterministic tests
 are implemented; live acceptance has not been performed. Follow its
 [Task entry](tasks/equity_index_futures_basis_monitor/ARCHITECTURE.md) for the separate
 execution authorization and public Python capability path.

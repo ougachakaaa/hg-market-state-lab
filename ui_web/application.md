@@ -4,9 +4,9 @@
 
 ## Dual Runtime composition
 
-Production 与 Static Demo 共用正式 Shell、导航和 feature Presentation；application composition 分别选择 Production Online access/HTTP controllers 与 anonymous static Bundle controllers (DDB-04)。Shared Shell 的展示边界不依赖 Auth、在线 Page 或业务请求 Hook；身份/退出动作、路由和 feature content 由 composition 提供。Production Online 入口支持本机匿名和认证模式，仅该入口 mount 在线 controller。Demo 细节进入 [Demo authority](demo/ARCHITECTURE.md)，其 feature Presentation 仍由正式 feature 拥有；不得复制 Demo 业务页面。本文中的登录、请求、preflight、Run lifecycle 均描述 Production；静态 runtime 不模拟这些状态。
+Production 与 Static Demo 共用正式 Shell、导航和 feature Presentation；application composition 分别选择 Production Online access/HTTP controllers 与 anonymous static Bundle controllers。Shared Shell 的展示边界不依赖 Auth、在线 Page 或业务请求 Hook；身份/退出动作、路由和 feature content 由 composition 提供。Production Online 入口支持本机匿名和认证模式，仅该入口 mount 在线 controller。Demo 细节进入 [Demo authority](demo/ARCHITECTURE.md)，其 feature Presentation 仍由正式 feature 拥有；不得复制 Demo 业务页面。本文中的登录、请求、preflight、Run lifecycle 均描述 Production；静态 runtime 不模拟这些状态。
 
-The sole static composition lives in demo/runtime. Formal FastAPI HTTP business results require Bundle admission before static display. Controlled synthetic fixtures belong only to tests. Demo Build requires the real admitted dataset; publication integration belongs to DDB-05.
+The sole static composition lives in demo/runtime. Formal FastAPI HTTP business results require Bundle admission before static display. Controlled synthetic fixtures belong only to tests. Demo Build requires the real admitted dataset. See the [release runbook](demo/release/RUNBOOK.md) for publication.
 
 ## 1. Application Surfaces
 
@@ -16,7 +16,7 @@ Production Web application 以 canonical Graph 的首个 Strategy 为登录后�
 Strategy → Canonical Graph 中的各个 Strategy
 Daily Data → MO Option Chain / MO Premium Plane / Futures Calendar Spread（已实现）
 Research V2 → Futures Basis Study → Annualized Basis Distribution（Online）
-Backtesting → Backtesting Overview / Futures Roll Long（WP7 Web Consumer 已实现）
+Backtesting → Backtesting Overview / Futures Roll Long
 ```
 
 进入 Online Workspace 后默认进入首个策略的 `/roadmap/:strategyId`。研究 V2、日常数据、回测和策略各自拥有交互入口。导航和 URL 见 [Workspace authority](workspace.md)。
@@ -69,9 +69,9 @@ Application composition 不改变各 feature 的 backend dependencies，也不�
 
 本 authority 不规定 router library、精确 component/props、component tree、mounting strategy、CSS filename 或 state-management library；实现选择遵循 `ui-system.md` 和 [Workspace authority](workspace.md)，不得为未来 feature 引入 plugin 或 generic runtime。
 
-## 5. Application Authentication (G3 implemented)
+## 5. Application Authentication
 
-认证 HTTP、用户状态、审批、Cookie、限流与同源协议唯一归 [Authentication MVP V1](../ui_http/AUTHENTICATION.md)。本节只拥有 application 交互和 gate；G3 已实现下述交互，G4 已完成本地跨层验收。
+认证 HTTP、用户状态、审批、Cookie、限流与同源协议唯一归 [Authentication MVP V1](../ui_http/AUTHENTICATION.md)。本节只拥有 application 交互和 gate。
 
 Login / Registration 是 application-level 入口；普通登录进入默认策略的 `/roadmap/:strategyId`，直接访问已知深层页面且认证成功时保留该页面。登录状态不属于各 feature 的 local query/presentation state，不经 sibling feature 共享；shell 不因此接管产品 query、DTO 或图表语义。
 

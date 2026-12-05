@@ -32,8 +32,7 @@ registry export, keeping one machine-readable registry owner. No plugin discover
 `demo/build/presets.json` maps each `preset_id` to `{request}`. It records explicit
 formal query/body inputs. Current Backtesting requests use IM, 2026-03-01 through
 2026-09-30. M1/Q1 have independent strategy profiles. Chain and Premium use MO,
-2026-09-30 and explicit close prices. The user confirmed these selections for DDB-04-R1, replacing
-the initial DDB-02 dates. There are no implicit latest-date choices. M1/Q1 requests have their respective strategy fixed.
+2026-09-30 and explicit close prices. There are no implicit latest-date choices. M1/Q1 requests have their respective strategy fixed.
 
 `demo/bundles/manifest.json` is the only active Manifest. It is a closed object with
 `manifest_format` equal to `demo_manifest_v1` and `bundles`, an array of closed entries
@@ -63,9 +62,7 @@ navigation structure. Routes, Overview Cards and Tab Composition belong to
 [Application](../application.md) and [Presentation](../presentation-architecture.md)
 authority. Collector depends on Registry, Presets and formal HTTP contracts. UI routes,
 card definitions and navigation order are outside its inputs and Registry ownership.
-Formal Online Web has no dependency on Demo Bundles. DDB-04 integrates the latest merged
-UI Composition into Demo Runtime through feature public Presentation entries. UI branch
-integration and navigation changes are outside DDB-03 reconciliation.
+Formal Online Web has no dependency on Demo Bundles. Demo Runtime uses feature public Presentation entries.
 
 ## Admission and exact bytes
 
@@ -77,14 +74,14 @@ separators, symlinks/reparse points and any resolved target outside the active d
 
 Generation serializes strict JSON as UTF-8 without BOM, recursively sorted object keys,
 two-space indentation, LF line endings and one final LF. Array order and decoded business
-values are preserved. Nonfinite numbers are rejected. DDB-03 must preserve numeric values
+values are preserved. Nonfinite numbers are rejected. The Collector preserves numeric values
 without lossy coercion when parsing/serializing HTTP JSON, including unknown nested fields.
 Git attributes pin active Bundle/Manifest JSON checkout to LF on every platform.
 Hash covers all final Bundle bytes, including the final LF. Build hashes original bytes
 before decoding and checks canonical formatting using equivalent lossless JSON rules.
 The Manifest is serialized by the same rules and has no self-hash.
 
-DDB-02 uses Number-compatible numeric admission. Every JSON numeric token, including
+Offline admission requires Number-compatible JSON tokens. Every JSON numeric token, including
 unknown nested fields, must retain its exact decimal value after Number conversion and
 JSON serialization. Unsafe integers, overflow, underflow and rounded decimals fail
 admission. Ordinary decimal values such as 0.1 remain valid when their decimal round trip
@@ -116,7 +113,7 @@ Windows additionally uses its built-in PowerShell filesystem attributes to rejec
 reparse tags, including tags Node does not expose as symbolic links. Attribute-check
 failure rejects admission. Other platforms use lstat and resolved-path checks.
 Admission reads local bytes only. Dataset locking, transaction recovery and build staging
-remain assigned to DDB-03/DDB-04. Callers must supply a quiescent input directory for DDB-02.
+belong to the [build and collection authority](build/ARCHITECTURE.md). Callers of standalone admission must supply a quiescent input directory.
 Focused tests run with `npx vitest run --config demo/build/vitest.config.ts`.
 The tool's type check is `npx tsc -p demo/build/tsconfig.json`.
 

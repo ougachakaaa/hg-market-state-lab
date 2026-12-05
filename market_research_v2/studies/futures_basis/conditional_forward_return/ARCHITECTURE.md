@@ -62,13 +62,11 @@ futures_return  = basis_contribution + index_contribution
 
 展示口径见 [Visualization](VISUALIZATION.md)，单组研究入口见 [Online Workspace feature](../../../../ui_web/src/features/conditional_forward_return/ARCHITECTURE.md)。
 
-## 公共应用边界与交付阶段
+## 公共应用边界
 
 本 Case 的公共应用边界是同步、transport-neutral 的只读 Metadata 查询与一次执行入口：一次 Execute 接受一组完整参数并返回完整业务结果（条件组、Benchmark、增量、样本信息与同次执行追溯）。Case 独立执行，不依赖 Execution 即可完成单组研究；参数组合由 Execution 展开后逐个调用同一执行入口。
 
-- WP2 交付单组研究的计算、统计、HTTP、Web 展示与样本追溯闭环，并建立本 Case 的 HTTP / Web authority。
-- WP3 通过 [Execution](../../../execution/ARCHITECTURE.md) 交付参数组合执行、结果矩阵、参数敏感性与收益归因比较。
-- WP4 交付跨历史区间稳定性、共同样本比较、机会覆盖分析与专项验收。
+[Execution](../../../execution/ARCHITECTURE.md) 定义参数组合、结果矩阵、参数敏感性与收益归因比较的设计边界。当前入口提供单组执行。参数组合、跨历史区间稳定性、共同样本比较及机会覆盖属于待交付范围。
 
 单组执行由 [HTTP contract](../../../../ui_http/products/conditional_forward_return/http-contract.md) 与 Online Workspace 交付。
 

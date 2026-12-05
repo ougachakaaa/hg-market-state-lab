@@ -4,7 +4,7 @@
 
 ## Module identity
 
-The owning module/directory and canonical Python namespace are `data_lake`. Inherit the [repository naming rules](../ARCHITECTURE.md#naming-and-transition-authority). Internal relative topology and co-location remain unchanged.
+The owning module/directory and canonical Python namespace are `data_lake`. Inherit the [repository naming rules](../ARCHITECTURE.md#canonical-module-identities).
 
 DataLake V1 Shared Kernel, Dataset, Provider, Persistence, Public Application Service and all business invariants remain frozen. [Source Experiments](EXPERIMENTS.md) defines only an isolated experimental area and formal admission boundary; it adds no formal runtime role to the Dataset chain below.
 

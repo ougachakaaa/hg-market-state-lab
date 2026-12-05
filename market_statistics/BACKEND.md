@@ -1,4 +1,4 @@
-# Statistical numerical backend authority (STAT-04)
+# Statistical numerical backend authority
 
 This contract specializes the [module authority](ARCHITECTURE.md) and inherits the
 [public contract](CONTRACT.md). It owns numerical library selection, conformance,
@@ -24,8 +24,7 @@ For V1, the preferred backend is NumPy through supported public APIs only:
 
 Use no private NumPy internals. NumPy is an explicit root-project dependency with a
 tested range compatible with repository Python 3.13; a transitive installation is not
-the dependency declaration. STAT-01 changed neither pyproject.toml nor poetry.lock and
-created no adapter or module-local environment; STAT-IMP-01 implements the runtime.
+the dependency declaration.
 SciPy and statsmodels are potential future backends, not V1 dependencies.
 
 ## Conformance and error boundary
@@ -56,8 +55,7 @@ backend operations rather than reinterpret their failure as a successful computa
 
 ## Conformance acceptance and upgrades
 
-The following obligations are implemented by STAT-IMP-01. STAT-01 established only
-authority; current runtime evidence is linked from [README](README.md):
+See the [usage guide](README.md) for current API examples and verification entry points.
 
 | Concern | Required acceptance evidence |
 | --- | --- |
@@ -94,7 +92,7 @@ outputs, exceptions and finite-looking results after invalid numerical execution
 
 Mean uses `numpy.mean(array, dtype=numpy.float64)` with finite scalar/type/range validation under the same scoped warning/error boundary. See [Mean](MEAN.md) for intermediate overflow semantics.
 
-## Empirical percentile backend (WP3)
+## Empirical percentile backend
 
 The implemented [Empirical Percentile](EMPIRICAL_PERCENTILE.md) method uses existing
 NumPy public sort/searchsorted operations on private copies. It validates binary64

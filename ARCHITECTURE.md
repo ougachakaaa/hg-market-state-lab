@@ -8,11 +8,11 @@ The standard-library `sqlite3` provides structured local storage. Backtesting ow
 [online Run database](market_backtesting/cases/futures_roll_long/ONLINE_STORAGE.md).
 DataLake, Auth and Workbench own their respective storage, integrity and lifecycle contracts.
 
-## Naming and transition authority
+## Canonical module identities
 
 Top-level business and interaction modules belong to three families: `data_*` owns data acquisition, persistence, deterministic preparation and data products; `market_*` owns financial algorithms, research, statistical analysis, market-state modeling and strategy backtesting; `ui_*` owns CLI, HTTP and Web interaction/transport boundaries. A family grants no additional import permission and does not merge bounded modules.
 
-Owning module directories use `snake_case`; Python namespaces match their owning module where possible. This table is the canonical mapping. Names already aligned remain unchanged; `ui_web` remains an npm project without a Python namespace. Internal co-location and Product / Dataset / Provider identities remain unchanged.
+Owning module directories use `snake_case`. The table defines the canonical filesystem and Python namespaces.
 
 | Canonical directory | Python namespace |
 | --- | --- |
@@ -27,22 +27,7 @@ Owning module directories use `snake_case`; Python namespaces match their owning
 | `ui_http/` | `ui_http` |
 | `ui_web/` | Not applicable; npm project |
 
-These identities are the canonical filesystem and import paths. Historical names are not supported import surfaces. Internal co-location and public business contracts are unchanged.
-
-All local running data, including SQLite caches, Raw Artifacts and any explicitly defined Research runtime outputs, is disposable runtime state. Each module directly uses its canonical runtime paths; historical directories and their contents must not affect current execution. Directory changes require no state migration, inheritance, compatibility or preservation mechanism. Repository tooling neither copies nor deletes historical local state. Credentials and repository runtime configuration are configured afresh through the current environment or the repository-root `.env` (tracked template `.env.example`); historical tokens are not migrated and credentials never enter Git. This filesystem policy does not relax Dataset cache compatibility/integrity or Product Raw contracts.
-
-The root Python project/distribution remains `hg-market-state-lab`, with one root Poetry environment, dependency graph and worktree-local root `.venv`. Naming changes do not alter business functions, data meaning, Product identity, application services, request/result, formulas, completeness or failure semantics. `lab` remains the executable even after its owning module/package becomes `ui_cli`.
-
-Data Snapshot directly succeeds Market Snapshot as an independent bounded module; naming does not transfer its Product, Capture, Preparation, persisted Raw or shared capabilities into DataLake. DataLake V1 remains frozen. Experimental Source validation is isolated under `data_lake/experiments/`, with no stable consumer dependency; the narrow contract is [Experiments authority](data_lake/EXPERIMENTS.md).
-
-Stable dependencies continue to follow published boundaries: `ui_cli` delegates to owning modules; `ui_http` consumes owning module public application/product boundaries; `ui_web` consumes the published HTTP/OpenAPI contract. Business modules do not depend on these inbound adapters. Research V2 consumes DataLake public services and the Statistics numerical API. Snapshot consumes authorized DataLake services and Market Algorithms APIs. Statistics stays business-independent. Modeling is an independent sibling.
-
-`market_backtesting` consumes DataLake public Application Services and the public
-`market_algorithms.futures` boundary through its case. Its Core is independent.
-Market Algorithms depends only
-on the Python standard library. Its consumers use the public symbols authorized by
-their respective Authorities. `ui_http` consumes Backtesting's public application
-boundary and `ui_web` consumes the published HTTP/OpenAPI contract.
+Modules resolve local runtime state through their canonical paths. Other directories do not participate in lookup, fallback or recovery. Storage, integrity and retention rules are owned by each module under the repository [data retention policy](AGENTS.md#pre-production-publication--run-retention).
 
 ## 1. 仓库定位
 
@@ -82,7 +67,7 @@ DataLake 不拥有 Snapshot Product semantics、Preparation、analysis-ready com
 
 独立的策略回测业务模块，拥有固定 strategy definition、真实合约持仓模拟、PnL 与基准核算、回测结果/证据/可视化投影，以及 case-specific read-only readiness 与 online execution。首期包含 strategy-independent Position-Driven Core V1 与唯一 case `futures_roll_long_v1`；不建立 order-driven trading framework、plugin/registry、multi-strategy framework 或未来策略 scaffold。
 
-它的 W2 case adapter 消费 DataLake public Application Services 与 Market Algorithms 的公开 Futures Slot Resolution；Core 不依赖这两个上游模块。它不拥有市场数据获取、Slot formula、Research observation/report/statistics、generic Visualization schema、HTTP DTO、Auth 或 UI。当前交付状态与剩余工作由模块 Roadmap 拥有。模块边界、case 语义与导航从 [market_backtesting/ARCHITECTURE.md](market_backtesting/ARCHITECTURE.md) 进入。
+它的 W2 case adapter 消费 DataLake public Application Services 与 Market Algorithms 的公开 Futures Slot Resolution；Core 不依赖这两个上游模块。它不拥有市场数据获取、Slot formula、Research observation/report/statistics、generic Visualization schema、HTTP DTO、Auth 或 UI。模块边界、case 语义与导航从 [market_backtesting/ARCHITECTURE.md](market_backtesting/ARCHITECTURE.md) 进入。
 
 ### `market_algorithms`
 
@@ -246,8 +231,7 @@ ARCHITECTURE.md（本文件）
     │      ├─ INPUTS.md
     │      ├─ RESULT.md
     │      ├─ EVIDENCE.md
-    │      ├─ ONLINE_APPLICATION.md
-    │      └─ ROADMAP.md
+    │      └─ ONLINE_APPLICATION.md
     ├─ market_algorithms/ARCHITECTURE.md
     │      ↓
     │  co-located futures algorithm contracts
@@ -271,7 +255,7 @@ ARCHITECTURE.md（本文件）
            └─ ui_web/contracts.md
 ```
 
-CLI 语义从本文档进入 `ui_cli/ARCHITECTURE.md`；Python dependency resolution 与当前本地操作进入 `DEVELOPMENT.md`；业务语义仍进入对应 owning module。`market_modeling` 当前没有下层 authority，不得从 runtime layout、Research authority 或 Backtesting authority 推导其内部设计。`market_backtesting` 的 Core 与 case/policy/performance/result/online 语义从其 module authority 进入；authority 不等于 runtime readiness，当前状态由模块 Roadmap 记录。
+CLI 语义从本文档进入 `ui_cli/ARCHITECTURE.md`；Python dependency resolution 与当前本地操作进入 `DEVELOPMENT.md`；业务语义仍进入对应 owning module。`market_modeling` 当前没有下层 authority，不得从 runtime layout、Research authority 或 Backtesting authority 推导其内部设计。`market_backtesting` 的 Core 与 case/policy/performance/result/online 语义从其 module authority 进入。
 
 上层只提供选择下一份文档所需的上下文，不复制下层语义。新增或删除单个产品通常只更新模块 catalog，不改变本文档。
 

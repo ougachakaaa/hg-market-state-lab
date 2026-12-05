@@ -86,21 +86,19 @@ cache contents, credentials or temporary paths.
 
 ## Explicit integrated verification
 
-These commands are manual only. From repository root, use an absolute external
-artifact directory and an explicitly configured Source:
+These commands are manual only and cover both IM profiles over 2024-01-01 through
+2026-10-30 against CSI 1000 Buy & Hold. From repository root, use an absolute
+external artifact directory and an explicitly configured Source:
 
 ```bash
-poetry run python market_backtesting/tests/wp8_real_acceptance.py --root /tmp/w2-wp8-real-im --mode python
-poetry run python market_backtesting/tests/wp8_real_acceptance.py --root /tmp/w2-wp8-real-im --mode reproduce
-# Then from ui_web, with ports 8011/5173 free:
-node scripts/wp8_real_acceptance.mjs /tmp/w2-wp8-real-im
+poetry run python market_backtesting/tests/wp8_real_acceptance.py --root /tmp/w2-real-im --mode python
+poetry run python market_backtesting/tests/wp8_real_acceptance.py --root /tmp/w2-real-im --mode reproduce
 ```
 
-Only PASS exits zero; FAIL=1, PARTIAL=2 and NOT RUN=3. Missing evidence and an
-unexecuted Windows Chrome gate are nonzero. Reproduction requires a PASS Python
-acceptance with the same input identity and never performs Source acquisition.
-The integrated harness isolates storage and removes its private Auth/Run runtime;
-results, evidence, coverage and screenshots remain outside Git. Windows automation
-failure cannot be substituted with Linux headless acceptance. Current output names
-are `python-acceptance.json`, `offline-reproduction.json`, `http-acceptance.json`
-and `windows-acceptance.json`, with per-profile Result/Evidence/SSE-calendar files.
+Only PASS exits zero. FAIL exits 1, PARTIAL exits 2 and NOT RUN exits 3.
+Offline reproduction requires a PASS Python acceptance with the same input identity
+and performs no Source acquisition. The Python harness writes
+`python-acceptance.json` and `offline-reproduction.json` and per-profile
+Result/Evidence/SSE-calendar files outside Git. Python and offline reproduction
+do not cover authenticated HTTP/Web or Windows Chrome. Platform verification
+remains separately scoped under [Online storage](ONLINE_STORAGE.md#platform-verification-boundary).

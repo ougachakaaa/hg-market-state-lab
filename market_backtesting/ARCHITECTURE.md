@@ -4,8 +4,7 @@
 
 The case-owned [online storage contract](cases/futures_roll_long/ONLINE_STORAGE.md)
 defines current SQLite persistence and its platform/trust limits. The online application
-exclusively uses the case-owned SQLite adapter; the POSIX store is retired.
-This grants no Research store reuse and changes no public application or HTTP contract.
+uses only the case-owned SQLite adapter, independent of Research storage.
 
 `market_backtesting` is the repository business module for deterministic strategy
 backtesting over authorized market facts. It is a sibling analytical module, not a
@@ -14,9 +13,7 @@ authority owns module identity, ownership boundaries, dependency direction, case
 navigation. Strategy, accounting, input, result and online semantics are divided between Core and concrete case through the navigation below.
 
 The module separates strategy-independent Core from the W2 case adapter and analysis.
-Current implementation readiness and remaining delivery gates belong to the
-[roadmap](cases/futures_roll_long/ROADMAP.md); current authority/consumer mapping
-belongs to [reconciliation](cases/futures_roll_long/RECONCILIATION.md).
+See the [case authority](cases/futures_roll_long/ARCHITECTURE.md#current-delivery-scope-and-limitations) for current scope and limitations.
 
 ## Purpose
 
@@ -106,8 +103,6 @@ framework from it.
 | BacktestResult, evidence, limitations and Visualization projection | [Result](cases/futures_roll_long/RESULT.md) |
 | Portable evidence package, encoding and pure offline reproduction | [Evidence](cases/futures_roll_long/EVIDENCE.md) |
 | Online request, run lifecycle, storage, concurrency and delivery ownership | [Online application](cases/futures_roll_long/ONLINE_APPLICATION.md) |
-| Delivery status, remaining work packages and acceptance | [Roadmap](cases/futures_roll_long/ROADMAP.md) |
-| Current authority/consumer inventory | [Reconciliation](cases/futures_roll_long/RECONCILIATION.md) |
 
 Core has no dependency on the case or another business module. The package root
 does not eagerly import the case.
@@ -123,11 +118,5 @@ W2 owns real-contract selection, expiry-driven rolls and terminal closure throug
 boundary. Input failures cannot become successful partial results. HTTP/Web consume
 producer-owned results without financial recomputation. Online execution state remains
 independent of Research and Workbench identities.
-
-## Status and verification
-
-The [roadmap](cases/futures_roll_long/ROADMAP.md) is the sole current delivery/status
-entry. Synthetic Core checks, full research capability and end-to-end W2 completion
-are separate acceptance gates. Passing tests alone do not resolve a contradiction with accepted authority.
 
 Agent execution policy is in [AGENTS.md](AGENTS.md).

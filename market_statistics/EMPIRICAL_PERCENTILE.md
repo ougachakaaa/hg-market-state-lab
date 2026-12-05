@@ -1,6 +1,6 @@
 # Empirical Percentile method authority
 
-Status: implemented in Calendar Spread WP3 through the public `market_statistics`
+Available through the public `market_statistics`
 facade, including standalone validation and `compute` dispatch.
 Inherits [the public contract](CONTRACT.md).
 This file owns generic percentile mathematics, ties, Spec/Result and backend

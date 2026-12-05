@@ -32,9 +32,6 @@ failure details, and the applicable resolution or trace-bin fields. Empty groups
 chart-local failures retain HTTP 200 and the complete research result. Transport
 forwards chart values and states directly from the Case.
 
-WP2-B delivers these chart additions in the HTTP DTO and regenerates the consumed
-OpenAPI and TypeScript contracts alongside the implementation.
-
 | HTTP status | Case or delivery error |
 | --- | --- |
 | 400 | `invalid_request` |

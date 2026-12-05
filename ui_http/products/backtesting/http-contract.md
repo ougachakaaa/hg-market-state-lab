@@ -88,7 +88,7 @@ Preflight remains advisory and read-only: no submit, ensure, Source initializati
 cache repair or result computation; ready=false does not block Submit.
 Status reads metadata only and never acquire either full-result reader permit.
 
-## Closed error mapping and WP5 reconciliation
+## Closed error mapping
 
 Errors use `{error:{kind,detail,param}}`; detail is fixed safe text, param is null.
 No raw exception, path, owner, credential or persistence metadata is exposed.
@@ -113,10 +113,10 @@ declares body errors; Submit declares run_busy/unavailable; reads declare not-fo
 corrupt and unavailable; Result additionally declares not-ready, size and read-busy.
 There is no framework 422.
 
-WP5 result_not_ready covers every non-COMPLETED state, including FAILED/INTERRUPTED;
+`result_not_ready` covers every non-COMPLETED state, including FAILED/INTERRUPTED;
 there is no result_unavailable category. Unknown stored schemas classify as corrupt,
-not a fabricated unsupported_version category. result_too_large preserves WP5's
-operation error; response_too_large is the HTTP envelope bound. WP5's metadata-only
+not a fabricated unsupported_version category. result_too_large preserves the producer's
+operation error; response_too_large is the HTTP envelope bound. The metadata-only
 status check classifies a tampered oversized stored result as corrupt (409), which
 HTTP preserves; HTTP does not inspect private files to reclassify it as 413.
 Producer publication rejects oversized computed results as a failed Run with
@@ -130,23 +130,20 @@ new operation errors. Unknown adapter failures map to internal_error.
 Preflight/Accepted/Status responses are at most 64 KiB. Result's complete serialized
 envelope is at most 32 MiB (33,554,432 bytes); never truncate. A nonblocking process
 HTTP reader permit covers get_result, projection, validation and serialization,
-separately from WP5's Store permit. Every exit releases it. Contention is manual
+separately from the Store permit. Every exit releases it. Contention is manual
 retry, never a server-side queue. JSON encoding is finite and incrementally bounded.
 
 The existing composition root obtains one application per process through a locked,
 once-only runtime holder; lifespan and lazy request access share it. Store failure
-does not discard an otherwise usable WP5 application: preflight remains available.
+does not discard an otherwise usable case application: preflight remains available.
 Initialization failure is isolated from sibling HTTP products. No import starts a
 worker, opens a Store or performs recovery. Only the public case facade is imported;
 HTTP does not import private Store/Codec or acquire market facts itself.
 
 Offline create_app().openapi() publishes all operations, exact DTOs, CookieSession
 security, declared statuses and no-store headers without Auth configuration,
-Tushare credentials, runtime directory or active worker. Existing products remain
-unchanged. [WP7 contract ownership](../../../ui_web/contracts.md) now assigns Backtesting's
-generated OpenAPI/TypeScript to the independent Web consumer, included in the
-complete generation/freshness loop. WP6's original acceptance checked the six
-pre-existing consumers; WP7 adds the seventh. Single-process/local-filesystem storage limitations remain producer-owned.
+Tushare credentials, runtime directory or active worker. The [Web contract authority](../../../ui_web/contracts.md) owns the generated
+OpenAPI/TypeScript and freshness loop for the Backtesting consumer. Single-process/local-filesystem storage limitations remain producer-owned.
 
 ## Cache incompatibility projection
 

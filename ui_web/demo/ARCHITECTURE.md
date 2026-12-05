@@ -1,11 +1,7 @@
 # Demo authority
 
 Specializes [module authority](../ARCHITECTURE.md) and [directory ownership](../STRUCTURE.md).
-This is the canonical Demo entry. DDB-01 encodes the design. DDB-02 supplies the static
-Registry, explicit initial Presets and executable offline Bundle admission. DDB-03 supplies
-the HTTP Collector and transaction recovery. DDB-04-R1 delivered real captures. DDB-04 implements the sole runtime and offline build.
-DDB-06 extends DDB-05 verified artifacts with release requirements and dedicated-branch
-publication. Actual releases require their own receipts and online acceptance.
+This is the canonical entry for the single static Demo.
 
 ## Purpose and ownership
 
@@ -39,8 +35,7 @@ HTTP owns transport and authentication. Business modules retain result semantics
 - Release follows local HTTP generation, validation, local build, static preview, Git commit,
   independent Actions build and verified Pages artifact deployment. UI-only work can reuse
   valid committed Bundles (SD-08).
-- Direct cutover maintains one current contract and dataset. DDB-00 retired Synthetic V1 and
-  Public/Private V2. Future contract changes update the current delivery directly (SD-09).
+- Maintain one current contract and dataset (SD-09).
   A current HTTP contract may explicitly admit historical field omission, as for the
   [DD-02 Daily reference](CALENDAR_SPREAD.md#historical-field-omission);
   this does not introduce a second dataset or weaken required-field validation.
@@ -60,7 +55,7 @@ Publication follows the root personal-study policy. Preserve source disclosure,
 disclaimers and safety checks. Release contracts live in
 [deployment authority](../deploy/ARCHITECTURE.md).
 
-## DDB-04 runtime
+## Static runtime
 
 The sole runtime lives in demo/runtime and consumes the validated private snapshot.
 Its adapters reuse feature public validators and Presentation. Identity contains Bundle

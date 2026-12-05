@@ -172,7 +172,7 @@ and transport helpers in the Daily delivery package. The full HTTP app continues
 to compose both products. Daily's standalone boundary is the Product-specific
 router and its dependencies.
 
-## WP5 transport bounds and projection
+## Transport bounds and projection
 
 All Calendar Spread routes, including the Daily Data historical GET, share a
 process-wide nonblocking capacity of two in-flight workers (across app instances). A worker holds capacity through business

@@ -22,7 +22,7 @@ An online descriptor may be shown as discoverable after its online read consumer
 | `/data` | Daily Data landing |
 | `/data/mo-option-chain` | MO Option Chain |
 | `/data/mo-premium-plane` | MO Premium Plane |
-| `/data/futures-calendar-spread` | Futures Calendar Spread (WP7: both runtimes) |
+| `/data/futures-calendar-spread` | Futures Calendar Spread (Online and Static Demo) |
 | `/research/v2` | Research overview |
 | `/research/v2/futures-basis` | Futures Basis Study |
 | `/research/v2/futures-basis/annualized-basis-distribution` | Annualized Basis Distribution Case |
@@ -30,7 +30,7 @@ An online descriptor may be shown as discoverable after its online read consumer
 | `/backtesting` | Backtesting Overview |
 | `/backtesting/futures-roll-long?run_id=<opaque>` | Futures Roll Long; query identity restores the immutable server Run |
 
-Local opens the requested Online Workspace route after mode discovery. Authenticated deployments show the login gate to anonymous visitors, including on deep links. At the root both modes open the first Strategy in Graph order. The legacy alias and unknown Strategy IDs resolve to that canonical Strategy URL. Authenticated refresh preserves known deep links. Browser back/forward and direct reload select the same surface. Unknown routes resolve to the default Strategy after the access gate opens. Logging out or a protected-request 401 unmounts all business content and isolates old requests, according to [application authentication](application.md#5-application-authentication-g3-implemented).
+Local opens the requested Online Workspace route after mode discovery. Authenticated deployments show the login gate to anonymous visitors, including on deep links. At the root both modes open the first Strategy in Graph order. The legacy alias and unknown Strategy IDs resolve to that canonical Strategy URL. Authenticated refresh preserves known deep links. Browser back/forward and direct reload select the same surface. Unknown routes resolve to the default Strategy after the access gate opens. Logging out or a protected-request 401 unmounts all business content and isolates old requests, according to [application authentication](application.md#5-application-authentication).
 
 The shell uses a collapsible sidebar for the four groups and implemented child pages, a header with breadcrumb and composition-supplied identity/actions, and a responsive content region. Local supplies 「本地模式」 and authenticated deployments supply user/logout; Demo supplies anonymous disclosure describing the actual formal HTTP capture and provenance limitations without Auth controls. Daily Data and Backtesting each have an overview destination. Area headings expand and collapse, and visible routes select the corresponding leaf. The Strategy breadcrumb shows the group and selected node title. The URL supplies the Strategy selection, and node selection belongs to the map feature. Navigation opens the containing groups, and collapsing the sidebar keeps overview and child pages accessible.
 

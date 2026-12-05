@@ -2,7 +2,7 @@
 
 This formal independent Web feature follows [presentation architecture](../../../presentation-architecture.md),
 [application](../../../application.md), [contract ownership](../../../contracts.md), and the
-[WP6 HTTP contract](../../../../ui_http/products/backtesting/http-contract.md).
+[HTTP contract](../../../../ui_http/products/backtesting/http-contract.md).
 Financial semantics belong to the [W2 case](../../../../market_backtesting/cases/futures_roll_long/ARCHITECTURE.md).
 
 ## Input and readiness
@@ -125,22 +125,17 @@ Result once. Static composition never mounts the production controller or fabric
 lifecycle, Run ID or phase, and it preserves this feature's Result/visualization semantics.
 Shared presentation remains here, not in parallel Demo pages.
 
-## V2 origin policy reconciliation
+## Static source disclosure
 
-Demo Example authority (retired; Git history) owns formal V2 real-market dates and
-packaging; authenticity and rights (retired; Git history) owns evidence and admission.
-This feature owns only their presentation. Static delivery is not a Synthetic source label
-or proof of authenticity. Preserve historical V1/test disclosures, use actual real-market
-origin for V2, and never promote regression inputs to formal Examples. Explicit test-only or admitted source disclosure may accompany the compact report
-through UI-only `sourceDisclosure`; delivery mode never infers source authenticity.
-The formal Demo uses the compact static warning and existing runtime source disclosure.
-
-## INT-1 shared runtime reconciliation
+The [Bundle contract](../../../demo/BUNDLES.md) owns capture scope, provenance
+and admission. The feature uses the supplied disclosure in the compact report
+through the UI-only `sourceDisclosure` field. Delivery mode supplies no source
+identity. Regression fixtures remain isolated from formal Demo data.
 
 Both runtimes use the same Result date-axis control and Producer daily domain.
 Production injects friendly readiness and safe Failure guidance into the shared
 Presentation; these execution regions are absent from Static composition. Static
-M1/Q1 selection remounts Result so each selected Example starts in Trading Days.
+M1/Q1 selection remounts Result so each selected result starts in Trading Days.
 
 ## Incompatible local cache presentation
 

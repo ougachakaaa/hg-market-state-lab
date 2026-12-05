@@ -1,7 +1,7 @@
 # IntervalCount method authority
 
 Inherit the [public contract](CONTRACT.md) for representation, validation and errors.
-This file owns interval boundaries, accounting and diagnostics (STAT-06).
+This file owns interval boundaries, accounting and diagnostics.
 Status: implemented by STAT-IMP-01; numerical semantics unchanged.
 
 ## Spec and partition
@@ -39,7 +39,7 @@ count x < e0 and x > ek and retain their diagnostics. Validate returned bin/edge
 closures and exact nonnegative integer counts before computing full-sample frequencies.
 No tolerance snapping, implicit edge extension, density normalization or automatic
 bin generation is allowed. Explicit parameter generation is a separate future concern
-under the [module extension boundary](ARCHITECTURE.md#extension-boundaries-stat-07-and-stat-08).
+under the [module extension boundary](ARCHITECTURE.md#extension-boundaries).
 
 ## Result and accounting
 
@@ -85,4 +85,4 @@ Do not force a displayed 100% by changing counts or discarding outside values.
 Verify the NumPy path against all partition fixtures, outside frequencies (including
 zero), unchanged sample/edges/unit, typed results and exact count conservation.
 Executable acceptance is in [IntervalCount tests](tests/test_interval_count.py) and
-[backend failure tests](tests/test_backend_failures.py). STAT-01 remains authority-only history.
+[backend failure tests](tests/test_backend_failures.py).

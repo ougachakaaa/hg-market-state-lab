@@ -4,13 +4,12 @@
 
 [Structure](STRUCTURE.md) owns canonical placement. Current Demo tasks enter
 [Demo authority](demo/ARCHITECTURE.md), then its Bundle/build contracts as needed.
-Completed structural migrations and their verification remain in Git history.
 
 本文件定义 `ui_web` 的稳定职责、数据依赖方向与 authority 路由。仓库级定位见 [../ARCHITECTURE.md](../ARCHITECTURE.md)；具体 vertical slice 的 authority 与实现共址于 `src/features/`。
 
 ## Module identity
 
-The owning directory is `ui_web/`, an independent npm project without a Python namespace. Inherit the [repository naming rules](../ARCHITECTURE.md#naming-and-transition-authority). Interaction, display behavior, generated wire contracts and co-located feature authority/implementation/tests remain unchanged.
+The owning directory is `ui_web/`, an independent npm project without a Python namespace. Inherit the [repository naming rules](../ARCHITECTURE.md#canonical-module-identities).
 
 ## 1. Purpose
 
@@ -30,7 +29,7 @@ visualization
 前端只消费 owning module 明确发布的 application/product result 与 `ui_http` HTTP contract。它不得为了绘图重新推导产品身份、contract universe、价格 fallback、业务 completeness 或金融指标。
 
 静态交付与资源封装从 [Demo authority](demo/ARCHITECTURE.md) 进入。
-The sole Demo reuses formal Presentation in an anonymous read-only static runtime. DDB-00 retired all V1/Public/Private data and entries; DDB-02 supplies Bundle admission and DDB-03 implements explicit HTTP collection. DDB-04 supplies the single runtime and offline build; DDB-04-R1 delivered real data. DDB-06 extends DDB-05 artifact verification with release requirements and dedicated-branch publication. Collection and build requirements enter [Demo build](demo/build/ARCHITECTURE.md). The current design enters [Demo authority](demo/ARCHITECTURE.md).
+The [Demo authority](demo/ARCHITECTURE.md) owns the anonymous static runtime and routes to the Bundle, offline build and release contracts.
 
 ## 3. 数据依赖方向
 

@@ -4,7 +4,7 @@
 
 ## Module identity
 
-The owning module/directory and canonical Python namespace are `ui_http`. Inherit the [repository naming rules](../ARCHITECTURE.md#naming-and-transition-authority). Endpoints, DTOs, OpenAPI wire semantics, status/error projection and owning module public contracts remain unchanged.
+The owning module/directory and canonical Python namespace are `ui_http`. Inherit the [repository naming rules](../ARCHITECTURE.md#canonical-module-identities).
 
 ## 1. Purpose
 
@@ -77,7 +77,7 @@ HTTP access 的 Auth 能力由本模块独立拥有，公开 Python service 允�
 
 Published HTTP products (including agent-facing Research)、endpoint/query、DTO projection、wire ordering、error envelope 与 status mapping 从 [HTTP product catalog](HTTP_PRODUCTS.md) 进入对应 specialized contract。
 
-Repository-wide 用户、审批、JWT Cookie、同源验证、限流、Auth HTTP contract 与 G1–G4 验收由 [Authentication MVP V1 authority](AUTHENTICATION.md) 唯一拥有；它是 access concern，不是市场 HTTP product。Application-level 登录交互归 [Web application authority](../ui_web/application.md)。
+Repository-wide 用户、审批、JWT Cookie、同源验证、限流、Auth HTTP contract 与验证边界由 [Authentication MVP V1 authority](AUTHENTICATION.md) 唯一拥有；它是 access concern，不是市场 HTTP product。Application-level 登录交互归 [Web application authority](../ui_web/application.md)。
 
 Owning module authority 仍唯一拥有 application/product semantics：
 

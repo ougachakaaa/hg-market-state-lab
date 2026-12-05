@@ -1,4 +1,4 @@
-# Arithmetic Mean (STAT-09)
+# Arithmetic Mean
 
 Specializes [public contract](CONTRACT.md); backend policy: [BACKEND.md](BACKEND.md).
 `MeanSpec()` has only method `mean`. `MeanResult` retains method `mean`, estimator

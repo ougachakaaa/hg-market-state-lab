@@ -73,7 +73,7 @@ OptionsDailyRow 合并成功时保留的合法 Instrument metadata 与 daily fac
 | open, high, low | finite float 或 None |
 | volume, amount, open_interest | finite non-negative float |
 
-V3 将四个既有 nullable price fields 的合法来源缺席范围扩展到任意合约日。Consumer 按计算所需字段处理 None，例如结算价收益可使用缺 Open 的记录，开盘价收益须要求 Open 可用，前收盘计算须显式处理 pre_close 缺席。
+V3 在任意合法合约日保留四个可空价格字段的合法来源缺席。Consumer 按计算所需字段处理 None，例如结算价收益可使用缺 Open 的记录，开盘价收益须要求 Open 可用，前收盘计算须显式处理 pre_close 缺席。
 
 只包含目标 selection/Window/固定 D 内成功 units 的完整 Records，partial coverage 合法返回已成功产品日、complete=false；不导出 failed/pending 残留，不补造 chain、价格、missing legs 或零行。无成功 Records 时空序列，已证明空 unit 仍可 success。Records 数是各成功 unit record count 之和，不要求等于 successful_units。
 
@@ -86,3 +86,7 @@ Coverage、Records 和关联成功时保留的合法 metadata/completeness basis
 Provider execution 继承 [Tushare Provider authority](../../providers/tushare/ARCHITECTURE.md)，storage lifecycle 与 compatibility 继承 [PERSISTENCE.md](../../PERSISTENCE.md)。Calendar 调用链与 Source I/O 条件由 [TRADING_DAYS.md](TRADING_DAYS.md) 拥有；其他 dependency permissions 继承 [Dataset architecture](ARCHITECTURE.md)，BatchPlanner / Source execution 见 [FACTS.md](FACTS.md)。
 
 兼容当前 persistence contract 的已有缓存，其有限数值保持可读，不改写已成功 facts；public export schema version 不授权读取 incompatible persistence generation。
+
+全历史 Export 会物化窗口内全部成功事实，大窗口可产生显著内存开销。覆盖及逐日合约全集
+校验不等同于逐字段价格对账。Source 中的合法可空价格按 [事实契约](FACTS.md)
+保留，依赖这些价格的消费者须检查字段可用性。

@@ -1,6 +1,6 @@
 # DataLake Source Experiments authority
 
-This document uniquely owns experimental Source isolation, permissions and formal admission. It inherits [DataLake architecture](ARCHITECTURE.md) and the [repository topology](../ARCHITECTURE.md#naming-and-transition-authority). It does not change V1 Kernel, Provider, Dataset, Persistence or public Application contracts.
+This document uniquely owns experimental Source isolation, permissions and formal admission. It inherits [DataLake architecture](ARCHITECTURE.md) and the [repository topology](../ARCHITECTURE.md#canonical-module-identities). It does not change V1 Kernel, Provider, Dataset, Persistence or public Application contracts.
 
 ## Purpose and filesystem ownership
 

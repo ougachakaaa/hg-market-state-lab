@@ -149,7 +149,7 @@ already validated public facts. Its `source_export_ref` is a stable W2-owned ref
 derived from the final Futures export identity (for example, dataset/view/schema,
 product, date and input fingerprint). It is not a filesystem path, credential,
 provider response or claim that a boolean authenticates completeness. The full final
-export is retained by WP3/WP4 evidence, so the reference can be audited.
+export is retained in portable evidence, so the reference can be audited.
 
 The W2 active-contract set is the set of real rows that DataLake proved complete for
 that product-day. W2 must not union metadata across dates, borrow adjacent-day
@@ -185,7 +185,7 @@ actual input identity are separate; changing a final fact or proof changes the
 fingerprint under the same request.
 
 The result's evidence section records the profile, fingerprint, exact public requests,
-coverage, source identities and definition version. WP4 owns the fuller evidence
+coverage, source identities and definition version. [Evidence](EVIDENCE.md) owns the fuller evidence
 package and replay verification; its canonical bytes must reproduce the same
 fingerprint. A fingerprint alone is not a substitute for retained inputs.
 
@@ -248,7 +248,7 @@ There is no separate initial-index-price input: the first row is the sole index
 price used for N0, and the same series supplies the benchmark.
 `FuturesRollReplay` retains this validated series and `benchmark_index_code`, derived
 from the single underlying in validated contract metadata. Neither enters Policy or
-DecisionContext. WP3's public Index adapter must map its validated CFFEX-session
+DecisionContext. The public Index adapter must map its validated CFFEX-session
 rows into this same boundary; extra SSE-only dates are filtered during preparation,
 not silently accepted by the synthetic boundary or Analyzer.
 
@@ -266,7 +266,7 @@ Replay on the first session; subsequent decisions invoke MechanicalRollPolicy us
 Replay's actual previous Portfolio. This does not perform an execution or introduce
 a second clock; Slot resolution still occurs once per entry/roll decision date.
 
-## WP3 public Python application boundary
+## Public Python application boundary
 
 The canonical facade is `market_backtesting.cases.futures_roll_long`.
 `FuturesRollRequest(product_code, start_date, end_date, strategy_profile)` is frozen,
@@ -284,7 +284,7 @@ service framework. Neither factories nor read-only operations require credential
   existing `FuturesRollInput`. It does not resolve Slots or run the strategy.
 - `service.run(request) -> FuturesRollExecution` prepares once, then calls the existing
   Replay and Analyzer once each. The frozen execution contains request, observed
-  session bounds, replay, performance and prepared inputs. This is **not** the WP4
+  session bounds, replay, performance and prepared inputs. This is **not** the complete
   `BacktestResult` or full Evidence Package; no run ID, persistence or transport is added.
 - `service.preflight(request) -> FuturesRollReadiness` uses exports only. Each dependency
   has a state, safe reason and optional public coverage. Unknown dependencies are not
@@ -313,7 +313,7 @@ fields, rejecting illegal values rather than serializing internal object state.
 
 ### Reconciled Index Calendar prerequisite
 
-Bounded real acceptance identified a necessary operational prerequisite in the
+A separate operational prerequisite applies in the
 published [Index trading-days contract](../../../data_lake/datasets/tushare_index_daily/TRADING_DAYS.md):
 Index export requires a complete exact-window **SSE** Calendar, independently of
 CFFEX. With a fresh cache, an Index export cannot report its own incomplete coverage

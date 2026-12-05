@@ -1,19 +1,12 @@
 # Repository Development
 
-## Portable storage transition status
-
-W2 Online exclusively uses SQLite. `LAB_BACKTESTING_RUN_ROOT` remains an absolute
-directory containing `runs.sqlite3`; the default remains the ignored Backtesting
-runtime directory. Old Run directories are ignored without migration or deletion.
-Native Windows and local Linux/WSL use the same single-process implementation;
-platform verification limits are recorded in [W2 storage](market_backtesting/cases/futures_roll_long/ONLINE_STORAGE.md#platform-verification-boundary).
 本文档只描述当前本地开发环境与操作方式，不是架构、CLI、产品或 HTTP 语义 authority。Repository-level Python runtime invariant 与仓库级路由见 [ARCHITECTURE.md](ARCHITECTURE.md)，canonical CLI interface 与 delegation 见 [lab authority](ui_cli/ARCHITECTURE.md)，产品语义从 [data_snapshot/CAPABILITIES.md](data_snapshot/CAPABILITIES.md) 进入，HTTP transport contract 从 [ui_http HTTP catalog](ui_http/HTTP_PRODUCTS.md) 进入。
 
 正式 console command 是 `lab`，由根 canonical Python project 安装。以下命令在 repository root 的 Poetry environment 中运行；help discovery 与完整 workflow 见 [lab usage guide](ui_cli/README.md)（usage-only，不是 authority）。
 
 ## Canonical runtime paths
 
-Canonical paths and disposable runtime state follow [repository authority](ARCHITECTURE.md#naming-and-transition-authority). Start directly with canonical paths; historical local directories can remain and do not affect execution. Configure credentials and runtime settings through the current environment or the repository-root `.env` (bootstrap can create an empty template from `.env.example`); no historical token is copied. The executable remains `lab`.
+Use the [canonical module paths](ARCHITECTURE.md#canonical-module-identities). The `lab` executable runs from the repository Python environment. Backtesting Run storage is documented in the [online storage authority](market_backtesting/cases/futures_roll_long/ONLINE_STORAGE.md).
 
 ## Repository configuration
 
@@ -50,8 +43,6 @@ Copy-Item .env.example .env
 # 需要行情获取或启用认证时，填入相应配置
 ```
 
-`data_snapshot/.env` 是退休位置，不再被读取；旧 worktree 可把 token 手工迁移到根 `.env`。
-
 ## Codex managed worktree 环境
 
 Codex 使用仓库内的 Local Environment 创建 managed worktree 时，会自动运行：
@@ -70,7 +61,7 @@ Windows native 手工初始化从仓库根目录运行：
 
 PowerShell 脚本使用 Python 3.13、Poetry、Node 与 npm 达到相同终态。Codex Local Environment 仍调用上面的 Bash 脚本；WSL 使用 Bash 入口。两个脚本只负责 bootstrap，正式操作均使用 `lab`。
 
-每个 worktree 分别使用自己的根 `.venv` 与 `ui_web/node_modules`，不与其他 worktree 共享依赖目录。所有 repository Python packages 与 Python tools 共用该根 `.venv`；module directory 不拥有独立 Poetry environment 或 `.venv`。Codex managed worktree 会按根目录 `.worktreeinclude` 复制 source checkout 中已忽略的根 `.env`；如果 source checkout 没有该文件，setup 从根 `.env.example` 复制一份空模板，不会生成或猜测 secret。若旧 worktree 只有 `data_snapshot/.env`，setup 只提示手工迁移到根 `.env`，不自动复制历史 token。
+每个 worktree 分别使用自己的根 `.venv` 与 `ui_web/node_modules`，不与其他 worktree 共享依赖目录。所有 repository Python packages 与 Python tools 共用该根 `.venv`；module directory 不拥有独立 Poetry environment 或 `.venv`。Codex managed worktree 会按根目录 `.worktreeinclude` 复制 source checkout 中已忽略的根 `.env`；如果 source checkout 没有该文件，setup 从根 `.env.example` 复制一份空模板，不会生成或猜测 secret。
 
 手工执行 `git worktree add` 不会触发 Codex Local Environment，可以在新 worktree 根目录运行对应平台的 bootstrap 命令。
 
@@ -188,9 +179,9 @@ poetry run python -c 'import secrets; print(secrets.token_urlsafe(32))'
 
 操作示例沿用 [lab usage guide](ui_cli/README.md)。Tushare 限流只在单一 Python process / credential 内共享，不能协调其他 processes、worktrees 或机器；按账号权限在 process environment 或根 `.env` 配置 `TUSHARE_CALLS_PER_MINUTE`。Provider 不自动 retry；可恢复失败或中断后由 operator 再次执行相同 ensure，已提交 success 跳过，non-success 重新尝试。缺 credential、权限或网络时先解决运行条件，不通过换源或修改成功缓存规避失败。限制与错误分类以 [Provider authority](data_lake/providers/tushare/ARCHITECTURE.md) 为准。
 
-遇到 incompatible generation 或损坏缓存时先停止使用该 Dataset 的 writers，保留原文件供诊断；coverage/export 不负责修复。确需 rebuild 时，由 operator 显式将该 Dataset 的完整 `data/` 目录移至仓库外的备份位置，再使用原 semantic request 执行 ensure，由 service 重新创建 owned cache。不要复制旧 SQLite 内容进入新库，不自动迁移、删除原缓存或重建 sibling Dataset。Calendar 与三个行情库分别拥有生命周期；重建 Calendar 后须先恢复所需日期范围，才能为行情 operations 提供完整 prerequisite。具体 compatibility / integrity 规则见 [PERSISTENCE.md](data_lake/PERSISTENCE.md)。
+Cache recovery follows the [owning Dataset rebuild procedure](#rebuild-an-incompatible-local-dataset-cache).
 
-日常 ensure 不刷新已有 success，不保证 provider-current freshness；无需通过重建缓存例行更新历史事实。运行验收使用系统临时存储并重定向内部 Composition 路径，不把 token 或 storage path 加入 public request，不对默认用户缓存做试验。历史 V1 验收记录由 Git history 保留；当前验证按受影响模块的 Agent rules 执行。
+日常 ensure 不刷新已有 success，不保证 provider-current freshness；无需通过重建缓存例行更新历史事实。运行验收使用系统临时存储并重定向内部 Composition 路径，不把 token 或 storage path 加入 public request，不对默认用户缓存做试验。当前验证按受影响模块的 Agent rules 执行。
 
 ### Research V2
 
@@ -213,14 +204,17 @@ from ordinary `npm test`; pure runtime and admission tests remain individually s
 Formal GitHub Pages releases enter the [Demo Release Runbook](ui_web/demo/release/RUNBOOK.md).
 Agent owns source review and develop/main integration; Publisher owns release push,
 deployment and acceptance. Commands and prerequisites are in the
-[release quick reference](ui_web/deploy/README.md#verified-demo-pages-release-ddb-06).
+[release quick reference](ui_web/deploy/README.md#verified-demo-pages-release).
 Local preview does not authorize publication. Existing-run verification uses
 `npm run demo:verify-release -- --run <run-id>` from `ui_web`, without rebuilding or pushing.
 
 ## Rebuild an incompatible local Dataset cache
 
-When DataLake reports `CacheIncompatibleError` (Backtesting reason `cache_incompatible`), stop the backend and any data tasks using that Dataset. Verify the owning Dataset and resolved absolute cache path under `data_lake/datasets/<dataset-id>/data/`. Remove only its `<dataset-id>.sqlite3` and any SQLite sidecars (`-journal`, `-wal`, `-shm`) after connections close. Current development caches need no backup or migration. Do not remove sibling Dataset caches, exports, source code, credentials, Auth or Run stores. Restart the backend and explicitly resubmit the request; normal ensure rebuilds missing facts using the configured Source. Read-only preflight does not rebuild. A new failure must be diagnosed independently rather than triggering repository-wide cleanup.
+Follow the [persistence authority](data_lake/PERSISTENCE.md) when DataLake reports `CacheIncompatibleError` (Backtesting reason `cache_incompatible`). For suspected corruption, preserve the files and diagnose the failure before deciding whether to rebuild.
 
+1. Stop the backend and any tasks using the affected Dataset. Wait for its connections to close and verify its identity and resolved absolute cache path. The default is `data_lake/datasets/<dataset-id>/data/<dataset-id>.sqlite3`.
+2. Move only that database and any matching SQLite sidecars (`-journal`, `-wal`, `-shm`) together to a separate location outside the repository for diagnosis. Keep the source bytes and leave other stores and files in place.
+3. Run an explicit `ensure` with the original semantic request, or resubmit the operation that explicitly performs it. If Calendar was rebuilt, restore the required dates before running dependent market operations. Use `coverage` or `export` to inspect the rebuilt cache. These read-only operations and preflight do not rebuild it.
 
 ## Verification policy
 

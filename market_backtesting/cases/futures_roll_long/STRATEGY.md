@@ -180,8 +180,7 @@ Required Policy/Core/integration coverage:
 - deterministic ordering and immutable inputs.
 
 Pure policy/replay acceptance uses synthetic fixtures without market acquisition.
-WP3 adds public-service integration and bounded real IM acceptance; current completion
-is recorded in the [roadmap](ROADMAP.md).
+The [case authority](ARCHITECTURE.md#current-delivery-scope-and-limitations) describes public-service integration and supported verification scope.
 
 ## Decision evidence and Python boundary
 

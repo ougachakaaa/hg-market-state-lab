@@ -15,13 +15,10 @@ laboratory, execution system, trading signal, recommendation, fair-value model o
 Research observation.
 
 Supported products: `IF`, `IH`, `IC`, `IM`. The same contract applies to all four.
-Real-market end-to-end acceptance (WP8) is required for `IM`; the other products must
-be semantically and synthetically verified and may receive bounded real evidence in a
-later accepted scope.
-
-The first real research compares both profiles against CSI 1000 index Buy & Hold for
-`IM`, requested window `2024-01-01` through `2026-10-30` inclusive, under the one-lot,
-ideal Close and gross assumptions below. This acceptance window is not a request default.
+The bounded real-market verification scope covers IM and both strategy profiles
+against the CSI 1000 Buy & Hold benchmark. IF/IH/IC have semantic and synthetic
+coverage; real verification for those products remains deferred. Requests always
+specify their own window.
 
 The strategy is long only, holds exactly one real futures contract, and is normalized
 by a fixed initial index-equivalent notional. It is intentionally idealized:
@@ -92,17 +89,23 @@ BacktestResult remain case concerns. Only input preparation may perform market I
 | BacktestResult, evidence, limitations, result-version and V2 projection | [Result](RESULT.md) |
 | Portable evidence package contents, encoding and pure offline reproduction | [Evidence](EVIDENCE.md) |
 | Online request, run lifecycle, ownership, store, concurrency, HTTP/Web ownership | [Online application](ONLINE_APPLICATION.md) |
-| Current delivery scope and limitations | [Roadmap](ROADMAP.md) |
-| Current authority/consumer inventory | [Reconciliation](RECONCILIATION.md) |
 | Manual integrated verification and reproducibility | [Evidence](EVIDENCE.md#explicit-integrated-verification) |
 
 The case obtains daily roles through the public Slot Resolution boundary
 authorized by [Inputs](INPUTS.md). The case's strategy owns entry, roll and exit
 decisions.
 
-## Status
+## Current delivery scope and limitations
 
-Current completion, remaining work and acceptance boundaries belong to the
-[roadmap](ROADMAP.md). Contract-to-code differences are tracked separately in the
-[current reconciliation](RECONCILIATION.md); declared authority is not implementation
-or real-market acceptance evidence.
+The case provides public DataLake input preparation, both strategy profiles,
+BacktestResult, portable evidence and offline reproduction, online SQLite execution,
+and authenticated HTTP and Web delivery. The online result exposes an evidence
+summary. [Online application](ONLINE_APPLICATION.md) owns online exclusions and
+[Online storage](ONLINE_STORAGE.md) owns platform and trust limits.
+
+Historical metadata and active-set availability at decision time are replay
+assumptions. [Inputs](INPUTS.md) owns causal price isolation and public input
+completeness. Provider freshness and correction behavior remain DataLake concerns.
+[Performance](PERFORMANCE.md#exclusions-and-forbidden-interpretations) owns
+financial exclusions. Core replay and the case performance oracles are verified
+independently. Production deployment remains unverified.

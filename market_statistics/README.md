@@ -68,7 +68,7 @@ Quantile or IntervalCount. `compute(NumericSample([1, 3], "u"), MeanSpec())` ret
 fail on intermediate overflow even when a mathematical average is finite.
 Numerical conformance and injected backend failures: `tests/test_mean.py`.
 
-## Empirical Percentile (Calendar Spread WP3)
+## Empirical Percentile
 
 [Empirical Percentile](EMPIRICAL_PERCENTILE.md) implements Midrank V1 through the
 same public `compute` entry. The result and its query rows are immutable typed DTOs.

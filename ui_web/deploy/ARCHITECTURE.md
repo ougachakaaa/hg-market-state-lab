@@ -20,7 +20,7 @@ verification independently checks the emitted dependency inventory.
 
 ## CI and publication
 
-DDB-06 publisher contract: `npm run demo:publish` selects fetched remote-main,
+The publisher (`npm run demo:publish`) selects fetched remote-main,
 never implicit HEAD. The configured default remote is github; --remote selects another
 GitHub remote explicitly. Feature/develop/main own development/integration/approval;
 release/demo-pages is only an FF deployment pointer, without release-only commits.

@@ -7,9 +7,7 @@ importing `ui_web`; frontend implementation stays under
 [presentation architecture](presentation-architecture.md). V1 shapes, validators,
 rendering semantics and delivery permissions remain unchanged.
 
-Status: the public implementation verifies
-it with fixed artificial data. No renderer, HTTP support or publication admission
-is implied by this document's existence.
+The [shared renderer guide](src/shared/visualization/README.md) describes current frontend support. Delivery admission is owned by each consumer contract.
 
 ## Exact semantic shapes
 
@@ -111,56 +109,18 @@ False disables that interaction's control/gesture. Reset changes the viewport,
 not data, legend selection, events or Details. Zoom/pan may change only viewport;
 no acquisition, numerical recomputation, aggregation, smoothing or mutation.
 
-## Fixed WP1 acceptance fixture
+## Verification
 
-The following is a complete non-market fixture. It requires neither Research nor
-a backend, publication store, credentials, calendar service or HTTP schema:
-
-```json
-{
-  "version": 2,
-  "axes": [
-    {"id": "time", "orientation": "x", "coordinate": {"kind": "date", "unit": "date"}},
-    {"id": "value", "orientation": "y", "coordinate": {"kind": "number", "unit": "count"}}
-  ],
-  "layers": [
-    {"id": "a", "label": "Series A", "x_axis": "time", "y_axis": "value",
-     "layer": {"type": "line", "version": 2,
-       "x": {"kind": "date", "unit": "date"}, "y": {"kind": "number", "unit": "count"},
-       "data": [
-         {"x": "2026-01-02", "y": 1, "segment_id": "a1", "details": [{"label": "Note", "value": "<b>literal text</b>"}]},
-         {"x": "2026-01-05", "y": 2, "segment_id": "a2", "details": []},
-         {"x": "2026-01-06", "y": null, "segment_id": "a2", "details": [{"label": "Reason", "value": "Not supplied"}]},
-         {"x": "2026-01-07", "y": 3, "segment_id": "a3", "details": []}
-       ]}},
-    {"id": "b", "label": "Series B", "x_axis": "time", "y_axis": "value",
-     "layer": {"type": "line", "version": 2,
-       "x": {"kind": "date", "unit": "date"}, "y": {"kind": "number", "unit": "count"},
-       "data": [
-         {"x": "2026-01-02", "y": 4, "segment_id": "b1", "details": []},
-         {"x": "2026-01-05", "y": 5, "segment_id": "b1", "details": []}
-       ]}}
-  ],
-  "events": [{"id": "e1", "x_axis": "time", "x": "2026-01-05", "label": "Boundary", "details": []}],
-  "layout": {"title": "Artificial date-series fixture"},
-  "presentation": {"show_legend": true, "zoom": true, "pan": true, "reset": true}
-}
-```
-
-Expect two legend entries, no connecting edges in A, one edge in B across the
-date interval, three visible finite A points, one missing-value entry and one
-event. Test ordered literal details, same-date events, an event-only date,
-different series dates, empty/all-null content, axes/units, no input mutation,
-interaction enable/disable and reset after zoom/pan. Invalid fixtures cover every
-strict shape/reference/order/version boundary, including a repeated noncontiguous
-segment ID. Existing V1 tests/fixtures must retain their behavior and reject V2
-fields on V1 marks. Distinguish pure validation/projection tests from actual
-renderer interaction verification; WP1 needs both and records their results.
-
-WP1 implementation belongs in the existing `ui_web/src/shared/visualization/`
-boundary, extending explicit version dispatch without financial or feature imports.
-No CDN/report packager, frontend feature, generated OpenAPI/TypeScript artifact or
-WP2–WP5 implementation is needed for its independent acceptance.
+The [fixed fixture](src/shared/visualization/fixturesV2.ts) and its
+[validation](src/shared/visualization/contractV2.test.ts),
+[projection](src/shared/visualization/figureV2.test.ts) and
+[renderer](src/shared/visualization/ChartView.test.tsx) tests cover the semantic
+and rendering boundaries separately. Verify strict shapes and references, segment
+continuity, finite and null points, literal ordered details, coincident and
+event-only dates, empty data, axes, interaction settings, and input immutability.
+V1 remains independently validated and rejects V2 fields on V1 marks. The
+[renderer guide](src/shared/visualization/README.md#verification-and-development-harness)
+documents the optional browser harness.
 
 ## Optional frontend date mapping
 

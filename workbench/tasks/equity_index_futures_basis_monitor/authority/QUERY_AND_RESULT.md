@@ -4,7 +4,7 @@ This document specializes [Task version 1](../task.json) and the shared
 [Task](../../../contracts/TASK.md), [Run](../../../contracts/RUN.md),
 [Gate](../../../contracts/GATE.md) and [storage](../../../contracts/STORAGE.md)
 contracts. It owns the detailed input resolution, capability selection, output,
-coverage, failure and G2 delivery contract. Market facts, contract lifecycle, slots,
+coverage, failure and delivery contract. Market facts, contract lifecycle, slots,
 basis values and annualization remain with the
 [CFFEX basis shared authority](../../../../data_snapshot/src/data_snapshot/cffex_equity_index_basis/ARCHITECTURE.md)
 and the [product read/application contract](../../../../data_snapshot/src/data_snapshot/products/cffex_equity_index_basis_history/read-contract.md).
@@ -193,7 +193,7 @@ REPORT.md
 ```
 
 The Task also preserves same-Run evidence (`resolution.json`, acquisition evidence,
-`verification.json`) as described in section 3.4. G1 produces none of these files.
+`verification.json`) as described in section 3.4.
 
 ### 3.1 `result.json`
 
@@ -535,15 +535,13 @@ BLOCKED; report both families explicitly.
   status:` / `Coverage status:` lines match `result.json`.
 
 A Gate PASS is valid only with same-Run registered evidence. The recorder hashes bytes;
-the executor remains responsible for truthfulness and criteria evaluation. No Gate
-outcome is created by G1.
+the executor remains responsible for truthfulness and criteria evaluation.
 
-## 7. G2 implementation contract and status
+## 7. Task runtime and verification
 
-G2 implements Task-local `runtime/run_monitor.py` and deterministic tests under
-the existing `workbench/tests/` layout. Live acceptance has not been performed.
-The frozen Task scope retains the G1 approval-stage status; it does not deny the
-subsequent G2 implementation or authorize live execution.
+The Task-local runtime is in `runtime/run_monitor.py`. Deterministic tests live
+under `workbench/tests/`. Live acceptance has not been performed.
+The frozen Task records its approval-time scope. Live execution requires separate authorization.
 Use the existing root Python environment; do not
 create a package, environment, server, database, CLI command or scheduler.
 
@@ -567,7 +565,7 @@ Required sequence:
 8. Read the Run back with the existing public `read` operation and verify the frozen
    Task, same-Run evidence, artifact digests and Gate outcomes.
 
-G2 tests must be deterministic and use fake public product/Calendar services; they
+Runtime tests must be deterministic and use fake public product/Calendar services; they
 must not call Tushare. Cover at least:
 
 - complete success with all families and `verified_complete` coverage;
@@ -585,17 +583,11 @@ must not call Tushare. Cover at least:
 - CSV/result/report inconsistency detection and same-Run artifact ownership;
 - no Git-visible market data and no mutation of the Task snapshot.
 
-G2 acceptance is not satisfied by a successful Python call alone. It requires the
-actual public results, exact CSV/result/report consistency, coverage classification
+Verification requires the actual public results, exact CSV/result/report consistency, coverage classification
 with evidence, and same-Run Gate outcomes. Live smoke with real Tushare data is a
-separate, explicitly authorized activity and is not part of G1.
+separate, explicitly authorized activity.
 
 ## 8. Non-goals and versioning
-
-The G1 approval stage implemented no runtime and authorized no Tushare request
-or Calendar cache write. G2 implements only the Task-local runtime described in
-section 7; actual market access still requires separate explicit user authorization.
-These stage distinctions do not modify the frozen `task.json` or existing Runs.
 
 V1 does not implement or authorize:
 

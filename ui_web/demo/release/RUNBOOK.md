@@ -6,7 +6,7 @@ This Runbook owns Agent execution, source integration and recovery. Read inherit
 [Agent rules](../../AGENTS.md), [deployment authority](../../deploy/ARCHITECTURE.md)
 and [Release Requirements](ARCHITECTURE.md). Stable publication invariants belong to
 deployment authority, content constraints belong to Release Requirements, and CLI
-usage belongs to the [release guide](../../deploy/README.md#verified-demo-pages-release-ddb-06).
+usage belongs to the [release guide](../../deploy/README.md#verified-demo-pages-release).
 Retain one Publisher, one Pages workflow, one Requirements file, one active Bundle
 dataset and the single deployment branch `release/demo-pages`.
 
@@ -24,7 +24,7 @@ no Sites platform discovery or Publisher-source inspection is required for norma
 
 Agent owns source review/integration. Publisher remains the sole publication entry and
 always selects remote main. The recovery verifier only reads an existing release.
-The [command quick reference](../../deploy/README.md#verified-demo-pages-release-ddb-06)
+The [command quick reference](../../deploy/README.md#verified-demo-pages-release)
 owns prerequisites; authority and this Runbook own safety and execution decisions.
 
 ## Intent and authorization

@@ -21,7 +21,7 @@ Demo 已实现为匿名、只读的 GitHub Pages 站点：复用正式 React Pre
 | Market Research V2 | 年化基差率分布与同次执行的样本追溯，支持 Python、HTTP 和 Online Workspace。 | [模块边界](market_research_v2/ARCHITECTURE.md) |
 | Market Algorithms | 公共金融算法，提供股指期货 Slot Resolution、Calendar Spread 和期现比较计算。 | [公共契约](market_algorithms/ARCHITECTURE.md) |
 | Statistics | 独立 Python 数值 API：Quantile、IntervalCount、Mean、EmpiricalPercentile。 | [公共 API 与示例](market_statistics/README.md)、[方法契约](market_statistics/ARCHITECTURE.md) |
-| Backtesting | Position-Driven Core 与 Futures Roll Long；M1/Q1 策略、PnL / Benchmark / Drawdown、Trades / Rolls 与 Evidence。 | [Core 与 case](market_backtesting/ARCHITECTURE.md)、[交付状态与限制](market_backtesting/cases/futures_roll_long/ROADMAP.md) |
+| Backtesting | Position-Driven Core 与 Futures Roll Long；M1/Q1 策略、PnL / Benchmark / Drawdown、Trades / Rolls 与 Evidence。 | [Core 与 case](market_backtesting/ARCHITECTURE.md)、[交付状态与限制](market_backtesting/cases/futures_roll_long/ARCHITECTURE.md#current-delivery-scope-and-limitations) |
 | Delivery | FastAPI、OpenAPI / generated TypeScript、账户审批与认证；Web 页面；独立 SQLite Backtesting Run Store；共享 Presentation 的静态只读组合。 | [HTTP 目录](ui_http/HTTP_PRODUCTS.md)、[Web 导航](ui_web/workspace.md) |
 
 能力表描述源码中已实现的范围；测试存在或历史验收通过，不代表当前环境已验证。
@@ -88,7 +88,7 @@ npm test -- src/app/routes.test.tsx
 
 普通 push/PR 的 [Scoped development checks](.github/workflows/demo-compatibility.yml) 只检查变更源码与凭证；全量回归属于手动 workflow。CI 绿灯不代表全部测试通过，也不代表已部署。
 
-正式发布由 Agent 审查指定来源、验收候选并快进 `main`，再由 `npm run demo:publish` 将准确的 remote-main SHA 推进 `release/demo-pages`，经 Actions 构建、Pages 部署和线上验收。已有部署的验收恢复使用 `npm run demo:verify-release -- --run <run-id>`，不重新发布。完整步骤见 [Release Runbook](ui_web/demo/release/RUNBOOK.md)，命令与前置要求见 [发布速查](ui_web/deploy/README.md#verified-demo-pages-release-ddb-06)。
+正式发布由 Agent 审查指定来源、验收候选并快进 `main`，再由 `npm run demo:publish` 将准确的 remote-main SHA 推进 `release/demo-pages`，经 Actions 构建、Pages 部署和线上验收。已有部署的验收恢复使用 `npm run demo:verify-release -- --run <run-id>`，不重新发布。完整步骤见 [Release Runbook](ui_web/demo/release/RUNBOOK.md)，命令与前置要求见 [发布速查](ui_web/deploy/README.md#verified-demo-pages-release)。
 
 ## 限制与许可
 

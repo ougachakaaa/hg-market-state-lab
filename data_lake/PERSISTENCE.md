@@ -6,7 +6,7 @@
 
 Dataset composition 显式提供本 Dataset 的 storage context，shared path machinery 不提供全局默认 root，也不创建目录或 SQLite。当前默认 owned filename 为 `<dataset-id>.sqlite3`，位于模块架构声明的 Dataset-local `data/`；目录仅在有权写入的 operation 需要时 materialize。缓存缺失及非法缓存的 public 行为继承 APPLICATION.md。
 
-Dataset 直接使用 canonical owned storage；其他目录中的缓存不参与路径解析、fallback 或运行前检测，也不自动移动、复制、删除、覆盖或双写。所有本地运行数据的 disposable policy 继承 [repository authority](../ARCHITECTURE.md#naming-and-transition-authority)。Canonical cache 的不兼容或损坏仍按下方 rebuild-only / integrity contract 明确失败，不伪装成 cache miss。
+Dataset 直接使用 canonical owned storage；其他目录中的缓存不参与路径解析、fallback 或运行前检测，也不自动移动、复制、删除、覆盖或双写。本地数据保留遵循 [repository policy](../AGENTS.md#pre-production-publication--run-retention)。Canonical cache 的不兼容或损坏仍按下方 rebuild-only / integrity contract 明确失败，不伪装成 cache miss。
 
 ## 2. Frozen basis invariant
 
@@ -20,7 +20,7 @@ DataLake persistence 是可重建的 reusable source-fact cache，不是需要�
 
 不做 in-place migration、automatic upgrade、fallback、dual-read、dual-write 或 migration backup / transactional upgrade；不为未来建立 migration framework。
 
-Cache rebuild 是显式 owning Dataset 操作，不由 coverage、ensure、export 或 factory 自动删除、覆盖或转换旧库。本文件锁定 ownership 与失败要求，不定义 rebuild CLI、删除流程或其他执行 mechanics。
+Cache rebuild 是显式 owning Dataset 操作，不由 coverage、ensure、export 或 factory 自动删除、覆盖或转换旧库。操作步骤见 [Dataset cache rebuild](../DEVELOPMENT.md#rebuild-an-incompatible-local-dataset-cache)。
 
 Internal persistence shape 与 public semantic contract 是正交 concern：内部不兼容要求 Dataset cache rebuild；public request/result/view、population、grain 或 completeness 改变则需按 owning authority 对 downstream 做正常 reconciliation。内部 generation 变化不自动改变 public export schema version 或 payload。
 

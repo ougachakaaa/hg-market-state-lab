@@ -7,18 +7,16 @@ statistics bounded module under the [repository architecture](../ARCHITECTURE.md
 It owns statistical sample legality, method parameters, computation contracts, typed
 results, numerical failure semantics and validation of statistical backend results.
 The current methods are Quantile, IntervalCount, Mean, EmpiricalPercentile, PopulationVariance and Gaussian KDE.
-Module identity follows STAT-01; the former authority namespace is retired without a compatibility alias.
 
 The [public numerical contract](CONTRACT.md) is the canonical owner of `NumericSample`,
-`StatisticalSpec`, `StatisticalResult`, `StatisticalFailure`, `compute` and `validate_spec`
-(STAT-02 and STAT-03). Its public API is a Python semantic boundary; it does not imply
+`StatisticalSpec`, `StatisticalResult`, `StatisticalFailure`, `compute` and `validate_spec`. Its public API is a Python semantic boundary; it does not imply
 an HTTP service or a separately deployed application. Method contracts specialize it:
-[Quantile](QUANTILE.md) (STAT-05), [IntervalCount](INTERVAL_COUNT.md) (STAT-06)
-and [Mean](MEAN.md) (STAT-09), plus
-[Empirical Percentile](EMPIRICAL_PERCENTILE.md) (Calendar Spread WP3).
+[Quantile](QUANTILE.md), [IntervalCount](INTERVAL_COUNT.md)
+and [Mean](MEAN.md), plus
+[Empirical Percentile](EMPIRICAL_PERCENTILE.md).
 [Population Variance](POPULATION_VARIANCE.md) owns the population variance and standard deviation shipped for Annualized Basis
 Distribution. [Gaussian KDE](GAUSSIAN_KDE.md) owns the implemented absolute-bandwidth density method.
-[Backend policy](BACKEND.md) owns library selection, conformance and upgrades (STAT-04);
+[Backend policy](BACKEND.md) owns library selection, conformance and upgrades;
 libraries supply numerical implementations, never public semantic authority.
 
 ## Boundaries and dependency direction
@@ -40,10 +38,10 @@ and calculation under explicitly defined method contracts.
 ## Empirical percentile extension
 
 [Empirical Percentile](EMPIRICAL_PERCENTILE.md) owns the implemented midrank numerical
-method delivered by Calendar Spread WP3. It extends the existing public facade,
+method. It extends the existing public facade,
 Spec/Result unions, standalone validation and `compute` dispatch.
 
-## Extension boundaries (STAT-07 and STAT-08)
+## Extension boundaries
 
 Automatic edge generation is a separate future concern: a consumer chooses an explicit
 strategy, Statistics may resolve boundaries, and IntervalCount receives only actual
@@ -86,4 +84,4 @@ does not claim runtime readiness.
 
 Module-boundary acceptance tests verify no market-domain imports, upstream I/O,
 reverse Research dependency, input mutation, unapproved backend defaults or runtime
-registry/framework. STAT-01 established authority only; runtime evidence belongs to STAT-IMP-01.
+registry/framework.

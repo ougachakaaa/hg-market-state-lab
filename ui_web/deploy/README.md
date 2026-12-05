@@ -55,7 +55,7 @@
 
 站点网关将 Workspace HTML 深链接回退到 `index.html`，包括 `/roadmap/*`、`/data/*`、`/backtesting/*` 和 `/research/v2/*` 及其总览入口。同源 `/api/data/*` 与 `/api/research/v2/*` 去除 `/api` 后转发至原后端，保留 Cookie、query、状态码与响应体。Daily 路径 `/data/futures-calendar-spread` 返回 SPA，其 `/api/data/futures-calendar-spread` 直接进入 HTTP 产品。部署验收应分别验证页面和 API 路由。
 
-## Verified Demo Pages release (DDB-06)
+## Verified Demo Pages release
 
 Agent 发布任务从唯一 [Release Runbook](../demo/release/RUNBOOK.md) 进入。
 

@@ -4,7 +4,7 @@
 
 ## Module identity and DataLake boundary
 
-The owning directory and canonical Python namespace are `data_snapshot`, directly succeeding Market Snapshot as an independent bounded module. Inherit the [repository naming rules](../ARCHITECTURE.md#naming-and-transition-authority). Product identity and public contracts remain unchanged.
+The owning directory and canonical Python namespace are `data_snapshot`. Inherit the [repository naming rules](../ARCHITECTURE.md#canonical-module-identities).
 
 All existing Products, Capture, Preparation, Raw Artifacts, public application contracts and shared capabilities remain here. DataLake owns reusable source facts and Dataset-owned caches. Sharing the `data_*` family does not move Snapshot semantics or Raw into DataLake, delete shared capabilities, or force replacement of Snapshot Capture. Dataset integration uses only explicitly authorized Dataset Public Application Services, never private persistence or Source adapters. [DataLake Experiments](../data_lake/EXPERIMENTS.md) cannot be stable runtime dependencies.
 

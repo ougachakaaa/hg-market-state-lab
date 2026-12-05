@@ -31,7 +31,7 @@ cannot install.
 `validateVisualizationView` / `validateVisualizationLayer` accept explicitly supported
 versions. `validateViewV2` / `validateLineV2` are V2-only. The existing
 `ChartViewContract`, `Layer`, `validateChartView` and `validateLayer` remain V1-only;
-adding the renderer does not admit V2 into Publication or HTTP consumers.
+consumer admission follows each owning delivery contract.
 
 Each Binding has one grouped legend entry and a shared color across segment traces.
 Finite singleton points are visible. Date hover includes coincident series points;
@@ -61,7 +61,7 @@ npm run test:visualization-browser
 ```
 
 `npm run dev` serves `/tests/visualization/visualization-harness.html`, a standalone development/test
-entry with the unchanged fixed acceptance fixture, derived generic edge cases and
+entry with the [fixed fixture](fixturesV2.ts), derived generic edge cases and
 V1 regressions. It is outside application navigation and needs no backend.
 The browser script starts its own Vite server on an available loopback port and
 uses real Chromium/Plotly DOM rendering, mouse hover, drag, wheel and modebar
@@ -72,15 +72,8 @@ Install Chromium with `npx playwright install chromium` and provision its OS lib
 if needed. `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` optionally selects an executable;
 `LD_LIBRARY_PATH` can supply user-local runtime libraries when system installation
 is unavailable. Screenshots and `acceptance.json` (including failures) default to
-`node_modules/.cache/visualization-browser/`, outside Git; override with
+`.build/tests/visualization-browser/`, outside Git; override with
 `WP1_BROWSER_EVIDENCE_DIR`.
-
-WP1 verification on 2026-11-06: 94 focused contract/projection/React/V1 tests passed;
-TypeScript/Vite build and Web lint passed. Real Chromium 156.0.8078.4 acceptance
-passed for the fixed fixture, literal hover/details, null readout, date events,
-legend grouping, multi-axis interaction, disabled interactions, empty/all-null
-content and V1 line/point/bar rendering. Vite reports a non-blocking large-bundle
-build warning; bundling/layout redesign and offline packaging are outside WP1.
 
 `ChartView` accepts optional `minPlotHeight` (default 320 CSS pixels) for the V2
 plot frame, independently of missing/event disclosure height. This is frontend

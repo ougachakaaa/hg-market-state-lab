@@ -15,7 +15,7 @@ These are distinct and must not be collapsed:
 | --- | --- | --- |
 | `BacktestResult` | `market_backtesting` | Immutable semantic result, evidence summary and views |
 | Run state | `market_backtesting` online application | Mutable execution lifecycle; only a completed run has a result |
-| HTTP DTO | `ui_http` (WP6) | Transport projection of the run state and result; no financial recomputation |
+| HTTP DTO | `ui_http` | Transport projection of the run state and result; no financial recomputation |
 
 The HTTP layer may wrap the result with transport identity, status and timestamps. It
 must not derive, repair or reinterpret PnL, returns, benchmark values, trades,
@@ -248,7 +248,7 @@ limitations
   that cache completeness is not provider freshness. It also states the historical
   decision-time availability assumption for metadata/active sets; a retained complete
   export does not prove point-in-time Source availability.
-- The full canonical input package/replay is a case-owned WP4 evidence artifact. It
+- The full canonical input package/replay is a case-owned evidence artifact. It
   retains Previous/Target/Next Portfolio, price evidence, Core accounting and the full
   ordered StateEvent sequence, including `mark` reference/date updates. Replay
   verification checks exact state reconstruction under
@@ -325,7 +325,6 @@ A result is invalid unless all of the following hold:
   not be silently served as the same result.
 - V1/V2 Visualization coexistence follows the generic Visualization authority; W2 does
   not alter V1 consumers.
-- This contract does not define the HTTP wire schema. WP6 owns the HTTP DTO projection
-  under the W2 [online application](ONLINE_APPLICATION.md) boundary; WP7 owns the Web
-  feature and generated contract. Until those WPs exist, no HTTP endpoint or Web result
-  surface is claimed.
+- The [HTTP contract](../../../ui_http/products/backtesting/http-contract.md) owns DTO projection under the
+  W2 [online application](ONLINE_APPLICATION.md) boundary. The
+  [Web feature](../../../ui_web/src/features/backtesting/ARCHITECTURE.md) owns presentation and its generated contract.

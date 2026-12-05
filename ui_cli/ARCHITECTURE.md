@@ -111,7 +111,7 @@ DataLake export delivery 不复制整个 dataclass tree 或构造完整 JSON str
 
 ## Authentication Operator contract
 
-本节是 [Authentication MVP V1](../ui_http/AUTHENTICATION.md) 的 CLI specialization；G1 在同一个 canonical `lab` 下实现：
+本节是 [Authentication MVP V1](../ui_http/AUTHENTICATION.md) 的 CLI specialization。同一个 canonical `lab` 提供：
 
 ```text
 lab auth pending
@@ -130,4 +130,4 @@ lab auth disable <user-id>
 | parsing、invalid input、unknown user ID 或 invalid transition | 2 | 安全的输入/目标错误 |
 | storage/configuration/operational failure | 1 | 安全的执行错误，无 SQL、hash、secret |
 
-G2 同时按 Auth authority 调整 `doctor`：受保护 `/openapi.json` 的预期 401 报告 `running / authentication required`，不使 readiness 失败，不获取凭据、不登录、不添加匿名健康路由。其他 prerequisite 检查、端口诊断与退出码保持原边界。Local 以有效的匿名 OpenAPI 200 报告 `running / healthy`。
+`doctor` 按 Auth authority 报告 readiness：受保护 `/openapi.json` 的预期 401 报告 `running / authentication required`，不使 readiness 失败，不获取凭据、不登录、不添加匿名健康路由。其他 prerequisite 检查、端口诊断与退出码保持原边界。Local 以有效的匿名 OpenAPI 200 报告 `running / healthy`。

@@ -18,7 +18,7 @@ Return and drawdown values are never stored as preformatted percentage strings. 
 producer reports finite JSON-compatible numbers; the Web layer owns display formatting.
 No intermediate rounding is permitted. The same semantic inputs and definition version
 must produce deterministic values. The worked oracle below uses integers, so an
-independent WP2 implementation can compare exactly. For non-integer fixtures, tests
+independent implementation can compare exactly. For non-integer fixtures, tests
 use a declared tolerance rather than changing the semantic formulas.
 
 ## Fixed initial index-equivalent notional
@@ -105,7 +105,7 @@ A strategy equity value `<= 0` at any session, or a benchmark equity `<= 0`, is 
 accounting failure (`non_positive_equity`). W2 does not publish a result with an
 undefined/negative drawdown denominator or silently clamp the value.
 
-## Pure Analyzer boundary (WP2)
+## Pure Analyzer boundary
 
 `analyze_futures_roll(result: FuturesRollReplay) -> FuturesRollPerformance` is a
 case-owned, deterministic, no-I/O computation over a completed W2 replay. Its sole
@@ -132,7 +132,7 @@ returns project the final daily row. All consumed and generated numbers must be
 finite; strategy and benchmark equity must be positive on every session. Peaks
 start at N0 and evolve independently. These carriers are not `BacktestResult` and
 have no result profile, Evidence Package, visualization, serialization or online
-lifecycle. [Result](RESULT.md) remains the WP4 owner of those contracts.
+lifecycle. [Result](RESULT.md) remains the owner of those contracts.
 
 ## Manual independent oracle
 

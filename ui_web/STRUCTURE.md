@@ -32,7 +32,7 @@ owner; `tests/` is not a demand to move every unit test. Shared feature validato
 local presentation state and charts remain in `src/`, never copied into Demo. Demo consumes feature
 public Presentation entries; Online must not depend on Demo or test harnesses.
 
-`demo/` is the only formal Demo. DDB-00 retired historical V1 and Public/Private V2 code and data.
+`demo/` is the only formal Demo.
 Publication follows the root personal-study policy; preserve truthful source disclosure,
 disclaimers, credential safety and artifact integrity.
 
@@ -83,7 +83,7 @@ Examples, authenticity and release semantics stay with their narrow existing own
 authorities and repair inbound/outbound navigation with their implementation, without parallel owners.
 Only one formal Demo generation is retained. Superseded Demo documents retire after extracting
 valid Authority; Git History preserves their original conclusions. No demo/history tree is planned.
-Independent business results, research evidence and data are preserved. DDB-00 retires all legacy runtime entries.
+Independent business results, research evidence and data are preserved.
 
 ## Build outputs
 

@@ -1,7 +1,7 @@
 # Statistics public numerical contract
 
 This contract specializes the [module authority](ARCHITECTURE.md). It owns the public
-sample (STAT-03), operation, method/result unions and failures (STAT-02). Independently
+sample, operation, method/result unions and failures. Independently
 readable method contracts are [Quantile](QUANTILE.md),
 [IntervalCount](INTERVAL_COUNT.md), [Mean](MEAN.md) and
 [Empirical Percentile](EMPIRICAL_PERCENTILE.md). [Population Variance](POPULATION_VARIANCE.md)

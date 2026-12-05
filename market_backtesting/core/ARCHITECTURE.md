@@ -23,5 +23,4 @@ No dynamic scaling, shorts, multi-asset portfolio, order/broker/matching framewo
 registry, event bus or scheduling framework is authorized. Immutable carriers and a
 callable policy suffice. Fees, slippage and margin ledgers remain outside this core.
 
-Core acceptance is synthetic and independent of full W2 acceptance. See the case
-[roadmap](../cases/futures_roll_long/ROADMAP.md).
+Synthetic Core verification is independent of [case verification](../cases/futures_roll_long/EVIDENCE.md#explicit-integrated-verification).
