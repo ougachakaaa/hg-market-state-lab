@@ -132,7 +132,14 @@ def create_conditional_forward_return_app() -> FastAPI:
     return create_projection({path, path + "/metadata"})
 
 
+def create_option_trade_return_app() -> FastAPI:
+    path = "/research/v2/equity-index-options/trade-return"
+    return create_projection({path, path + "/metadata", path + "/sweep"})
+
+
 CONTRACTS: tuple[tuple[str, Callable[[], FastAPI], Path], ...] = (
+    ("Option Trade Return", create_option_trade_return_app,
+     WEB_UI_ROOT / "src/features/option_trade_return/api/optionTradeReturn.openapi.json"),
     ("Conditional Forward Return", create_conditional_forward_return_app,
      WEB_UI_ROOT / "src/features/conditional_forward_return/api/forwardReturn.openapi.json"),
     ("Annualized Basis Distribution", create_annualized_basis_distribution_app,

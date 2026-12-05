@@ -61,6 +61,7 @@ from .products.mo_option_premium.errors import (
 from .products.mo_option_premium.errors import (
     REQUIRED_QUERY_PARAMS as PREMIUM_REQUIRED_QUERY_PARAMS,
 )
+from .products.option_trade_return.endpoint import router as option_trade_return_router
 
 TITLE = "hg-market-state-lab Market Snapshot API"
 VERSION = "0.1.0"
@@ -228,6 +229,7 @@ def create_app() -> FastAPI:
     install_auth(application, auth_routes=True)
     application.include_router(annualized_basis_router)
     application.include_router(forward_return_router)
+    application.include_router(option_trade_return_router)
     application.include_router(spread_router)
     application.include_router(chain_router)
     application.include_router(premium_router)

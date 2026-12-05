@@ -15,3 +15,4 @@ Case 拥有数据准备、每日选约、介入观测、退出估值、样本筛
 | [RESULT](RESULT.md) | 参数、样本、失败及同次执行追溯 |
 | [ANALYSIS](ANALYSIS.md) | 统计、Benchmark、Sweep 和交付口径 |
 | [Execution](../../../execution/ARCHITECTURE.md) | 通用参数组合展开、隔离与聚合 |
+| [HTTP](../../../../ui_http/products/option_trade_return/http-contract.md) | Metadata、同步单组及 Sweep 的正式交付 |

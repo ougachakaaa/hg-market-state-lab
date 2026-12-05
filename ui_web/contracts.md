@@ -34,6 +34,7 @@ OpenAPI 与 TypeScript artifacts 是 backend HTTP contract 的生成表示，不
 | MO Premium Plane | [`GET /mo-option-premium-plane`](../ui_http/products/mo_option_premium/http-contract.md) | `mo_option_premium` frontend bounded context |
 | Annualized Basis Distribution | [HTTP contract](../ui_http/products/annualized_basis_distribution/http-contract.md) | `annualized_basis_distribution` frontend bounded context |
 | Basis Conditional Forward Return & Attribution | [HTTP contract](../ui_http/products/conditional_forward_return/http-contract.md) | `conditional_forward_return` frontend bounded context |
+| Option Trade Return | [HTTP contract](../ui_http/products/option_trade_return/http-contract.md) | `option_trade_return/api/` generated backend contract |
 | Backtesting | [Futures Roll HTTP contract](../ui_http/products/backtesting/http-contract.md) | `backtesting` frontend bounded context |
 | Futures Calendar Spread | [Daily HTTP](../ui_http/products/futures_calendar_spread/http-contract.md) | `futures_calendar_spread` frontend bounded context |
 | Application Authentication | [Auth HTTP contract](../ui_http/AUTHENTICATION.md#4-http-contract-and-access-order) | application Auth boundary，独立于 MO features |

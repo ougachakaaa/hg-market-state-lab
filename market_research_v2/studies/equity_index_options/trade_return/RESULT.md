@@ -38,3 +38,19 @@ Entry Observation 仅含介入时事实及其衍生值。完成的 Trade Outcome
 | 其他明确排除 | 如 DataLake 已证明的上市前空全集 |
 
 区分合法空样本、上游不可用、必需覆盖不足和业务计算失败。未知日历时报告无法确定候选总量。已知候选日下，影响样本资格或到期结果的未解决事实缺口使受影响组合报告覆盖不足，并保留诊断与可对账的已有证据。每项有效统计只使用同次执行对应样本，并能回查逐候选日状态。
+
+## Python 应用
+
+`market_research_v2.studies.equity_index_options.trade_return` 发布
+`get_metadata()`、`execute(TradeReturnRequest)` 和 `execute_sweep(TradeReturnPlan)`。
+Rank 为 `ATM`、`OTM N` 或 `ITM N` 的规范字符串，N 为无前导零的正整数。
+Plan 提交产品、日期和规则等固定参数，以及有序的方向、期限与档位轴。
+未指定轴时使用默认 36 组。可仅提供部分轴，其余使用默认轴并排在显式轴之后。
+Metadata 标明支持的参数、产品准入和执行限制。
+
+单组和扫描均提供按展开顺序编号的组合、逐日终态、事实来源、覆盖和同次执行样本表。
+组合编号与介入日期定位一条样本，追溯索引指向响应内的样本表。组合覆盖不足时保留
+已知的逐日和完成样本证据，统计缺席。统计失败标记为 `calculation_failed`，保留同次
+样本。请求最多容纳 100,000 条候选日追溯引用，超过时整体返回
+`resource_limit_exceeded`。IO 与 HO 使用同一路径，未验证的到期结算标记
+`DATA_READINESS_NOT_VERIFIED`，不作为完成交易。

@@ -35,3 +35,7 @@ ResearchPlan 表达：
 - 组合计算与业务结果隔离。同一参数使用相同事实独立执行或通过 plan 执行时，结果语义一致。准备上下文由 Case 拥有，生命周期止于本次请求；Execution 不缓存、持久化或跨 plan 复用 Research Run。
 
 具体 Python 类型、Case Protocol 与执行入口签名由实现阶段在本文语义内固定。本文不建立通用 DSL、调度器、并行框架、插件系统或独立金融 Case。
+
+当前 Option Trade Return 通过 `market_research_v2.execution` 的 `Axis` 和
+`expand_axes` 使用有序展开、结构校验与组合上限。Case 提供受支持维度和默认候选值，
+拥有请求内准备、逐组调用及完整结果。基差 Case 保持现有应用入口。
