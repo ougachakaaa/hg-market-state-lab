@@ -1,16 +1,27 @@
 import { strategyRoutesFixture as strategies } from '../../tests/static/strategyRoutesFixture'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { annualizedBasisPath, forwardReturnPath, futuresBasisStudyPath, researchV2Path, workspaceRoutes, isFixedWorkspacePath, isStaticWorkspacePath } from './routeInventory'
+import { annualizedBasisPath, forwardReturnPath, futuresBasisStudyPath, optionTradeReturnPath, researchV2Path, workspaceRoutes, isFixedWorkspacePath, isStaticWorkspacePath } from './routeInventory'
 import { useWorkspaceRoute } from './routes'
 import { hashWorkspacePath, staticHref, useHashRoute } from '../../demo/runtime/hashRoutes'
 
 afterEach(() => { cleanup(); window.history.replaceState(null, '', '/') })
 
 describe('canonical routes and runtime adapters', () => {
+  it('opens the Option Trade Return deep link after the Online gate resolves', () => {
+    window.history.replaceState(null, '', optionTradeReturnPath)
+    const { result, rerender } = renderHook(({ ready }) => useWorkspaceRoute(strategies, ready), {
+      initialProps: { ready: false },
+    })
+    expect(window.location.pathname).toBe(optionTradeReturnPath)
+    rerender({ ready: true })
+    expect(result.current.path).toBe(optionTradeReturnPath)
+    expect(isStaticWorkspacePath(optionTradeReturnPath)).toBe(false)
+  })
+
   it('declares the fixed routes and excludes V2 from the Static runtime', () => {
     expect(workspaceRoutes.map(route => route.path)).toEqual([
-      researchV2Path, futuresBasisStudyPath, annualizedBasisPath, forwardReturnPath, '/data',
+      researchV2Path, futuresBasisStudyPath, annualizedBasisPath, forwardReturnPath, optionTradeReturnPath, '/data',
       '/data/mo-option-chain', '/data/mo-premium-plane', '/data/futures-calendar-spread', '/backtesting', '/backtesting/futures-roll-long',
     ])
     expect(new Set(workspaceRoutes.map(route => route.path)).size).toBe(workspaceRoutes.length)
@@ -21,7 +32,7 @@ describe('canonical routes and runtime adapters', () => {
     expect(workspaceRoutes.filter(route => isStaticWorkspacePath(route.path))).toHaveLength(6)
     expect(isFixedWorkspacePath('/unknown')).toBe(false)
     expect(workspaceRoutes.filter(route => route.area === researchV2Path).map(route => route.path))
-      .toEqual([researchV2Path, futuresBasisStudyPath, annualizedBasisPath, forwardReturnPath])
+      .toEqual([researchV2Path, futuresBasisStudyPath, annualizedBasisPath, forwardReturnPath, optionTradeReturnPath])
   })
 
   it('preserves Backtesting run identity on mount, same-page navigation and history', () => {

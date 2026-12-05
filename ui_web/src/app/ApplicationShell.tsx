@@ -1,10 +1,11 @@
 import { GithubOutlined, AppstoreOutlined, DatabaseOutlined, ExperimentOutlined, HistoryOutlined, FileTextOutlined, MenuFoldOutlined, MenuUnfoldOutlined, ApartmentOutlined } from '@ant-design/icons'
 import { Breadcrumb, Button, Flex, Layout, Menu, Typography, theme, type MenuProps } from 'antd'
 import { useState, type ReactNode } from 'react'
-import { annualizedBasisPath, forwardReturnPath, futuresBasisStudyPath, isFixedWorkspacePath, researchV2Path, workspaceRoutes, workspaceAreas, type WorkspacePath, type NavigationIcon } from './routeInventory'
+import { annualizedBasisPath, forwardReturnPath, futuresBasisStudyPath, isFixedWorkspacePath, optionTradeReturnPath, researchV2Path, workspaceRoutes, workspaceAreas, type WorkspacePath, type NavigationIcon } from './routeInventory'
 import type { StrategyRoutes } from './strategyRoutes'
 
 const futuresBasisGroup = 'area:research-v2-futures-basis'
+const equityIndexOptionsGroup = 'area:research-v2-equity-index-options'
 
 const strategyGroup = { key: 'area:strategy', title: '策略' }
 
@@ -30,7 +31,9 @@ export default function ApplicationShell({ path, navigate, href, header, childre
   const route = workspaceRoutes.find(route => route.path === path)
   const area = route?.area
   const group = strategy ? strategyGroup.key : `area:${area}`
-  const groups = path === futuresBasisStudyPath || path === annualizedBasisPath || path === forwardReturnPath ? [group, futuresBasisGroup] : [group]
+  const isFuturesBasis = path === futuresBasisStudyPath || path === annualizedBasisPath || path === forwardReturnPath
+  const groups = [group, ...(isFuturesBasis ? [futuresBasisGroup] : []),
+    ...(path === optionTradeReturnPath ? [equityIndexOptionsGroup] : [])]
   const [openKeys, setOpenKeys] = useState<string[]>(groups)
   const openGroups = (keys: string[]) => [...new Set([...keys, ...groups])]
   const [popupKeys, setPopupKeys] = useState<string[]>([])
@@ -55,7 +58,11 @@ export default function ApplicationShell({ path, navigate, href, header, childre
     const children: NonNullable<MenuProps['items']> = area === researchV2Path
       ? [leaf(routes[0]), {
         key: futuresBasisGroup, icon: icons.overview, label: 'Futures Basis',
-        children: routes.slice(1).map(entry => leaf(entry.path === futuresBasisStudyPath ? { ...entry, title: 'Study 导览' } : entry)),
+        children: routes.filter(entry => entry.path === futuresBasisStudyPath || entry.path === annualizedBasisPath || entry.path === forwardReturnPath)
+          .map(entry => leaf(entry.path === futuresBasisStudyPath ? { ...entry, title: 'Study 导览' } : entry)),
+      }, {
+        key: equityIndexOptionsGroup, icon: icons.overview, label: 'Equity Index Options',
+        children: routes.filter(entry => entry.path === optionTradeReturnPath).map(leaf),
       }]
       : routes.map(leaf)
     return { key: `area:${area}`, label: workspaceAreas[area].title, icon: icons[workspaceAreas[area].icon], children }
@@ -102,6 +109,7 @@ export default function ApplicationShell({ path, navigate, href, header, childre
             <Breadcrumb style={{ minWidth: 0, overflowWrap: 'anywhere' }} items={[
               ...(strategy ? [{ title: strategyGroup.title }] : area ? [{ title: path === area ? workspaceAreas[area].title : breadcrumbLink(area, workspaceAreas[area].title) }] : []),
               ...(path === annualizedBasisPath || path === forwardReturnPath ? [{ title: breadcrumbLink(futuresBasisStudyPath, 'Futures Basis') }] : []),
+              ...(path === optionTradeReturnPath ? [{ title: 'Equity Index Options' }] : []),
               { title: strategy?.title ?? route?.title },
             ]} />
           </Flex>

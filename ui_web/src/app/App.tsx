@@ -1,4 +1,5 @@
 import ForwardReturnPage from '../features/conditional_forward_return/page/ForwardReturnPage'
+import OptionTradeReturnPage from '../features/option_trade_return/page/OptionTradeReturnPage'
 import AnnualizedBasisPage from '../features/annualized_basis_distribution/page/AnnualizedBasisPage'
 import ResearchV2Landing from './ResearchV2Landing'
 import DailyCalendarSpreadPage from '../features/futures_calendar_spread/page/DailyPage'
@@ -18,7 +19,7 @@ import { useAuthentication } from './auth/useAuthentication'
 import { useWorkspaceRoute } from './routes'
 import { useRunNavigation } from './useRunNavigation'
 import map from 'virtual:strategy-research-map'
-import { annualizedBasisPath, forwardReturnPath, futuresBasisStudyPath, researchV2Path, type WorkspaceDestination, type WorkspacePath } from './routeInventory'
+import { annualizedBasisPath, forwardReturnPath, futuresBasisStudyPath, optionTradeReturnPath, researchV2Path, type WorkspaceDestination, type WorkspacePath } from './routeInventory'
 import { createStrategyRoutes } from './strategyRoutes'
 
 const strategies = createStrategyRoutes(map.nodes)
@@ -36,6 +37,7 @@ function OnlineWorkspace({ header, path, navigate: navigateRoute }: {
     {strategy ? <StrategyResearchMap key={strategy.id} map={map} strategyId={strategy.id} navigate={navigate} href={path => path} />
       : path === annualizedBasisPath ? <AnnualizedBasisPage />
       : path === forwardReturnPath ? <ForwardReturnPage />
+      : path === optionTradeReturnPath ? <OptionTradeReturnPage />
       : path === researchV2Path || path === futuresBasisStudyPath ? <ResearchV2Landing study={path === futuresBasisStudyPath} navigate={navigate} />
       : path === '/data/futures-calendar-spread' ? <DailyCalendarSpreadPage />
       : path === '/data' ? <DailyDataLanding navigate={navigate} />

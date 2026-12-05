@@ -6,7 +6,7 @@ This specialized authority follows [application.md](application.md) and [ui-syst
 
 - **Strategy** groups one map entry per canonical Strategy node, in Graph order. Each entry uses the node title and ID.
 - **Daily Data** exposes the implemented MO Option Chain, MO Premium Plane and Futures Calendar Spread pages for daily data inspection. It may consume published raw or derived products but never calculates their business values in React. Futures Basis Data Product integration is future work.
-- **Research V2** exposes the Online-only Research V2 landing, Futures Basis Study and Annualized Basis Distribution Case.
+- **Research V2** exposes the Online-only research landing, Futures Basis studies and Equity Index Options → Option Trade Return.
 - **Backtesting** exposes the implemented W2 Futures Roll Long consumer. The [feature authority](src/features/backtesting/ARCHITECTURE.md) owns the four-field form, advisory preflight, explicit submit, Run polling/restoration and result rendering. Strategy, execution and financial semantics remain with the [W2 case](../market_backtesting/cases/futures_roll_long/ARCHITECTURE.md). React only renders producer-owned results; manual integrated verification enters
 [case Evidence](../market_backtesting/cases/futures_roll_long/EVIDENCE.md#explicit-integrated-verification).
 
@@ -27,6 +27,7 @@ An online descriptor may be shown as discoverable after its online read consumer
 | `/research/v2/futures-basis` | Futures Basis Study |
 | `/research/v2/futures-basis/annualized-basis-distribution` | Annualized Basis Distribution Case |
 | `/research/v2/futures-basis/conditional-forward-return` | Basis Conditional Forward Return & Attribution Case |
+| `/research/v2/equity-index-options/trade-return` | Option Trade Return Case |
 | `/backtesting` | Backtesting Overview |
 | `/backtesting/futures-roll-long?run_id=<opaque>` | Futures Roll Long; query identity restores the immutable server Run |
 
@@ -43,13 +44,17 @@ Online 一级导航按「日常数据」「研究 V2」「回测」「策略」�
 ```text
 研究 V2
   ├── 研究总览                    /research/v2
-  └── Futures Basis
-      ├── Study 导览              /research/v2/futures-basis
-      └── Annualized Basis Distribution
+  ├── Futures Basis
+  │   ├── Study 导览              /research/v2/futures-basis
+  │   ├── Annualized Basis Distribution
                                   /research/v2/futures-basis/annualized-basis-distribution
+  │   └── Basis Conditional Forward Return & Attribution
+                                  /research/v2/futures-basis/conditional-forward-return
+  └── Equity Index Options
+      └── Option Trade Return     /research/v2/equity-index-options/trade-return
 ```
 
-导览和 Study 使用现有卡片交互。面包屑链接到各上级，侧栏打开所属层级并选中当前页。适用现行登录门控、深链接、重载和浏览器历史规则。年化基差研究的交互与展示见 [Web feature](src/features/annualized_basis_distribution/ARCHITECTURE.md)。
+导览和 Study 使用现有卡片交互。面包屑链接到有独立页面的上级，侧栏打开所属层级并选中当前页。适用现行登录门控、深链接、重载和浏览器历史规则。交互与展示见 [年化基差研究](src/features/annualized_basis_distribution/ARCHITECTURE.md) 和 [期权交易收益研究](src/features/option_trade_return/ARCHITECTURE.md)。
 
 ## Production Run navigation identity
 

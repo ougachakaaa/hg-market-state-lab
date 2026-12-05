@@ -1,5 +1,5 @@
 import { Button, Card, Flex, Typography } from 'antd'
-import { annualizedBasisPath, forwardReturnPath, futuresBasisStudyPath, type WorkspacePath } from './routeInventory'
+import { annualizedBasisPath, forwardReturnPath, futuresBasisStudyPath, optionTradeReturnPath, type WorkspacePath } from './routeInventory'
 
 export default function ResearchV2Landing({ study, navigate }: {
   study: boolean
@@ -21,6 +21,12 @@ export default function ResearchV2Landing({ study, navigate }: {
     {study && <Card title="Basis Conditional Forward Return &amp; Attribution">
       <Button href={forwardReturnPath} onClick={event => { event.preventDefault(); navigate(forwardReturnPath) }}>
         打开 Basis Conditional Forward Return &amp; Attribution
+      </Button>
+    </Card>}
+    {!study && <Card title="Equity Index Options">
+      <Typography.Paragraph type="secondary">比较不同准入与退出定义下的股指期权交易收益。</Typography.Paragraph>
+      <Button href={optionTradeReturnPath} onClick={event => { event.preventDefault(); navigate(optionTradeReturnPath) }}>
+        打开 Option Trade Return
       </Button>
     </Card>}
   </Flex>

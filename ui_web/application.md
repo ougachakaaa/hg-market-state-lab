@@ -16,6 +16,7 @@ Production Web application 以 canonical Graph 的首个 Strategy 为登录后�
 Strategy → Canonical Graph 中的各个 Strategy
 Daily Data → MO Option Chain / MO Premium Plane / Futures Calendar Spread（已实现）
 Research V2 → Futures Basis Study → Annualized Basis Distribution（Online）
+Research V2 → Equity Index Options → Option Trade Return（Online）
 Backtesting → Backtesting Overview / Futures Roll Long
 ```
 
