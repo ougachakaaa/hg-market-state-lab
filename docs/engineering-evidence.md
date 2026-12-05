@@ -1,8 +1,9 @@
 # Engineering evidence
 
 The maintainer declares sole human project ownership from inception, Codex-generated
-project code, and human direction of decisions and acceptance. Git verifies the
-changes. The two examples below link maintainer decisions to current contracts,
+project code, and human direction of decisions and acceptance. Git records the
+changes. Author metadata alone cannot establish how the maintainer and Codex
+divided the work. The two examples below link maintainer decisions to current contracts,
 implementations and tests.
 
 ## Calendar Spread: financial definition to Demo

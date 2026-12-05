@@ -221,8 +221,6 @@ Follow the [persistence authority](data_lake/PERSISTENCE.md) when DataLake repor
 User decision, 2026-11-14: ordinary development verifies only directly changed
 behavior. Full/module/system acceptance is not a task prerequisite. The canonical
 execution policy is [Agent rules](AGENTS.md#verification-policy-user-decision-2026-11-14).
-This overrides the automatic-verification wording of older instructions and historical
-acceptance records. Those records retain their original results, not current gates.
 
 Choose a specific Python test (`poetry run pytest path/to/test.py::test_name`) or
 frontend test (`npm test -- path/to/file.test.ts`) for the actual change. Documentation
@@ -275,5 +273,5 @@ a normal development check passing is not a release PASS. Follow the
 
 ### Explicit integrated verification
 
-Backtesting reproduction and the Windows/WSL integrated harness enter
+Backtesting real-market acceptance and offline evidence reproduction enter
 [case Evidence](market_backtesting/cases/futures_roll_long/EVIDENCE.md#explicit-integrated-verification).

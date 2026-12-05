@@ -1,4 +1,4 @@
-"""Exit-semantics acceptance for the opt-in WP8 harness; no Tushare token or network."""
+"""Exercise the manual acceptance harness with deterministic inputs."""
 
 from __future__ import annotations
 
@@ -19,12 +19,12 @@ from market_backtesting.cases.futures_roll_long import (
 )
 from public_input_fixtures import fake_services, request
 
-MODULE_PATH = Path(__file__).with_name("wp8_real_acceptance.py")
+MODULE_PATH = Path(__file__).with_name("futures_roll_real_acceptance.py")
 
 
 def load_module() -> ModuleType:
     spec = importlib.util.spec_from_file_location(
-        "wp8_real_acceptance_under_test", MODULE_PATH
+        "futures_roll_real_acceptance_under_test", MODULE_PATH
     )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -33,8 +33,10 @@ def load_module() -> ModuleType:
 
 
 @pytest.fixture()
-def acceptance() -> ModuleType:
-    return load_module()
+def acceptance(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    module = load_module()
+    monkeypatch.setattr(module, "REPO_ROOT", tmp_path / "repository")
+    return module
 
 
 @pytest.fixture()
@@ -42,6 +44,31 @@ def root(tmp_path: Path) -> Path:
     path = tmp_path / "artifacts"
     path.mkdir()
     return path
+
+
+@pytest.mark.parametrize("relative", [True, False])
+def test_invalid_artifact_root_is_rejected(
+    acceptance: ModuleType,
+    relative: bool,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    path = Path("artifacts") if relative else acceptance.REPO_ROOT / "artifacts"
+    with pytest.raises(SystemExit) as error:
+        acceptance.run(["--root", str(path), "--mode", "reproduce"])
+    assert error.value.code == 2
+    assert "root must be an absolute artifact directory outside the repository" in (
+        capsys.readouterr().err
+    )
+    if not relative:
+        assert not path.exists()
+
+
+def test_removed_serve_mode_is_rejected(acceptance: ModuleType, tmp_path: Path) -> None:
+    path = tmp_path / "artifacts"
+    with pytest.raises(SystemExit) as error:
+        acceptance.run(["--root", str(path), "--mode", "serve"])
+    assert error.value.code == 2
+    assert not path.exists()
 
 
 @dataclass(frozen=True)

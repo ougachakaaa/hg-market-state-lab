@@ -1,14 +1,14 @@
-"""Opt-in WP8 real IM acceptance. Never run by pytest; never uses default caches.
+"""Manual IM futures roll acceptance and offline evidence reproduction.
 
 From repository root::
 
-    poetry run python market_backtesting/tests/wp8_real_acceptance.py \\
+    poetry run python market_backtesting/tests/futures_roll_real_acceptance.py \\
         --root /absolute/external/artifact-directory --mode python
-    poetry run python market_backtesting/tests/wp8_real_acceptance.py \\
+    poetry run python market_backtesting/tests/futures_roll_real_acceptance.py \\
         --root /absolute/external/artifact-directory --mode reproduce
 
 Exit codes: 0 PASS, 1 FAIL, 2 PARTIAL, 3 NOT RUN (including missing evidence).
-Storage redirection follows real_market_acceptance.py; all facts use public services.
+Live acquisition uses public services with Dataset caches isolated under --root.
 """
 
 from __future__ import annotations
@@ -351,7 +351,7 @@ def reproduce(root: Path) -> str:
 def run(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, type=Path)
-    parser.add_argument("--mode", choices=("python", "serve", "reproduce"), required=True)
+    parser.add_argument("--mode", choices=("python", "reproduce"), required=True)
     args = parser.parse_args(argv)
     root = args.root.resolve()
     if not args.root.is_absolute() or root.is_relative_to(REPO_ROOT):
@@ -362,16 +362,9 @@ def run(argv: Sequence[str] | None = None) -> int:
         print(json.dumps({"phase": "reproduce_finished", "status": status}), flush=True)
         return exit_code(status)
     with isolated_cache(root):
-        if args.mode == "python":
-            status = accept_python(root)
-            print(json.dumps({"phase": "python_finished", "status": status}), flush=True)
-            return exit_code(status)
-        import uvicorn
-
-        from ui_http.app import create_app
-
-        uvicorn.run(create_app(), host="127.0.0.1", port=8011, proxy_headers=False)
-        return 0
+        status = accept_python(root)
+    print(json.dumps({"phase": "python_finished", "status": status}), flush=True)
+    return exit_code(status)
 
 
 def main() -> None:

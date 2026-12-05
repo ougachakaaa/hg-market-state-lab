@@ -88,17 +88,23 @@ cache contents, credentials or temporary paths.
 
 These commands are manual only and cover both IM profiles over 2024-01-01 through
 2026-10-30 against CSI 1000 Buy & Hold. From repository root, use an absolute
-external artifact directory and an explicitly configured Source:
+external artifact directory dedicated to this acceptance harness. The `python`
+mode explicitly opts into live acquisition using the configured Source and
+isolates Dataset caches under that directory.
 
 ```bash
-poetry run python market_backtesting/tests/wp8_real_acceptance.py --root /tmp/w2-real-im --mode python
-poetry run python market_backtesting/tests/wp8_real_acceptance.py --root /tmp/w2-real-im --mode reproduce
+poetry run python market_backtesting/tests/futures_roll_real_acceptance.py --root /absolute/external/futures-roll-acceptance --mode python
+poetry run python market_backtesting/tests/futures_roll_real_acceptance.py --root /absolute/external/futures-roll-acceptance --mode reproduce
 ```
 
 Only PASS exits zero. FAIL exits 1, PARTIAL exits 2 and NOT RUN exits 3.
-Offline reproduction requires a PASS Python acceptance with the same input identity
-and performs no Source acquisition. The Python harness writes
-`python-acceptance.json` and `offline-reproduction.json` and per-profile
-Result/Evidence/SSE-calendar files outside Git. Python and offline reproduction
-do not cover authenticated HTTP/Web or Windows Chrome. Platform verification
-remains separately scoped under [Online storage](ONLINE_STORAGE.md#platform-verification-boundary).
+A new Python acceptance invalidates the previous PASS and replaces its per-profile
+Result, Evidence and SSE calendar files. The `python` mode writes
+`python-acceptance.json`. The `reproduce` mode reads the same directory, requires
+a PASS for both profiles on the same input identity and writes
+`offline-reproduction.json` without Source acquisition.
+
+Authenticated browser acceptance uses the `test:backtesting-browser` command
+from `ui_web` with deterministic market fixtures. See the
+[platform verification boundary](ONLINE_STORAGE.md#platform-verification-boundary)
+for recorded storage and browser coverage.
