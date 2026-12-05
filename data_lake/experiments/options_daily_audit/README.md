@@ -78,3 +78,41 @@ done
 按月归档核对 Calendar、当前 catalog 生命周期、已提交 Export 的逐日合约全集和唯一 keys。
 每日 XML 样本单独核对价格、成交与持仓，记录两项 WP1 空值异常的当前公开 Export。
 冷单日与冷月复测沿用 `history.py --isolated-root`，每次使用新的隔离目录。
+
+## WP3 复跑
+
+使用有兼容 Options 和 Calendar 缓存的 WSL checkout，从仓库根目录执行。若缓存尚未准备好，对相应窗口先运行上节的正式历史调用，保留初始 coverage 与 ensure 结果。下列命令为复用缓存的读回、独立对账、热 ensure、联合请求和隔离冷测。
+
+```bash
+audit=data_lake/experiments/options_daily_audit
+ds=tushare_equity_index_options
+last=2026-12-04
+mkdir -p "$audit/output"
+out=$(mktemp -d "$audit/output/wp3-XXXXXX")
+for item in 'IO 2019-12-23' 'HO 2022-12-19' 'MO 2022-07-22'; do
+  read -r product start <<< "$item"
+  .venv/bin/python "$audit/history.py" --last-day "$last" --window "$product" "$start" "$last" \
+    --export-only --output "$out/export-$product.json"
+  .venv/bin/python "$audit/archive.py" --product "$product" --start "$start" --end "$last" \
+    --cache-dir "$audit/output/cffex-archives" --compare-export --output "$out/archive-$product.json"
+  time .venv/bin/lab datalake --log-level DEBUG ensure "$ds" --product-codes "$product" \
+    --start-date "$start" --end-date "$last"
+done
+.venv/bin/python "$audit/cffex.py" --output "$out/cffex.json"
+
+for op in coverage ensure export; do
+  delivery=()
+  if [[ "$op" == export ]]; then delivery=(--output "$out/combined-cli.json"); fi
+  .venv/bin/lab datalake "$op" "$ds" --product-codes IO HO MO \
+    --start-date 2023-04-06 --end-date 2023-04-06 "${delivery[@]}"
+done
+.venv/bin/lab datalake export "$ds" --product-codes HO \
+  --start-date 2022-12-20 --end-date 2022-12-20 --output "$out/ho-dec20-cli.json"
+
+for end in 2022-07-22 2022-08-22; do
+  .venv/bin/python "$audit/history.py" --last-day "$last" --window MO 2022-07-22 "$end" \
+    --isolated-root "$out/cold-$end-store" --output "$out/cold-$end.json"
+done
+```
+
+验收时检查 history 的 `coverage_agrees`、覆盖计数和 V3 版本，以及 archive 的 `reconciliation_passed`。后者要求每个 Calendar 开市日都有交易所证据、Catalog 和正式 Export 无差集、正式覆盖完整、无重复键且上市后无缺记录日。部分归档、读取失败以及 Export 或 Catalog 失败均须核对报告内的具体原因。热 ensure 应记录零尝试和零写入，DEBUG 日志应无 Provider 请求。XML 样本必须标记为正式 Export 并逐项核对差异。

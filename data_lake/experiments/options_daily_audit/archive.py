@@ -16,7 +16,7 @@ from zipfile import BadZipFile, ZipFile
 
 from data_lake.datasets.tushare_equity_index_options import OptionsDailyRange
 from data_lake.datasets.tushare_equity_index_options import create_service as create_options_service
-from data_lake.datasets.tushare_equity_index_options._domain import UNDERLYING
+from data_lake.datasets.tushare_equity_index_options._domain import LISTING_DATES, UNDERLYING
 from data_lake.datasets.tushare_equity_index_options._source import DailySource
 from data_lake.datasets.tushare_trade_calendar import TradeCalendarRange, create_service
 from data_lake.domain import ExecutionFailure
@@ -65,17 +65,20 @@ def read_month(content, month, product):
     return results
 
 
-def get_month(month, cache, product):
+def get_month(month, cache, product, required_days):
     url = f"http://www.cffex.com.cn/sj/historysj/{month}/zip/{month}.zip"
     path = cache / f"{month}.zip"
-    if path.exists():
+    best = {}
+    origin = {"url": url}
+    try:
         content = path.read_bytes()
-        try:
-            daily = read_month(content, month, product)
-        except (ValueError, BadZipFile, OSError):
-            pass  # The cached download may be incomplete.
-        else:
-            return month, daily, {"url": url, "sha256": sha256(content).hexdigest()}
+        best = read_month(content, month, product)
+    except (OSError, ValueError, BadZipFile) as error:
+        failure = type(error).__name__
+    else:
+        origin["sha256"] = sha256(content).hexdigest()
+        if required_days <= best.keys():
+            return month, best, origin
     for _ in range(2):
         try:
             with urlopen(url, timeout=25) as response:
@@ -86,25 +89,39 @@ def get_month(month, cache, product):
         except (OSError, ValueError, BadZipFile) as error:
             failure = type(error).__name__
         else:
+            if not required_days <= daily.keys():
+                failure = "ArchiveMissingRequiredDays"
+                if len(required_days & daily.keys()) > len(required_days & best.keys()):
+                    best = daily
+                    origin["sha256"] = sha256(content).hexdigest()
+                continue
             temporary = path.with_suffix(".zip.part")
             temporary.write_bytes(content)
             temporary.replace(path)
             return month, daily, {"url": url, "sha256": sha256(content).hexdigest()}
-    return month, {}, {"url": url, "error": failure}
+    return month, best, {**origin, "error": failure}
 
 
-def compare_export(product, start, end, actual):
+def compare_export(product, start, end, actual, open_days):
     view = create_options_service().export(OptionsDailyRange((product,), start, end))
+    return reconcile_export(view, product, actual, open_days)
+
+
+def reconcile_export(view, product, actual, open_days):
     observed = defaultdict(set)
     for row in view.records:
         observed[row.trade_date.isoformat()].add(row.contract_code)
     mismatches = {}
-    for day in sorted(observed.keys() & actual.keys()):
-        if observed[day] != actual[day]:
+    for day in sorted(observed.keys() | actual.keys()):
+        exported, exchange = observed.get(day, set()), actual.get(day, set())
+        if exported != exchange:
             mismatches[day] = {
-                "export_only": sorted(observed[day] - actual[day]),
-                "exchange_only": sorted(actual[day] - observed[day]),
+                "export_only": sorted(exported - exchange),
+                "exchange_only": sorted(exchange - exported),
             }
+    empty_after_listing = sorted(
+        day for day in open_days - observed.keys() if day >= LISTING_DATES[product]
+    )
     return {
         "export_coverage": asdict(view.coverage),
         "missing_export_contract_days": sum(
@@ -120,6 +137,8 @@ def compare_export(product, start, end, actual):
         "unique_export_keys": sum(map(len, observed.values())),
         "duplicate_export_keys": len(view.records) - sum(map(len, observed.values())),
         "export_mismatches": mismatches,
+        "post_listing_days_without_export": empty_after_listing,
+        "empty_success_days_after_listing": empty_after_listing if view.coverage.complete else [],
     }
 
 
@@ -129,11 +148,15 @@ def run(product, start, end, cache, output, *, validate_export=False):
     if not calendar.coverage.complete:
         raise ValueError("Run the formal Options history audit to prepare Calendar first")
     open_days = {row.cal_date.isoformat() for row in calendar.records if row.is_open}
+    required_by_month = defaultdict(set)
+    for day in open_days:
+        required_by_month[day[:7].replace("-", "")].add(day)
     actual = {}
     provenance = {}
     with ThreadPoolExecutor(max_workers=4) as pool:
         for month, daily, origin in pool.map(
-            lambda m: get_month(m, cache, product), months(start, end)
+            lambda m: get_month(m, cache, product, required_by_month.get(m, set())),
+            months(start, end),
         ):
             print(f"CFFEX {month}: {len(daily)} files, {origin.get('error', 'read')}", flush=True)
             actual.update(
@@ -148,15 +171,41 @@ def run(product, start, end, cache, output, *, validate_export=False):
     rates = {day: len(actual[day]) for day in sorted(open_days & actual.keys())}
     union = set().union(*(actual[day] for day in rates))
     try:
-        catalog_evidence = compare_catalog(product, start, end, actual, rates, union)
+        catalog_evidence = compare_catalog(product, start, end, actual, open_days, union)
     except (ExecutionFailure, OperationError) as error:
         catalog_evidence = {"catalog_error": str(error)}
     export_evidence = {}
     if validate_export:
         try:
-            export_evidence = compare_export(product, start, end, actual)
+            export_evidence = compare_export(product, start, end, actual, open_days)
         except OperationError as error:
             export_evidence = {"export_error": str(error)}
+    missing_days = sorted(open_days - actual.keys())
+    unexpected_days = sorted(actual.keys() - open_days)
+    if validate_export:
+        export_evidence["reconciliation_passed"] = (
+            not any(origin.get("error") for origin in provenance.values())
+            and not missing_days
+            and not unexpected_days
+            and not any(
+                catalog_evidence.get(key)
+                for key in (
+                    "catalog_error",
+                    "mismatches",
+                    "catalog_only_contracts",
+                    "exchange_only_contracts",
+                )
+            )
+            and export_evidence.get("export_coverage", {}).get("complete", False)
+            and not any(
+                export_evidence.get(key)
+                for key in (
+                    "export_mismatches",
+                    "duplicate_export_keys",
+                    "post_listing_days_without_export",
+                )
+            )
+        )
     output.write_text(
         json.dumps(
             {
@@ -168,8 +217,8 @@ def run(product, start, end, cache, output, *, validate_export=False):
                 "compared_days": len(rates),
                 "exchange_record_count": sum(rates.values()),
                 "exchange_distinct_contracts": len(union),
-                "missing_exchange_days": sorted(open_days - actual.keys()),
-                "unexpected_exchange_days": sorted(actual.keys() - open_days),
+                "missing_exchange_days": missing_days,
+                "unexpected_exchange_days": unexpected_days,
                 **catalog_evidence,
                 "daily_counts": rates,
                 **export_evidence,
@@ -180,7 +229,7 @@ def run(product, start, end, cache, output, *, validate_export=False):
     )
 
 
-def compare_catalog(product, start, end, actual, rates, union):
+def compare_catalog(product, start, end, actual, open_days, union):
     source = DailySource(TushareExecutor().prepare())
     source._load_catalog({product})
     if product in source.product_errors:
@@ -188,13 +237,13 @@ def compare_catalog(product, start, end, actual, rates, union):
     assert source.catalog is not None
     catalog = source.catalog[product]
     mismatches = {}
-    for day in rates:
+    for day in sorted(open_days | actual.keys()):
         expected = {
             code
             for code, meta in catalog.items()
             if meta["list_date"] <= day <= meta["delist_date"]
         }
-        observed = actual[day]
+        observed = actual.get(day, set())
         if expected != observed:
             mismatches[day] = {
                 "catalog_only": sorted(expected - observed),

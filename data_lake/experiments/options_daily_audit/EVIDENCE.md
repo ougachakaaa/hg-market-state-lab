@@ -1,5 +1,7 @@
 # WP1 股指期权日线审计证据与 WP2 范围
 
+当前结论见 [WP3 最终验收](#wp3-最终验收--2026-12-05)。
+
 **Readiness verdict — Blocked by unresolved semantic decisions.** MO 正式 Export 覆盖 1,059 / 1,060 个交易日和 267,852 条合约日线。独立的中金所档案为全窗口提供 268,052 条合约日记录，成功 Export 的逐日合约集合全部吻合。唯一缺失日期的 200 条 MO 原始行情均已返回，但前收盘字段违反现行契约。IO 和 HO 同日也复现该冲突，HO 另有一例中金所和 Tushare 均报告正成交但开、高、低为空。
 
 基线为 `2028f3c4893001271f253266d5fed6af05a6f5d1`，在 `feature/options-daily-hardening` 使用真实配置执行。数据单位为 product-day FetchUnit 和 contract-day Record。日期按 Asia/Shanghai。MO 起点 2022-07-22 取自证监会挂牌公告，2026-12-04 的实测行情和中金所档案均可用，系本轮固定截止日。历史阶段通过公开 Python service 执行；异常追加窗口也通过正式 CLI 复现。[复现说明](README.md) · [证监会 MO 挂牌公告](https://www.csrc.gov.cn/csrc/c100028/c4576490/content.shtml) · [中金所历史数据下载](http://www.cffex.com.cn/cn/lssjxz.html)
@@ -90,3 +92,56 @@ Normalize 测逐 unit 日行情转换和 Instrument 构造。Validate 统计完�
 | P2，`min_price_chg`／`list_price` | Facts、Service 和 Options metadata mapping，等待实际消费需求。 | 新数据有建模价值，可能影响 schema、basis 相容性及重建成本。 | 先明确消费者、字段来源和跨年历史契约。**新增 canonical facts、Export 变更或 Options 缓存重建需用户批准。** |
 
 可按 Options-local 方案推进 WP2，其他 Dataset 和 Shared Kernel 无已确认需改动事项。FetchUnit identity 与 strong completeness 继续适用。完成业务决策后先更新相应 Options authority，再改实现。
+
+## WP3 最终验收 · 2026-12-05
+
+**READY TO MERGE WITH NON-BLOCKING LIMITATIONS**。正式 Options runtime 实测版本为 `d656c8f26ddd39aee2d0bd4ad9215c6e9430d629`。WP3 变更限于验收工具、测试及证据。历史验收使用 WSL2 x86-64、Python 3.13.15 和已有 generation 3 Options/Calendar 缓存。Windows 本地的 generation 2 Options 库保留原文件，正式验收使用 WSL 缓存。
+
+### 完整历史与独立全集
+
+截止日均为 2026-12-04。初始列是已有 WP2 运行里 ensure 前的 coverage，按成功／缺失／待处理／失败顺序列出。最终列来自 WP3 的正式 Export 与随后独立 coverage，二者逐产品相等。合约数分布为每个交易日的最小值／中位数／最大值。完整逐日计数和差集由本地 JSON 留存。
+
+| 产品 | 起日 | 请求交易日 | 初始 | 最终 | 覆盖率 | V3 记录及唯一键 | 每日合约数 |
+| --- | --- | ---: | --- | --- | ---: | ---: | --- |
+| IO | 2019-12-23 | 1,685 | 8 / 1,677 / 0 / 0 | 1,685 / 0 / 0 / 0 | 100% | 415,084 | 168 / 242 / 354 |
+| HO | 2022-12-19 | 960 | 8 / 952 / 0 / 0 | 960 / 0 / 0 / 0 | 100% | 196,750 | 138 / 206 / 322 |
+| MO | 2022-07-22 | 1,060 | 1,060 / 0 / 0 / 0 | 1,060 / 0 / 0 / 0 | 100% | 268,052 | 150 / 256 / 382 |
+
+- IO 初始归档的运行标记为 `d99bad39ce17fa85f982dd57c8a5808b20d5c1de`，当次 ensure 补齐 1,677 日。HO 首次 WP2 全历史 ensure 返回存储操作错误，留下 77 成功、880 缺失、3 待处理，随后按同一窗口重试，补齐 883 日。现有证据只确定错误类型，未定位底层原因。MO 的 WP2 全窗口开始前已通过单日重试恢复 2023-04-06。WP3 最终三产品的失败日期清单均为空。
+- WP3 从本地月包重做中金所逐日对账，IO / HO / MO 分别覆盖 85 / 49 / 54 个月包。Calendar 与中金所日期一致，双路径取得的当前 Catalog 生命周期集合与交易所逐日及全窗联合集合一致，正式 V3 Export 与交易所逐日集合一致。三产品均为零缺档、零 missing/unexpected contracts、零重复 contract-day keys，三份报告均为 `reconciliation_passed=true`。
+- 内部只读 basis 盘点确认，IO / HO / MO 分别有 7 / 6 / 1,059 个旧 `exhausted=True` 成功单元和 1,678 / 954 / 1 个双路径证明单元。窗口内没有上市后零记录成功。旧 basis 继续按原冻结事实读取，其逐日覆盖已由独立档案验证。回归测试同时验证已有错误空 success 可按存储事实被读取，但上市后无记录必被审计检出。上市前合法空集合仍可通过该项检查。
+
+### WP1 四个恢复日与抽样事实
+
+| 日期 | 产品 | 正式 Export / 中金所 | 结果 |
+| --- | --- | ---: | --- |
+| 2023-04-06 | IO | 242 / 242 | 全部 `pre_close=None` |
+| 2023-04-06 | HO | 184 / 184 | 全部 `pre_close=None` |
+| 2023-04-06 | MO | 200 / 200 | 全部 `pre_close=None` |
+| 2022-12-20 | HO | 150 / 150 | `HO2303-P-2800.CFX` 的 Open、High、Low 均为 `None`。Close 195.4，Settle 223.4，成交量 6 手，成交额 11.436 万元，持仓量 6 手。 |
+
+2023-04-06 的三个产品在同一正式请求中 coverage 3/3，导出 626 条。WP1 原始 Provider 快照记录的价格缺席与 WP3 已提交事实一致。中金所前一交易日收盘只用于例证，既有空值原样导出。WP3 重跑每日 XML 比较，在 13 个日期、21 个产品日对齐 4,608 条正式 Export 记录。合约身份、日期、OHLC、Settle、Volume、Amount、Open Interest 无差异。该抽样与全历史合约身份对账各有独立证据。 [中金所 2023-04-06 XML](http://www.cffex.com.cn/sj/hqsj/rtj/202304/06/index.xml) · [中金所 2022-12-20 XML](http://www.cffex.com.cn/sj/hqsj/rtj/202212/20/index.xml)
+
+### 接口、依据与消费者
+
+- `coverage` 在稳定缓存下与三个全历史 Export 及三产品联合 Export 一致。隔离测试验证非法请求先于依赖或 Source I/O，且只读覆盖查询不创建缓存。联合实测的 coverage 和 export 均无 Provider 请求。
+- `ensure` 在隔离冷单日、冷月成功写入目标横截面。三产品联合及三个历史窗口热请求均零 Provider 请求、零尝试、零写入。三产品隔离测试使 HO 的 Catalog 分区失败，IO 与 MO 成功且可导出。恢复后重试只写 HO，再次热调用复用三者。
+- `export` 返回正式 `OptionsDailyExport`，Dataset 为 `tushare_equity_index_options`，View 为 `options_daily`，Schema 为 3。V3 类型、canonical facts 与单位、None/JSON null、唯一稳定排序、partial coverage 和 committed snapshot 均有定向测试。CLI 三个命令与联合请求的 Python coverage、ensure、完整 JSON 一致。
+- 通过公开 namespace 消费全历史面板。三个产品均成功切出 245 条真实单合约历史、按 expiry 过滤出 242–243 个交易日，再独立请求截止日截面，分别匹配面板中的 266 / 164 / 334 条。strike/CALL/PUT 可在正式类型上筛选。三产品联合窗口的 144 条 Open 缺席行均可消费 Settle，并从依赖 Open 的样本滤除。依赖 Pre Close 的筛选明确排除该日全部缺席行。
+- WP2 静态核对覆盖双路径分页、挂牌首日、故障隔离、nullable facts 的完整写读链与 V3 CLI 委派。定向消费者搜索未发现 Options V2 契约残留。Options SQLite 和 Calendar prerequisite 的既有边界保持有效。
+
+### 性能与验证
+
+耗时为本次单次实测，RSS 为独立进程 Export 采样峰值，SQLite 为 Options 主库大小。请求按 Calendar / Metadata / Daily 列出。全历史 Export 使用三个新读进程，热 ensure 在完成对账后另外测量。
+
+| 场景 | Source 请求总数（分项） | Ensure 秒 | Export 秒 | RSS MiB | 记录 | SQLite MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| MO 冷单日 | 17 (1 / 14 / 2) | 7.14 | 0.07 | 108.8 | 150 | 1.94 |
+| MO 冷月 | 31 (1 / 14 / 16) | 16.96 | 0.28 | 126.4 | 3,766 | 4.84 |
+| IO 全历史热 ensure／独立 Export | 0 (0 / 0 / 0) | 19.39 | 23.01 | 2,785.9 | 415,084 | 713.37 |
+| HO 全历史热 ensure／独立 Export | 0 (0 / 0 / 0) | 8.87 | 12.23 | 1,356.5 | 196,750 | 713.37 |
+| MO 全历史热 ensure／独立 Export | 0 (0 / 0 / 0) | 12.86 | 15.18 | 1,828.7 | 268,052 | 713.37 |
+
+相比 WP1，两个隔离冷窗口均由 4 增至 14 次 Metadata 请求，Daily 请求次数相同。三产品独立全历史 Export 均完成，IO 约 2.72 GiB 的峰值是本轮最大实测驻留内存。无未解决的合并阻塞。HO 首次存储错误已由正常重试恢复。全历史价格逐字段对账仍限于所列 XML 样本，内存优化可独立评估。
+
+Windows 根环境的 Options runtime、公开契约、DataLake CLI 与审计工具定向测试共 119 项通过。改动范围 Ruff 与格式检查通过。可复跑命令见 [WP3 验收命令](README.md#wp3-复跑)。

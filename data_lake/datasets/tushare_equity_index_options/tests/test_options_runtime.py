@@ -707,6 +707,22 @@ def test_existing_generation_three_basis_is_read_without_rewrite(setup: Any) -> 
     assert len(executor.calls) == calls
 
 
+def test_legacy_empty_success_is_reported_as_stored_for_independent_audit(setup: Any) -> None:
+    service, repo, executor, request = setup
+    assert service.ensure(request).complete
+    unit = Unit(("IO", DAY))
+    legacy = {"exhausted": True, "catalog": []}
+    repo.pending(unit)
+    repo.succeed(unit, UnitRecords((), (), legacy))
+    calls = len(executor.calls)
+    view = service.export(request)
+    assert view.coverage == service.coverage(request)
+    assert view.coverage.complete and view.coverage.successful_units == 1
+    assert not view.records
+    assert repo.snapshot((unit,)).successful[0].basis == legacy
+    assert len(executor.calls) == calls
+
+
 def test_cached_nullable_price_must_have_canonical_representation(setup: Any) -> None:
     service, repo, _, request = setup
     assert service.ensure(request).complete
@@ -787,6 +803,13 @@ def test_catalog_partition_failure_is_isolated_to_its_product(
     setup: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service, _, executor, _ = setup
+    for product in ("HO", "MO"):
+        for item in catalog():
+            item["ts_code"] = item["ts_code"].replace("IO", product)
+            item["symbol"] = item["symbol"].replace("IO", product)
+            item["opt_code"] = "OP" + _domain.UNDERLYING[product]
+            executor.catalog.append(item)
+    executor.daily = [daily(meta) for meta in executor.catalog]
     original = executor.call
 
     def failed_partition(endpoint: str, **params: Any) -> Frame:
@@ -795,9 +818,26 @@ def test_catalog_partition_failure_is_isolated_to_its_product(
         return original(endpoint, **params)
 
     monkeypatch.setattr(executor, "call", failed_partition)
-    request = public.OptionsDailyRange(["HO", "IO"], DAY, DAY)
+    request = public.OptionsDailyRange(["HO", "MO", "IO"], DAY, DAY)
     result = service.ensure(request)
-    assert (result.succeeded_units, result.failed_units) == (1, 1)
+    assert (result.requested_units, result.succeeded_units, result.failed_units) == (3, 2, 1)
     assert result.failures[0].identity == ("HO", DAY)
     assert "offset=0" in result.failures[0].reason
-    assert service.export(request).records
+    view = service.export(request)
+    assert view.coverage == service.coverage(request)
+    assert {row.product_code for row in view.records} == {"IO", "MO"}
+    assert len(view.records) == 16
+    monkeypatch.setattr(executor, "call", original)
+    retry = service.ensure(request)
+    assert (retry.already_successful_units, retry.succeeded_units, retry.records_written) == (
+        2,
+        1,
+        8,
+    )
+    calls = len(executor.calls)
+    warm = service.ensure(request)
+    assert (warm.already_successful_units, warm.attempted_units, warm.records_written) == (3, 0, 0)
+    assert len(executor.calls) == calls
+    complete = service.export(request)
+    assert complete.coverage == service.coverage(request) and complete.coverage.complete
+    assert len(complete.records) == 24
