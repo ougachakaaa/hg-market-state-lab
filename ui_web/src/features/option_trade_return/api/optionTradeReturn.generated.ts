@@ -13,7 +13,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Single */
+        /** Execute */
         post: operations["execute_option_trade_return"];
         delete?: never;
         options?: never;
@@ -38,50 +38,10 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/research/v2/equity-index-options/trade-return/sweep": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Sweep */
-        post: operations["sweep_option_trade_return"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** Accounting */
-        Accounting: {
-            /** Calculation Failed */
-            calculation_failed: number;
-            /** Candidate Days */
-            candidate_days: number;
-            /** Completed */
-            completed: number;
-            /** Entry Ineligible */
-            entry_ineligible: number;
-            /** First Completed Entry */
-            first_completed_entry: string | null;
-            /** Last Completed Entry */
-            last_completed_entry: string | null;
-            /** Missing Data */
-            missing_data: number;
-            /** Not Expired */
-            not_expired: number;
-            /** Pre Listing */
-            pre_listing: number;
-            /** Rank Unavailable */
-            rank_unavailable: number;
-        };
         /** AuthErrorBody */
         AuthErrorBody: {
             /** Detail */
@@ -101,130 +61,287 @@ export interface components {
         AuthErrorResponse: {
             error: components["schemas"]["AuthErrorBody"];
         };
-        /** Axis */
-        Axis: {
+        /** Comparison */
+        Comparison: {
+            /** Left Group Id */
+            left_group_id: string;
+            /** Right Group Id */
+            right_group_id: string;
+        };
+        /** ComparisonBody */
+        ComparisonBody: {
+            /** Left Group Id */
+            left_group_id: string;
+            /** Right Group Id */
+            right_group_id: string;
+        };
+        /** ConditionDescription */
+        ConditionDescription: {
+            /** Dependencies */
+            dependencies: string[];
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
             /** Name */
             name: string;
-            /** Values */
-            values: string[];
+            /** Parameters */
+            parameters: components["schemas"]["ParameterDescription"][];
+            /**
+             * Position
+             * @enum {string}
+             */
+            position: "entry" | "exit";
         };
-        /** Candidate */
-        Candidate: {
+        /** DailyCoverage */
+        DailyCoverage: {
+            /** Dataset */
+            dataset: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Scope */
+            scope: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "available" | "proven_empty" | "missing" | "upstream_unavailable";
+        };
+        /** DetailPage */
+        DetailPage_GroupDiagnostic_: {
+            /** Delivered */
+            delivered: number;
+            /** Items */
+            items: components["schemas"]["GroupDiagnostic"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+            /** Truncated */
+            truncated: boolean;
+        };
+        /** DetailPage */
+        DetailPage_GroupTrade_: {
+            /** Delivered */
+            delivered: number;
+            /** Items */
+            items: components["schemas"]["GroupTrade"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+            /** Truncated */
+            truncated: boolean;
+        };
+        /** DiagnosticCount */
+        DiagnosticCount: {
+            /** Count */
+            count: number;
+            /** Reason */
+            reason: string;
+            /** Stage */
+            stage: string;
+        };
+        /** DteAtMostBody */
+        DteAtMostBody: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            id: "DTE_AT_MOST";
+            parameters: components["schemas"]["DteParameters"];
+        };
+        /** DteParameters */
+        DteParameters: {
+            /** Max Dte */
+            max_dte: number;
+        };
+        /** ExecutionTimings */
+        ExecutionTimings: {
+            /**
+             * Analysis Seconds
+             * @default 0
+             */
+            analysis_seconds: number;
+            /**
+             * Exit Matching Seconds
+             * @default 0
+             */
+            exit_matching_seconds: number;
+            /**
+             * Preparation Seconds
+             * @default 0
+             */
+            preparation_seconds: number;
+            /**
+             * Returns Seconds
+             * @default 0
+             */
+            returns_seconds: number;
+            /**
+             * Screening Seconds
+             * @default 0
+             */
+            screening_seconds: number;
+        };
+        ExitBody: components["schemas"]["ExpiryBody"] | components["schemas"]["DteAtMostBody"];
+        /** ExpiryBody */
+        ExpiryBody: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            id: "AT_EXPIRY";
+        };
+        /** FactReference */
+        FactReference: {
+            /** Dataset */
+            dataset: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Export Schema Version */
+            export_schema_version: number;
+            /** Field */
+            field: string;
+            /** Instrument */
+            instrument: string;
+            /** View */
+            view: string;
+        };
+        /** @enum {string} */
+        FailureKind: "invalid_request" | "resource_limit_exceeded" | "coverage_insufficient" | "upstream_unavailable" | "calculation_failed";
+        /** GroupAccounting */
+        GroupAccounting: {
+            /** Candidate Count */
+            candidate_count: number | null;
+            /** Completed */
+            completed: number;
+            /** Entry Excluded */
+            entry_excluded: number;
+            /** Entry Failed */
+            entry_failed: number;
+            /** Exclusion Reasons */
+            exclusion_reasons: [
+                string,
+                number
+            ][];
+            /** Exit Or Compute Failed */
+            exit_or_compute_failed: number;
+            /** Known Candidates */
+            known_candidates: number;
+            /** Qualified */
+            qualified: number;
+            /** Unfinished */
+            unfinished: number;
+        };
+        /** GroupAnalysis */
+        GroupAnalysis: {
+            /** Contract Count */
+            contract_count: number;
+            /** Entry Date Count */
+            entry_date_count: number;
+            /** Entry Dates */
+            entry_dates: [
+                string,
+                string
+            ] | null;
+            /** Exit Dates */
+            exit_dates: [
+                string,
+                string
+            ] | null;
+            /** Full Loss Rate */
+            full_loss_rate: number | null;
+            /** Incomplete Coverage */
+            incomplete_coverage: boolean;
+            /** Metrics */
+            metrics: components["schemas"]["MetricAnalysis"][];
+            /** Sample Count */
+            sample_count: number;
+            /** Unavailable Reason */
+            unavailable_reason: ("empty" | "unfinished" | "failed") | null;
+            /** Win Rate */
+            win_rate: number | null;
+            /** Zero Return Rate */
+            zero_return_rate: number | null;
+        };
+        /** GroupDiagnostic */
+        GroupDiagnostic: {
+            /** Condition Id */
+            condition_id?: string | null;
             /** Contract Code */
             contract_code?: string | null;
-            entry?: components["schemas"]["EntryObservation"] | null;
             /**
-             * Entry Date
+             * Date
              * Format: date
              */
-            entry_date: string;
+            date: string;
+            /** Entry Date */
+            entry_date?: string | null;
+            fact?: components["schemas"]["FactReference"] | null;
             /** Reason */
-            reason?: string | null;
-            /** Sample Index */
-            sample_index?: number | null;
-            status: components["schemas"]["CandidateStatus"];
+            reason: string;
+            /** Stage */
+            stage: string;
         };
-        /** @enum {string} */
-        CandidateStatus: "completed" | "rank_unavailable" | "entry_ineligible" | "not_expired" | "missing_data" | "pre_listing" | "calculation_failed";
-        /** CombinationResult */
-        CombinationResult: {
-            accounting?: components["schemas"]["Accounting"] | null;
-            applied_parameters: components["schemas"]["TradeReturnRequest"] | null;
-            /** Benchmark */
-            benchmark?: "same_combination_statistics" | null;
-            /**
-             * Candidates
-             * @default []
-             */
-            candidates: components["schemas"]["Candidate"][];
-            /** Combination Id */
-            combination_id: number;
-            failure?: components["schemas"]["TradeReturnFailure"] | null;
-            parameters: components["schemas"]["TradeReturnRequest"];
-            statistics?: components["schemas"]["TradeStatistics"] | null;
-            status: components["schemas"]["CombinationStatus"];
-        };
-        /** @enum {string} */
-        CombinationStatus: "success" | "empty" | "failed";
-        /** EntryObservation */
-        EntryObservation: {
+        /** GroupEntry */
+        GroupEntry: {
             /** Call Put */
             call_put: string;
-            /** Contract Code */
-            contract_code: string;
+            /** Condition Facts */
+            condition_facts: components["schemas"]["FactReference"][];
             /** Contract Multiplier */
             contract_multiplier: number;
-            /**
-             * Delist Date
-             * Format: date
-             */
-            delist_date: string;
-            /**
-             * Entry Date
-             * Format: date
-             */
-            entry_date: string;
-            /** Entry Dte */
-            entry_dte: number;
-            /** Entry Premium */
-            entry_premium: number;
+            coordinate: components["schemas"]["TradeCoordinate"];
+            /** Dte */
+            dte: number;
             /**
              * Expiry
              * Format: date
              */
             expiry: string;
-            /** Expiry Slot */
-            expiry_slot: string;
-            /**
-             * Last Exercise Date
-             * Format: date
-             */
-            last_exercise_date: string;
             /** Moneyness */
             moneyness: number;
-            /** Product Code */
-            product_code: string;
-            /** Settlement Month */
-            settlement_month: string;
+            price: components["schemas"]["PriceResult"];
             /** Strike */
             strike: number;
-            /** Strike Rank */
-            strike_rank: string;
             /** Underlying Close */
             underlying_close: number;
-            /** Underlying Index Code */
-            underlying_index_code: string;
-            /** Volume */
-            volume: number;
-        };
-        /** ExitResult */
-        ExitResult: {
-            /**
-             * Exit Date
-             * Format: date
-             */
-            exit_date: string;
-            /**
-             * Exit Price Basis
-             * @default final_trading_day_option_settle
-             * @constant
-             */
-            exit_price_basis: "final_trading_day_option_settle";
-            /**
-             * Exit Reason
-             * @default AT_EXPIRY
-             * @constant
-             */
-            exit_reason: "AT_EXPIRY";
-            /** Exit Value */
-            exit_value: number;
-            /** Holding Calendar Days */
-            holding_calendar_days: number;
-            /** Holding Trading Days */
-            holding_trading_days: number;
+            underlying_fact: components["schemas"]["FactReference"];
+            volume_fact: components["schemas"]["FactReference"];
         };
         /** @enum {string} */
-        FailureKind: "invalid_request" | "resource_limit_exceeded" | "coverage_insufficient" | "upstream_unavailable" | "calculation_failed";
+        GroupStatus: "success" | "empty" | "partial" | "failed";
+        /** GroupTrade */
+        GroupTrade: {
+            entry: components["schemas"]["GroupEntry"];
+            /** Exit Date */
+            exit_date?: string | null;
+            exit_price?: components["schemas"]["PriceResult"] | null;
+            /** Exit Reason */
+            exit_reason?: string | null;
+            exit_volume_fact?: components["schemas"]["FactReference"] | null;
+            /** Holding Calendar Days */
+            holding_calendar_days?: number | null;
+            /** Holding Trading Days */
+            holding_trading_days?: number | null;
+            returns?: components["schemas"]["ReturnMetrics"] | null;
+            status: components["schemas"]["TradeStatus"];
+        };
+        IntRange: [
+            number,
+            number
+        ];
         /** IntervalBin */
         IntervalBin: {
             /** Count */
@@ -265,36 +382,81 @@ export interface components {
             /** Unit */
             unit: string;
         };
-        /** OptionTradeReturnAxisBody */
-        OptionTradeReturnAxisBody: {
+        /** @enum {string} */
+        Metric: "pnl_points" | "pnl_amount" | "notional_return" | "premium_return" | "premium_cost_rate" | "exit_value_rate" | "entry_dte" | "entry_moneyness" | "holding_calendar_days" | "holding_trading_days" | "entry_premium_points" | "exit_value_points";
+        /** MetricAnalysis */
+        MetricAnalysis: {
+            distribution: components["schemas"]["IntervalCountResult"] | null;
+            metric: components["schemas"]["Metric"];
+            summary: components["schemas"]["SeriesSummary"] | null;
+            /**
+             * Unavailable
+             * @default []
+             */
+            unavailable: ("summary" | "distribution")[];
+            /** Unit */
+            unit: string;
+        };
+        NumberRange: [
+            number,
+            number
+        ];
+        /** OptionTradeGroupResponse */
+        OptionTradeGroupResponse: {
+            accounting: components["schemas"]["GroupAccounting"] | null;
+            analysis: components["schemas"]["GroupAnalysis"] | null;
+            /** Coverage */
+            coverage: components["schemas"]["DailyCoverage"][];
+            /** Diagnostic Counts */
+            diagnostic_counts: components["schemas"]["DiagnosticCount"][];
+            diagnostics: components["schemas"]["DetailPage_GroupDiagnostic_"];
+            effective_group: components["schemas"]["ResearchGroupBody"] | null;
+            /** Empty Entry Dates */
+            empty_entry_dates: string[];
+            failure: components["schemas"]["TradeReturnFailure"] | null;
+            /** Group Id */
+            group_id: string;
             /** Name */
-            name: string;
-            /** Values */
-            values: string[];
+            name: string | null;
+            /** Proven Entry Dates */
+            proven_entry_dates: string[];
+            status: components["schemas"]["GroupStatus"];
+            trades: components["schemas"]["DetailPage_GroupTrade_"];
+            /** Unknown Entry Dates */
+            unknown_entry_dates: string[];
         };
         /** OptionTradeReturnBody */
         OptionTradeReturnBody: {
-            /** Call Put */
-            call_put: string;
+            comparison?: components["schemas"]["ComparisonBody"] | null;
             entry_end_date: components["schemas"]["WireDate"];
-            /**
-             * Entry Rule
-             * @default UNCONDITIONAL
-             */
-            entry_rule: string;
             entry_start_date: components["schemas"]["WireDate"];
-            /**
-             * Exit Rule
-             * @default AT_EXPIRY
-             */
-            exit_rule: string;
-            /** Expiry Slot */
-            expiry_slot: string;
+            /** Groups */
+            groups: {
+                /** @default CLOSE */
+                active_exit_price: components["schemas"]["PriceId"];
+                /**
+                 * Call Put
+                 * @enum {string}
+                 */
+                call_put: "CALL" | "PUT";
+                dte_range: components["schemas"]["IntRange"];
+                /** Entry Conditions */
+                entry_conditions?: components["schemas"]["UnderlyingReturnBody"][];
+                /** @default CLOSE */
+                entry_price: components["schemas"]["PriceId"];
+                exit_condition?: components["schemas"]["ExitBody"];
+                /** Group Id */
+                group_id: string;
+                moneyness_range: components["schemas"]["NumberRange"];
+                /** Name */
+                name: string;
+                /** Premium Cost Range */
+                premium_cost_range: components["schemas"]["NumberRange"] | "UNLIMITED";
+            }[];
             observation_end_date: components["schemas"]["WireDate"];
             /** Product Code */
             product_code: string;
-            /** Strike Rank */
-            strike_rank: string;
+            trace?: components["schemas"]["TraceBody"] | null;
         };
         /** OptionTradeReturnErrorBody */
         OptionTradeReturnErrorBody: {
@@ -314,25 +476,135 @@ export interface components {
         OptionTradeReturnErrorResponse: {
             error: components["schemas"]["OptionTradeReturnErrorBody"];
         };
-        /** OptionTradeReturnSweepBody */
-        OptionTradeReturnSweepBody: {
-            /** Axes */
-            axes?: components["schemas"]["OptionTradeReturnAxisBody"][];
-            entry_end_date: components["schemas"]["WireDate"];
+        /** OptionTradeReturnResponse */
+        OptionTradeReturnResponse: {
+            /** Assumptions */
+            assumptions: string[];
             /**
-             * Entry Rule
-             * @default UNCONDITIONAL
+             * Case Id
+             * @constant
              */
-            entry_rule: string;
-            entry_start_date: components["schemas"]["WireDate"];
+            case_id: "equity_index_options.trade_return";
+            comparison: components["schemas"]["PairedAnalysis"] | null;
+            /** Execution Id */
+            execution_id: string;
             /**
-             * Exit Rule
-             * @default AT_EXPIRY
+             * Execution Started At
+             * Format: date-time
              */
-            exit_rule: string;
-            observation_end_date: components["schemas"]["WireDate"];
-            /** Product Code */
-            product_code: string;
+            execution_started_at: string;
+            /** Exports */
+            exports: components["schemas"]["SourceCoverage"][];
+            /** Groups */
+            groups: components["schemas"]["OptionTradeGroupResponse"][];
+            request: components["schemas"]["ResearchScopeResponse"];
+            /**
+             * Shanghai Execution Date
+             * Format: date
+             */
+            shanghai_execution_date: string;
+            timings: components["schemas"]["ExecutionTimings"];
+        };
+        /** PairedAnalysis */
+        PairedAnalysis: {
+            /** Common Completed */
+            common_completed: number;
+            comparison: components["schemas"]["Comparison"];
+            /** Differences */
+            differences: components["schemas"]["MetricAnalysis"][];
+            /** Incomplete Coverage */
+            incomplete_coverage: boolean;
+            /**
+             * Interpretation
+             * @enum {string}
+             */
+            interpretation: "exit_condition" | "research_definition";
+            /** Left Completed */
+            left_completed: number;
+            /** Right Completed */
+            right_completed: number;
+        };
+        /** ParameterDescription */
+        ParameterDescription: {
+            /**
+             * Inclusive Ordered Bounds
+             * @default false
+             */
+            inclusive_ordered_bounds: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "integer" | "number" | "number_range";
+            /** Maximum */
+            maximum?: number | null;
+            /** Minimum */
+            minimum?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
+            /** Unit */
+            unit: string;
+        };
+        /** PriceDescription */
+        PriceDescription: {
+            /** Description */
+            description: string;
+            /** Fact Field */
+            fact_field: string;
+            id: components["schemas"]["PriceId"];
+            /**
+             * Known At
+             * @enum {string}
+             */
+            known_at: "market_open" | "market_close";
+            /** Name */
+            name: string;
+            /**
+             * Parameters
+             * @default []
+             */
+            parameters: components["schemas"]["ParameterDescription"][];
+            /**
+             * Positions
+             * @default [
+             *       "entry",
+             *       "active_exit"
+             *     ]
+             */
+            positions: ("entry" | "active_exit")[];
+        };
+        /** @enum {string} */
+        PriceId: "OPEN" | "HIGH" | "LOW" | "CLOSE";
+        /** PriceResult */
+        PriceResult: {
+            /** Basis */
+            basis: components["schemas"]["PriceId"] | "FINAL_SETTLEMENT";
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            fact: components["schemas"]["FactReference"] | null;
+            /**
+             * Known At
+             * @enum {string}
+             */
+            known_at: "market_open" | "market_close" | "settlement_publication";
+            /** Problem */
+            problem?: string | null;
+            /**
+             * Unit
+             * @default index_points
+             * @constant
+             */
+            unit: "index_points";
+            /** Value */
+            value: number | null;
         };
         /** ProductMetadata */
         ProductMetadata: {
@@ -350,6 +622,197 @@ export interface components {
             settlement_readiness: "verified" | "DATA_READINESS_NOT_VERIFIED";
             /** Underlying Index Code */
             underlying_index_code: string;
+        };
+        /** ResearchGroupBody */
+        ResearchGroupBody: {
+            /** @default CLOSE */
+            active_exit_price: components["schemas"]["PriceId"];
+            /**
+             * Call Put
+             * @enum {string}
+             */
+            call_put: "CALL" | "PUT";
+            dte_range: components["schemas"]["IntRange"];
+            /** Entry Conditions */
+            entry_conditions?: components["schemas"]["UnderlyingReturnBody"][];
+            /** @default CLOSE */
+            entry_price: components["schemas"]["PriceId"];
+            exit_condition?: components["schemas"]["ExitBody"];
+            /** Group Id */
+            group_id: string;
+            moneyness_range: components["schemas"]["NumberRange"];
+            /** Name */
+            name: string;
+            /** Premium Cost Range */
+            premium_cost_range: components["schemas"]["NumberRange"] | "UNLIMITED";
+        };
+        /** ResearchMetadata */
+        ResearchMetadata: {
+            /**
+             * Assumptions
+             * @default [
+             *       "Daily long-option returns before fees, equally weighted per completed trade.",
+             *       "Entry index Close and volume are end-of-day facts. Same-day Open is hypothetical.",
+             *       "Same-day Close signal and Close valuation are idealized; High and Low are hypothetical.",
+             *       "Volume establishes sample eligibility after the fact."
+             *     ]
+             */
+            assumptions: string[];
+            /**
+             * Call Put
+             * @default [
+             *       "CALL",
+             *       "PUT"
+             *     ]
+             */
+            call_put: ("CALL" | "PUT")[];
+            /**
+             * Case Id
+             * @default equity_index_options.trade_return
+             * @constant
+             */
+            case_id: "equity_index_options.trade_return";
+            /** Conditions */
+            conditions: components["schemas"]["ConditionDescription"][];
+            /** @default CLOSE */
+            default_active_exit_price: components["schemas"]["PriceId"];
+            /** @default CLOSE */
+            default_entry_price: components["schemas"]["PriceId"];
+            /**
+             * Default Exit Condition
+             * @default AT_EXPIRY
+             * @constant
+             */
+            default_exit_condition: "AT_EXPIRY";
+            /**
+             * Frequency
+             * @default daily
+             * @constant
+             */
+            frequency: "daily";
+            /**
+             * @default {
+             *       "default_detail_limit": 10,
+             *       "max_bins": 20,
+             *       "max_candidate_checks": 1000000,
+             *       "max_detail_limit": 100,
+             *       "max_entry_conditions": 4,
+             *       "max_groups": 8,
+             *       "max_http_body_bytes": 65536,
+             *       "max_lookback_trading_days": 252,
+             *       "max_option_records": 250000,
+             *       "max_qualified_coordinates": 200000,
+             *       "max_warmup_calendar_days": 550,
+             *       "max_window_calendar_days": 732
+             *     }
+             */
+            limits: components["schemas"]["ResourceLimits"];
+            /**
+             * Position
+             * @default long
+             * @constant
+             */
+            position: "long";
+            /** Price Functions */
+            price_functions: components["schemas"]["PriceDescription"][];
+            /** Products */
+            products: components["schemas"]["ProductMetadata"][];
+            /**
+             * Weight
+             * @default per_completed_trade
+             * @constant
+             */
+            weight: "per_completed_trade";
+            /**
+             * Window Rule
+             * @default entry_start_date <= entry_end_date <= observation_end_date <= Shanghai today
+             */
+            window_rule: string;
+        };
+        /** ResearchScopeResponse */
+        ResearchScopeResponse: {
+            comparison: components["schemas"]["Comparison"] | null;
+            /**
+             * Entry End Date
+             * Format: date
+             */
+            entry_end_date: string;
+            /**
+             * Entry Start Date
+             * Format: date
+             */
+            entry_start_date: string;
+            /**
+             * Observation End Date
+             * Format: date
+             */
+            observation_end_date: string;
+            /** Product Code */
+            product_code: string;
+            trace: components["schemas"]["TraceSelection"] | null;
+        };
+        /** ResourceLimits */
+        ResourceLimits: {
+            /**
+             * Default Detail Limit
+             * @default 10
+             */
+            default_detail_limit: number;
+            /**
+             * Max Bins
+             * @default 20
+             */
+            max_bins: number;
+            /**
+             * Max Candidate Checks
+             * @default 1000000
+             */
+            max_candidate_checks: number;
+            /**
+             * Max Detail Limit
+             * @default 100
+             */
+            max_detail_limit: number;
+            /**
+             * Max Entry Conditions
+             * @default 4
+             */
+            max_entry_conditions: number;
+            /**
+             * Max Groups
+             * @default 8
+             */
+            max_groups: number;
+            /**
+             * Max Http Body Bytes
+             * @default 65536
+             */
+            max_http_body_bytes: number;
+            /**
+             * Max Lookback Trading Days
+             * @default 252
+             */
+            max_lookback_trading_days: number;
+            /**
+             * Max Option Records
+             * @default 250000
+             */
+            max_option_records: number;
+            /**
+             * Max Qualified Coordinates
+             * @default 200000
+             */
+            max_qualified_coordinates: number;
+            /**
+             * Max Warmup Calendar Days
+             * @default 550
+             */
+            max_warmup_calendar_days: number;
+            /**
+             * Max Window Calendar Days
+             * @default 732
+             */
+            max_window_calendar_days: number;
         };
         /** ReturnMetrics */
         ReturnMetrics: {
@@ -384,8 +847,8 @@ export interface components {
             p95: number;
             /** P99 */
             p99: number;
-            /** Population Std Dev */
-            population_std_dev: number;
+            /** Population Standard Deviation */
+            population_standard_deviation: number;
             /** Sample Count */
             sample_count: number;
             /** Unit */
@@ -424,17 +887,54 @@ export interface components {
             /** View */
             view: string;
         };
-        /** TradeOutcome */
-        TradeOutcome: {
-            entry: components["schemas"]["EntryObservation"];
-            exit: components["schemas"]["ExitResult"];
+        /** TraceBody */
+        TraceBody: {
+            /** Group Id */
+            group_id: string;
             /**
-             * Exit Rule
-             * @default AT_EXPIRY
-             * @constant
+             * Kind
+             * @default trades
+             * @enum {string}
              */
-            exit_rule: "AT_EXPIRY";
-            returns: components["schemas"]["ReturnMetrics"];
+            kind: "trades" | "diagnostics";
+            /**
+             * Limit
+             * @default 10
+             */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+        };
+        /** TraceSelection */
+        TraceSelection: {
+            /** Group Id */
+            group_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "trades" | "diagnostics";
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** TradeCoordinate */
+        TradeCoordinate: {
+            /** Contract Code */
+            contract_code: string;
+            /**
+             * Entry Date
+             * Format: date
+             */
+            entry_date: string;
+            /** Group Id */
+            group_id: string;
+            /** Product Code */
+            product_code: string;
         };
         /** TradeReturnFailure */
         TradeReturnFailure: {
@@ -446,144 +946,22 @@ export interface components {
             /** Stage */
             stage?: string | null;
         };
-        /** TradeReturnMetadata */
-        TradeReturnMetadata: {
+        /** @enum {string} */
+        TradeStatus: "completed" | "unfinished" | "failed";
+        /** UnderlyingReturnBody */
+        UnderlyingReturnBody: {
             /**
-             * Beijing Current Date
-             * Format: date
-             */
-            beijing_current_date: string;
-            /** Call Put */
-            call_put: string[];
-            /**
-             * Case Id
+             * Id
              * @constant
              */
-            case_id: "equity_index_options.trade_return";
-            /** Default Axes */
-            default_axes: components["schemas"]["Axis"][];
-            /** Entry Rules */
-            entry_rules: string[];
-            /** Exit Rules */
-            exit_rules: string[];
-            /** Expiry Slots */
-            expiry_slots: string[];
-            /** Max Combinations */
-            max_combinations: number;
-            /** Max Trace References */
-            max_trace_references: number;
-            /** Products */
-            products: components["schemas"]["ProductMetadata"][];
-            /** Strike Rank Kinds */
-            strike_rank_kinds: string[];
+            id: "UNDERLYING_RETURN_RANGE";
+            parameters: components["schemas"]["UnderlyingReturnParameters"];
         };
-        /** TradeReturnPlan */
-        TradeReturnPlan: {
-            /** Axes */
-            axes?: components["schemas"]["Axis"][] | null;
-            /**
-             * Entry End Date
-             * Format: date
-             */
-            entry_end_date: string;
-            /**
-             * Entry Rule
-             * @default UNCONDITIONAL
-             */
-            entry_rule: string;
-            /**
-             * Entry Start Date
-             * Format: date
-             */
-            entry_start_date: string;
-            /**
-             * Exit Rule
-             * @default AT_EXPIRY
-             */
-            exit_rule: string;
-            /**
-             * Observation End Date
-             * Format: date
-             */
-            observation_end_date: string;
-            /** Product Code */
-            product_code: string;
-        };
-        /** TradeReturnRequest */
-        TradeReturnRequest: {
-            /** Call Put */
-            call_put: string;
-            /**
-             * Entry End Date
-             * Format: date
-             */
-            entry_end_date: string;
-            /**
-             * Entry Rule
-             * @default UNCONDITIONAL
-             */
-            entry_rule: string;
-            /**
-             * Entry Start Date
-             * Format: date
-             */
-            entry_start_date: string;
-            /**
-             * Exit Rule
-             * @default AT_EXPIRY
-             */
-            exit_rule: string;
-            /** Expiry Slot */
-            expiry_slot: string;
-            /**
-             * Observation End Date
-             * Format: date
-             */
-            observation_end_date: string;
-            /** Product Code */
-            product_code: string;
-            /** Strike Rank */
-            strike_rank: string;
-        };
-        /** TradeReturnResult */
-        TradeReturnResult: {
-            /**
-             * Case Id
-             * @constant
-             */
-            case_id: "equity_index_options.trade_return";
-            /** Combinations */
-            combinations: components["schemas"]["CombinationResult"][];
-            /**
-             * Execution Date
-             * Format: date
-             */
-            execution_date: string;
-            /** Request */
-            request: components["schemas"]["TradeReturnRequest"] | components["schemas"]["TradeReturnPlan"];
-            /** Samples */
-            samples: components["schemas"]["TradeOutcome"][];
-            /** Sources */
-            sources: components["schemas"]["SourceCoverage"][];
-        };
-        /** TradeStatistics */
-        TradeStatistics: {
-            entry_dte: components["schemas"]["SeriesSummary"];
-            exit_value_rate: components["schemas"]["SeriesSummary"];
-            /** Mean Entry Premium Points */
-            mean_entry_premium_points: number;
-            /** Mean Exit Value Points */
-            mean_exit_value_points: number;
-            moneyness: components["schemas"]["SeriesSummary"];
-            notional_distribution: components["schemas"]["IntervalCountResult"];
-            notional_return: components["schemas"]["SeriesSummary"];
-            premium_cost_rate: components["schemas"]["SeriesSummary"];
-            premium_distribution: components["schemas"]["IntervalCountResult"];
-            premium_return: components["schemas"]["SeriesSummary"];
-            /** Total Loss Rate */
-            total_loss_rate: number;
-            /** Win Rate */
-            win_rate: number;
+        /** UnderlyingReturnParameters */
+        UnderlyingReturnParameters: {
+            bounds: components["schemas"]["NumberRange"];
+            /** Lookback Trading Days */
+            lookback_trading_days: number;
         };
         /** Format: date */
         WireDate: string;
@@ -615,7 +993,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TradeReturnResult"];
+                    "application/json": components["schemas"]["OptionTradeReturnResponse"];
                 };
             };
             /** @description Bad Request */
@@ -698,7 +1076,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TradeReturnMetadata"];
+                    "application/json": components["schemas"]["ResearchMetadata"];
                 };
             };
             /** @description Bad Request */
@@ -735,93 +1113,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OptionTradeReturnErrorResponse"] | components["schemas"]["AuthErrorResponse"];
-                };
-            };
-        };
-    };
-    sweep_option_trade_return: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OptionTradeReturnSweepBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TradeReturnResult"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OptionTradeReturnErrorResponse"];
-                };
-            };
-            /** @description HTTP access error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthErrorResponse"];
-                };
-            };
-            /** @description HTTP access error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthErrorResponse"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OptionTradeReturnErrorResponse"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OptionTradeReturnErrorResponse"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OptionTradeReturnErrorResponse"] | components["schemas"]["AuthErrorResponse"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OptionTradeReturnErrorResponse"];
                 };
             };
         };

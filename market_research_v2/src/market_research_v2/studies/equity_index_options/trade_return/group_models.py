@@ -1,10 +1,12 @@
 """Request and result types for peer-group option trade return computation."""
 
+import datetime as dt
 from dataclasses import dataclass
 from datetime import date
 from typing import ClassVar, Literal
 
-from .models import ReturnMetrics, SourceCoverage, TradeReturnFailure
+from .analysis_models import Comparison, GroupAnalysis, PairedAnalysis
+from .models import CASE_ID, ReturnMetrics, SourceCoverage, TradeReturnFailure
 
 type PriceId = Literal["OPEN", "HIGH", "LOW", "CLOSE"]
 type Bounds = tuple[float, float]
@@ -39,13 +41,21 @@ class ResearchGroup:
     active_exit_price: PriceId = "CLOSE"
 
 
+@dataclass(frozen=True, slots=True)
+class RejectedGroup:
+    group_id: str
+    name: str | None
+    failure: TradeReturnFailure
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ResearchRequest:
     product_code: str
     entry_start_date: date
     entry_end_date: date
     observation_end_date: date
-    groups: tuple[ResearchGroup, ...]
+    groups: tuple[ResearchGroup | RejectedGroup, ...]
+    comparison: Comparison | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,7 +130,7 @@ class GroupDiagnostic:
     reason: str
     date: date
     contract_code: str | None = None
-    entry_date: date | None = None
+    entry_date: dt.date | None = None
     condition_id: str | None = None
     fact: FactReference | None = None
 
@@ -140,7 +150,7 @@ class GroupAccounting:
 
 @dataclass(frozen=True, slots=True)
 class GroupResult:
-    group: ResearchGroup
+    group: ResearchGroup | RejectedGroup
     status: GroupStatus
     accounting: GroupAccounting | None = None
     trades: tuple[GroupTrade, ...] = ()
@@ -150,6 +160,24 @@ class GroupResult:
     unknown_entry_dates: tuple[date, ...] = ()
     diagnostics: tuple[GroupDiagnostic, ...] = ()
     failure: TradeReturnFailure | None = None
+    analysis: GroupAnalysis | None = None
+
+
+ASSUMPTIONS = (
+    "Daily long-option returns before fees, equally weighted per completed trade.",
+    "Entry index Close and volume are end-of-day facts. Same-day Open is hypothetical.",
+    "Same-day Close signal and Close valuation are idealized; High and Low are hypothetical.",
+    "Volume establishes sample eligibility after the fact.",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class ExecutionTimings:
+    preparation_seconds: float = 0.0
+    screening_seconds: float = 0.0
+    exit_matching_seconds: float = 0.0
+    returns_seconds: float = 0.0
+    analysis_seconds: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,9 +186,7 @@ class ResearchResult:
     shanghai_execution_date: date
     groups: tuple[GroupResult, ...]
     exports: tuple[SourceCoverage, ...] = ()
-    assumptions: tuple[str, ...] = (
-        "Daily long-option returns before fees, equally weighted per completed trade.",
-        "Entry index Close and volume are end-of-day facts. Same-day Open is hypothetical.",
-        "Same-day Close signal and Close valuation are idealized; High and Low are hypothetical.",
-        "Volume establishes sample eligibility after the fact.",
-    )
+    comparison: PairedAnalysis | None = None
+    case_id: Literal["equity_index_options.trade_return"] = CASE_ID
+    assumptions: tuple[str, ...] = ASSUMPTIONS
+    timings: ExecutionTimings = ExecutionTimings()

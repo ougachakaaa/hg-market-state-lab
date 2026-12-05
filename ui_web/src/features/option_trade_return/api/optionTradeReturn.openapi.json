@@ -1,80 +1,6 @@
 {
   "components": {
     "schemas": {
-      "Accounting": {
-        "properties": {
-          "calculation_failed": {
-            "title": "Calculation Failed",
-            "type": "integer"
-          },
-          "candidate_days": {
-            "title": "Candidate Days",
-            "type": "integer"
-          },
-          "completed": {
-            "title": "Completed",
-            "type": "integer"
-          },
-          "entry_ineligible": {
-            "title": "Entry Ineligible",
-            "type": "integer"
-          },
-          "first_completed_entry": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "First Completed Entry"
-          },
-          "last_completed_entry": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Completed Entry"
-          },
-          "missing_data": {
-            "title": "Missing Data",
-            "type": "integer"
-          },
-          "not_expired": {
-            "title": "Not Expired",
-            "type": "integer"
-          },
-          "pre_listing": {
-            "title": "Pre Listing",
-            "type": "integer"
-          },
-          "rank_unavailable": {
-            "title": "Rank Unavailable",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "candidate_days",
-          "completed",
-          "rank_unavailable",
-          "entry_ineligible",
-          "not_expired",
-          "missing_data",
-          "pre_listing",
-          "calculation_failed",
-          "first_completed_entry",
-          "last_completed_entry"
-        ],
-        "title": "Accounting",
-        "type": "object"
-      },
       "AuthErrorBody": {
         "properties": {
           "detail": {
@@ -118,331 +44,364 @@
         "title": "AuthErrorResponse",
         "type": "object"
       },
-      "Axis": {
+      "Comparison": {
         "properties": {
+          "left_group_id": {
+            "title": "Left Group Id",
+            "type": "string"
+          },
+          "right_group_id": {
+            "title": "Right Group Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "left_group_id",
+          "right_group_id"
+        ],
+        "title": "Comparison",
+        "type": "object"
+      },
+      "ComparisonBody": {
+        "additionalProperties": false,
+        "properties": {
+          "left_group_id": {
+            "title": "Left Group Id",
+            "type": "string"
+          },
+          "right_group_id": {
+            "title": "Right Group Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "left_group_id",
+          "right_group_id"
+        ],
+        "title": "ComparisonBody",
+        "type": "object"
+      },
+      "ConditionDescription": {
+        "properties": {
+          "dependencies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dependencies",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
           "name": {
             "title": "Name",
             "type": "string"
           },
-          "values": {
+          "parameters": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/ParameterDescription"
             },
-            "title": "Values",
+            "title": "Parameters",
             "type": "array"
+          },
+          "position": {
+            "enum": [
+              "entry",
+              "exit"
+            ],
+            "title": "Position",
+            "type": "string"
           }
         },
         "required": [
+          "id",
           "name",
-          "values"
+          "description",
+          "position",
+          "parameters",
+          "dependencies"
         ],
-        "title": "Axis",
+        "title": "ConditionDescription",
         "type": "object"
       },
-      "Candidate": {
+      "DailyCoverage": {
         "properties": {
-          "contract_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contract Code"
-          },
-          "entry": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EntryObservation"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "entry_date": {
-            "format": "date",
-            "title": "Entry Date",
+          "dataset": {
+            "title": "Dataset",
             "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "available",
+              "proven_empty",
+              "missing",
+              "upstream_unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataset",
+          "scope",
+          "date",
+          "status"
+        ],
+        "title": "DailyCoverage",
+        "type": "object"
+      },
+      "DetailPage_GroupDiagnostic_": {
+        "properties": {
+          "delivered": {
+            "title": "Delivered",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GroupDiagnostic"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "delivered",
+          "offset",
+          "limit",
+          "truncated"
+        ],
+        "title": "DetailPage",
+        "type": "object"
+      },
+      "DetailPage_GroupTrade_": {
+        "properties": {
+          "delivered": {
+            "title": "Delivered",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GroupTrade"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "delivered",
+          "offset",
+          "limit",
+          "truncated"
+        ],
+        "title": "DetailPage",
+        "type": "object"
+      },
+      "DiagnosticCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
           },
           "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
+            "title": "Reason",
+            "type": "string"
           },
-          "sample_index": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sample Index"
-          },
-          "status": {
-            "$ref": "#/components/schemas/CandidateStatus"
+          "stage": {
+            "title": "Stage",
+            "type": "string"
           }
         },
         "required": [
-          "entry_date",
-          "status"
+          "stage",
+          "reason",
+          "count"
         ],
-        "title": "Candidate",
+        "title": "DiagnosticCount",
         "type": "object"
       },
-      "CandidateStatus": {
-        "enum": [
-          "completed",
-          "rank_unavailable",
-          "entry_ineligible",
-          "not_expired",
-          "missing_data",
-          "pre_listing",
-          "calculation_failed"
-        ],
-        "type": "string"
-      },
-      "CombinationResult": {
+      "DteAtMostBody": {
+        "additionalProperties": false,
         "properties": {
-          "accounting": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Accounting"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "applied_parameters": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TradeReturnRequest"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "benchmark": {
-            "anyOf": [
-              {
-                "const": "same_combination_statistics",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Benchmark"
-          },
-          "candidates": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/Candidate"
-            },
-            "title": "Candidates",
-            "type": "array"
-          },
-          "combination_id": {
-            "title": "Combination Id",
-            "type": "integer"
-          },
-          "failure": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TradeReturnFailure"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "id": {
+            "const": "DTE_AT_MOST",
+            "title": "Id",
+            "type": "string"
           },
           "parameters": {
-            "$ref": "#/components/schemas/TradeReturnRequest"
-          },
-          "statistics": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TradeStatistics"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "status": {
-            "$ref": "#/components/schemas/CombinationStatus"
+            "$ref": "#/components/schemas/DteParameters"
           }
         },
         "required": [
-          "combination_id",
-          "parameters",
-          "applied_parameters",
-          "status"
+          "id",
+          "parameters"
         ],
-        "title": "CombinationResult",
+        "title": "DteAtMostBody",
         "type": "object"
       },
-      "CombinationStatus": {
-        "enum": [
-          "success",
-          "empty",
-          "failed"
-        ],
-        "type": "string"
-      },
-      "EntryObservation": {
+      "DteParameters": {
+        "additionalProperties": false,
         "properties": {
-          "call_put": {
-            "title": "Call Put",
-            "type": "string"
-          },
-          "contract_code": {
-            "title": "Contract Code",
-            "type": "string"
-          },
-          "contract_multiplier": {
-            "title": "Contract Multiplier",
-            "type": "number"
-          },
-          "delist_date": {
-            "format": "date",
-            "title": "Delist Date",
-            "type": "string"
-          },
-          "entry_date": {
-            "format": "date",
-            "title": "Entry Date",
-            "type": "string"
-          },
-          "entry_dte": {
-            "title": "Entry Dte",
+          "max_dte": {
+            "title": "Max Dte",
             "type": "integer"
-          },
-          "entry_premium": {
-            "title": "Entry Premium",
-            "type": "number"
-          },
-          "expiry": {
-            "format": "date",
-            "title": "Expiry",
-            "type": "string"
-          },
-          "expiry_slot": {
-            "title": "Expiry Slot",
-            "type": "string"
-          },
-          "last_exercise_date": {
-            "format": "date",
-            "title": "Last Exercise Date",
-            "type": "string"
-          },
-          "moneyness": {
-            "title": "Moneyness",
-            "type": "number"
-          },
-          "product_code": {
-            "title": "Product Code",
-            "type": "string"
-          },
-          "settlement_month": {
-            "title": "Settlement Month",
-            "type": "string"
-          },
-          "strike": {
-            "title": "Strike",
-            "type": "number"
-          },
-          "strike_rank": {
-            "title": "Strike Rank",
-            "type": "string"
-          },
-          "underlying_close": {
-            "title": "Underlying Close",
-            "type": "number"
-          },
-          "underlying_index_code": {
-            "title": "Underlying Index Code",
-            "type": "string"
-          },
-          "volume": {
-            "title": "Volume",
-            "type": "number"
           }
         },
         "required": [
-          "product_code",
-          "underlying_index_code",
-          "contract_code",
-          "entry_date",
-          "call_put",
-          "expiry_slot",
-          "strike_rank",
-          "settlement_month",
-          "strike",
-          "expiry",
-          "delist_date",
-          "last_exercise_date",
-          "underlying_close",
-          "entry_premium",
-          "entry_dte",
-          "moneyness",
-          "contract_multiplier",
-          "volume"
+          "max_dte"
         ],
-        "title": "EntryObservation",
+        "title": "DteParameters",
         "type": "object"
       },
-      "ExitResult": {
+      "ExecutionTimings": {
         "properties": {
-          "exit_date": {
-            "format": "date",
-            "title": "Exit Date",
-            "type": "string"
+          "analysis_seconds": {
+            "default": 0.0,
+            "title": "Analysis Seconds",
+            "type": "number"
           },
-          "exit_price_basis": {
-            "const": "final_trading_day_option_settle",
-            "default": "final_trading_day_option_settle",
-            "title": "Exit Price Basis",
-            "type": "string"
+          "exit_matching_seconds": {
+            "default": 0.0,
+            "title": "Exit Matching Seconds",
+            "type": "number"
           },
-          "exit_reason": {
+          "preparation_seconds": {
+            "default": 0.0,
+            "title": "Preparation Seconds",
+            "type": "number"
+          },
+          "returns_seconds": {
+            "default": 0.0,
+            "title": "Returns Seconds",
+            "type": "number"
+          },
+          "screening_seconds": {
+            "default": 0.0,
+            "title": "Screening Seconds",
+            "type": "number"
+          }
+        },
+        "title": "ExecutionTimings",
+        "type": "object"
+      },
+      "ExitBody": {
+        "discriminator": {
+          "mapping": {
+            "AT_EXPIRY": "#/components/schemas/ExpiryBody",
+            "DTE_AT_MOST": "#/components/schemas/DteAtMostBody"
+          },
+          "propertyName": "id"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ExpiryBody"
+          },
+          {
+            "$ref": "#/components/schemas/DteAtMostBody"
+          }
+        ]
+      },
+      "ExpiryBody": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
             "const": "AT_EXPIRY",
-            "default": "AT_EXPIRY",
-            "title": "Exit Reason",
+            "title": "Id",
             "type": "string"
-          },
-          "exit_value": {
-            "title": "Exit Value",
-            "type": "number"
-          },
-          "holding_calendar_days": {
-            "title": "Holding Calendar Days",
-            "type": "integer"
-          },
-          "holding_trading_days": {
-            "title": "Holding Trading Days",
-            "type": "integer"
           }
         },
         "required": [
-          "exit_date",
-          "exit_value",
-          "holding_calendar_days",
-          "holding_trading_days"
+          "id"
         ],
-        "title": "ExitResult",
+        "title": "ExpiryBody",
+        "type": "object"
+      },
+      "FactReference": {
+        "properties": {
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "export_schema_version": {
+            "title": "Export Schema Version",
+            "type": "integer"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "instrument": {
+            "title": "Instrument",
+            "type": "string"
+          },
+          "view": {
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataset",
+          "view",
+          "export_schema_version",
+          "instrument",
+          "date",
+          "field"
+        ],
+        "title": "FactReference",
         "type": "object"
       },
       "FailureKind": {
@@ -454,6 +413,465 @@
           "calculation_failed"
         ],
         "type": "string"
+      },
+      "GroupAccounting": {
+        "properties": {
+          "candidate_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Count"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "integer"
+          },
+          "entry_excluded": {
+            "title": "Entry Excluded",
+            "type": "integer"
+          },
+          "entry_failed": {
+            "title": "Entry Failed",
+            "type": "integer"
+          },
+          "exclusion_reasons": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Exclusion Reasons",
+            "type": "array"
+          },
+          "exit_or_compute_failed": {
+            "title": "Exit Or Compute Failed",
+            "type": "integer"
+          },
+          "known_candidates": {
+            "title": "Known Candidates",
+            "type": "integer"
+          },
+          "qualified": {
+            "title": "Qualified",
+            "type": "integer"
+          },
+          "unfinished": {
+            "title": "Unfinished",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "known_candidates",
+          "candidate_count",
+          "entry_excluded",
+          "entry_failed",
+          "qualified",
+          "completed",
+          "unfinished",
+          "exit_or_compute_failed",
+          "exclusion_reasons"
+        ],
+        "title": "GroupAccounting",
+        "type": "object"
+      },
+      "GroupAnalysis": {
+        "properties": {
+          "contract_count": {
+            "title": "Contract Count",
+            "type": "integer"
+          },
+          "entry_date_count": {
+            "title": "Entry Date Count",
+            "type": "integer"
+          },
+          "entry_dates": {
+            "anyOf": [
+              {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  {
+                    "format": "date",
+                    "type": "string"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Dates"
+          },
+          "exit_dates": {
+            "anyOf": [
+              {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  {
+                    "format": "date",
+                    "type": "string"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Dates"
+          },
+          "full_loss_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Loss Rate"
+          },
+          "incomplete_coverage": {
+            "title": "Incomplete Coverage",
+            "type": "boolean"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricAnalysis"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "sample_count": {
+            "title": "Sample Count",
+            "type": "integer"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "empty",
+                  "unfinished",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          },
+          "win_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Win Rate"
+          },
+          "zero_return_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zero Return Rate"
+          }
+        },
+        "required": [
+          "sample_count",
+          "incomplete_coverage",
+          "unavailable_reason",
+          "entry_date_count",
+          "contract_count",
+          "entry_dates",
+          "exit_dates",
+          "win_rate",
+          "zero_return_rate",
+          "full_loss_rate",
+          "metrics"
+        ],
+        "title": "GroupAnalysis",
+        "type": "object"
+      },
+      "GroupDiagnostic": {
+        "properties": {
+          "condition_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition Id"
+          },
+          "contract_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Code"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "entry_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Date"
+          },
+          "fact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "reason",
+          "date"
+        ],
+        "title": "GroupDiagnostic",
+        "type": "object"
+      },
+      "GroupEntry": {
+        "properties": {
+          "call_put": {
+            "title": "Call Put",
+            "type": "string"
+          },
+          "condition_facts": {
+            "items": {
+              "$ref": "#/components/schemas/FactReference"
+            },
+            "title": "Condition Facts",
+            "type": "array"
+          },
+          "contract_multiplier": {
+            "title": "Contract Multiplier",
+            "type": "number"
+          },
+          "coordinate": {
+            "$ref": "#/components/schemas/TradeCoordinate"
+          },
+          "dte": {
+            "title": "Dte",
+            "type": "integer"
+          },
+          "expiry": {
+            "format": "date",
+            "title": "Expiry",
+            "type": "string"
+          },
+          "moneyness": {
+            "title": "Moneyness",
+            "type": "number"
+          },
+          "price": {
+            "$ref": "#/components/schemas/PriceResult"
+          },
+          "strike": {
+            "title": "Strike",
+            "type": "number"
+          },
+          "underlying_close": {
+            "title": "Underlying Close",
+            "type": "number"
+          },
+          "underlying_fact": {
+            "$ref": "#/components/schemas/FactReference"
+          },
+          "volume_fact": {
+            "$ref": "#/components/schemas/FactReference"
+          }
+        },
+        "required": [
+          "coordinate",
+          "call_put",
+          "strike",
+          "expiry",
+          "dte",
+          "moneyness",
+          "underlying_close",
+          "underlying_fact",
+          "contract_multiplier",
+          "price",
+          "volume_fact",
+          "condition_facts"
+        ],
+        "title": "GroupEntry",
+        "type": "object"
+      },
+      "GroupStatus": {
+        "enum": [
+          "success",
+          "empty",
+          "partial",
+          "failed"
+        ],
+        "type": "string"
+      },
+      "GroupTrade": {
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/GroupEntry"
+          },
+          "exit_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Date"
+          },
+          "exit_price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "exit_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Reason"
+          },
+          "exit_volume_fact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holding_calendar_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holding Calendar Days"
+          },
+          "holding_trading_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holding Trading Days"
+          },
+          "returns": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReturnMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/TradeStatus"
+          }
+        },
+        "required": [
+          "entry",
+          "status"
+        ],
+        "title": "GroupTrade",
+        "type": "object"
+      },
+      "IntRange": {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "integer"
+          }
+        ],
+        "type": "array"
       },
       "IntervalBin": {
         "properties": {
@@ -553,54 +971,300 @@
         "title": "IntervalCountResult",
         "type": "object"
       },
-      "OptionTradeReturnAxisBody": {
-        "additionalProperties": false,
+      "Metric": {
+        "enum": [
+          "pnl_points",
+          "pnl_amount",
+          "notional_return",
+          "premium_return",
+          "premium_cost_rate",
+          "exit_value_rate",
+          "entry_dte",
+          "entry_moneyness",
+          "holding_calendar_days",
+          "holding_trading_days",
+          "entry_premium_points",
+          "exit_value_points"
+        ],
+        "type": "string"
+      },
+      "MetricAnalysis": {
         "properties": {
-          "name": {
-            "title": "Name",
-            "type": "string"
+          "distribution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntervalCountResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
-          "values": {
+          "metric": {
+            "$ref": "#/components/schemas/Metric"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeriesSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unavailable": {
+            "default": [],
             "items": {
+              "enum": [
+                "summary",
+                "distribution"
+              ],
               "type": "string"
             },
-            "title": "Values",
+            "title": "Unavailable",
+            "type": "array"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "metric",
+          "unit",
+          "summary",
+          "distribution"
+        ],
+        "title": "MetricAnalysis",
+        "type": "object"
+      },
+      "NumberRange": {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "type": "array"
+      },
+      "OptionTradeGroupResponse": {
+        "properties": {
+          "accounting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GroupAccounting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GroupAnalysis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coverage": {
+            "items": {
+              "$ref": "#/components/schemas/DailyCoverage"
+            },
+            "title": "Coverage",
+            "type": "array"
+          },
+          "diagnostic_counts": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticCount"
+            },
+            "title": "Diagnostic Counts",
+            "type": "array"
+          },
+          "diagnostics": {
+            "$ref": "#/components/schemas/DetailPage_GroupDiagnostic_"
+          },
+          "effective_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchGroupBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "empty_entry_dates": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Empty Entry Dates",
+            "type": "array"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradeReturnFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "proven_entry_dates": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Proven Entry Dates",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/GroupStatus"
+          },
+          "trades": {
+            "$ref": "#/components/schemas/DetailPage_GroupTrade_"
+          },
+          "unknown_entry_dates": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Unknown Entry Dates",
             "type": "array"
           }
         },
         "required": [
+          "group_id",
           "name",
-          "values"
+          "effective_group",
+          "status",
+          "accounting",
+          "analysis",
+          "coverage",
+          "proven_entry_dates",
+          "empty_entry_dates",
+          "unknown_entry_dates",
+          "diagnostic_counts",
+          "trades",
+          "diagnostics",
+          "failure"
         ],
-        "title": "OptionTradeReturnAxisBody",
+        "title": "OptionTradeGroupResponse",
         "type": "object"
       },
       "OptionTradeReturnBody": {
         "additionalProperties": false,
         "properties": {
-          "call_put": {
-            "title": "Call Put",
-            "type": "string"
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparisonBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "entry_end_date": {
             "$ref": "#/components/schemas/WireDate"
           },
-          "entry_rule": {
-            "default": "UNCONDITIONAL",
-            "title": "Entry Rule",
-            "type": "string"
-          },
           "entry_start_date": {
             "$ref": "#/components/schemas/WireDate"
           },
-          "exit_rule": {
-            "default": "AT_EXPIRY",
-            "title": "Exit Rule",
-            "type": "string"
-          },
-          "expiry_slot": {
-            "title": "Expiry Slot",
-            "type": "string"
+          "groups": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "active_exit_price": {
+                  "$ref": "#/components/schemas/PriceId",
+                  "default": "CLOSE"
+                },
+                "call_put": {
+                  "enum": [
+                    "CALL",
+                    "PUT"
+                  ],
+                  "title": "Call Put",
+                  "type": "string"
+                },
+                "dte_range": {
+                  "$ref": "#/components/schemas/IntRange"
+                },
+                "entry_conditions": {
+                  "items": {
+                    "$ref": "#/components/schemas/UnderlyingReturnBody"
+                  },
+                  "title": "Entry Conditions",
+                  "type": "array"
+                },
+                "entry_price": {
+                  "$ref": "#/components/schemas/PriceId",
+                  "default": "CLOSE"
+                },
+                "exit_condition": {
+                  "$ref": "#/components/schemas/ExitBody"
+                },
+                "group_id": {
+                  "title": "Group Id",
+                  "type": "string"
+                },
+                "moneyness_range": {
+                  "$ref": "#/components/schemas/NumberRange"
+                },
+                "name": {
+                  "title": "Name",
+                  "type": "string"
+                },
+                "premium_cost_range": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NumberRange"
+                    },
+                    {
+                      "const": "UNLIMITED",
+                      "type": "string"
+                    }
+                  ],
+                  "title": "Premium Cost Range"
+                }
+              },
+              "required": [
+                "group_id",
+                "name",
+                "call_put",
+                "dte_range",
+                "moneyness_range",
+                "premium_cost_range"
+              ],
+              "title": "ResearchGroupBody",
+              "type": "object"
+            },
+            "title": "Groups",
+            "type": "array"
           },
           "observation_end_date": {
             "$ref": "#/components/schemas/WireDate"
@@ -609,9 +1273,15 @@
             "title": "Product Code",
             "type": "string"
           },
-          "strike_rank": {
-            "title": "Strike Rank",
-            "type": "string"
+          "trace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TraceBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -619,9 +1289,7 @@
           "entry_start_date",
           "entry_end_date",
           "observation_end_date",
-          "call_put",
-          "expiry_slot",
-          "strike_rank"
+          "groups"
         ],
         "title": "OptionTradeReturnBody",
         "type": "object"
@@ -706,47 +1374,338 @@
         "title": "OptionTradeReturnErrorResponse",
         "type": "object"
       },
-      "OptionTradeReturnSweepBody": {
-        "additionalProperties": false,
+      "OptionTradeReturnResponse": {
         "properties": {
-          "axes": {
+          "assumptions": {
             "items": {
-              "$ref": "#/components/schemas/OptionTradeReturnAxisBody"
+              "type": "string"
             },
-            "title": "Axes",
+            "title": "Assumptions",
             "type": "array"
           },
-          "entry_end_date": {
-            "$ref": "#/components/schemas/WireDate"
-          },
-          "entry_rule": {
-            "default": "UNCONDITIONAL",
-            "title": "Entry Rule",
+          "case_id": {
+            "const": "equity_index_options.trade_return",
+            "title": "Case Id",
             "type": "string"
           },
-          "entry_start_date": {
-            "$ref": "#/components/schemas/WireDate"
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PairedAnalysis"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
-          "exit_rule": {
-            "default": "AT_EXPIRY",
-            "title": "Exit Rule",
+          "execution_id": {
+            "title": "Execution Id",
             "type": "string"
           },
-          "observation_end_date": {
-            "$ref": "#/components/schemas/WireDate"
+          "execution_started_at": {
+            "format": "date-time",
+            "title": "Execution Started At",
+            "type": "string"
           },
-          "product_code": {
-            "title": "Product Code",
+          "exports": {
+            "items": {
+              "$ref": "#/components/schemas/SourceCoverage"
+            },
+            "title": "Exports",
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/OptionTradeGroupResponse"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "request": {
+            "$ref": "#/components/schemas/ResearchScopeResponse"
+          },
+          "shanghai_execution_date": {
+            "format": "date",
+            "title": "Shanghai Execution Date",
+            "type": "string"
+          },
+          "timings": {
+            "$ref": "#/components/schemas/ExecutionTimings"
+          }
+        },
+        "required": [
+          "case_id",
+          "execution_id",
+          "execution_started_at",
+          "shanghai_execution_date",
+          "request",
+          "assumptions",
+          "exports",
+          "timings",
+          "groups",
+          "comparison"
+        ],
+        "title": "OptionTradeReturnResponse",
+        "type": "object"
+      },
+      "PairedAnalysis": {
+        "properties": {
+          "common_completed": {
+            "title": "Common Completed",
+            "type": "integer"
+          },
+          "comparison": {
+            "$ref": "#/components/schemas/Comparison"
+          },
+          "differences": {
+            "items": {
+              "$ref": "#/components/schemas/MetricAnalysis"
+            },
+            "title": "Differences",
+            "type": "array"
+          },
+          "incomplete_coverage": {
+            "title": "Incomplete Coverage",
+            "type": "boolean"
+          },
+          "interpretation": {
+            "enum": [
+              "exit_condition",
+              "research_definition"
+            ],
+            "title": "Interpretation",
+            "type": "string"
+          },
+          "left_completed": {
+            "title": "Left Completed",
+            "type": "integer"
+          },
+          "right_completed": {
+            "title": "Right Completed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "comparison",
+          "interpretation",
+          "left_completed",
+          "right_completed",
+          "common_completed",
+          "incomplete_coverage",
+          "differences"
+        ],
+        "title": "PairedAnalysis",
+        "type": "object"
+      },
+      "ParameterDescription": {
+        "properties": {
+          "inclusive_ordered_bounds": {
+            "default": false,
+            "title": "Inclusive Ordered Bounds",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "integer",
+              "number",
+              "number_range"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "maximum": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum"
+          },
+          "minimum": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "required": {
+            "default": true,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "unit": {
+            "title": "Unit",
             "type": "string"
           }
         },
         "required": [
-          "product_code",
-          "entry_start_date",
-          "entry_end_date",
-          "observation_end_date"
+          "name",
+          "kind",
+          "unit"
         ],
-        "title": "OptionTradeReturnSweepBody",
+        "title": "ParameterDescription",
+        "type": "object"
+      },
+      "PriceDescription": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "fact_field": {
+            "title": "Fact Field",
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/PriceId"
+          },
+          "known_at": {
+            "enum": [
+              "market_open",
+              "market_close"
+            ],
+            "title": "Known At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parameters": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ParameterDescription"
+            },
+            "title": "Parameters",
+            "type": "array"
+          },
+          "positions": {
+            "default": [
+              "entry",
+              "active_exit"
+            ],
+            "items": {
+              "enum": [
+                "entry",
+                "active_exit"
+              ],
+              "type": "string"
+            },
+            "title": "Positions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "fact_field",
+          "known_at"
+        ],
+        "title": "PriceDescription",
+        "type": "object"
+      },
+      "PriceId": {
+        "enum": [
+          "OPEN",
+          "HIGH",
+          "LOW",
+          "CLOSE"
+        ],
+        "type": "string"
+      },
+      "PriceResult": {
+        "properties": {
+          "basis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceId"
+              },
+              {
+                "const": "FINAL_SETTLEMENT",
+                "type": "string"
+              }
+            ],
+            "title": "Basis"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "fact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "known_at": {
+            "enum": [
+              "market_open",
+              "market_close",
+              "settlement_publication"
+            ],
+            "title": "Known At",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "unit": {
+            "const": "index_points",
+            "default": "index_points",
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "basis",
+          "fact",
+          "date",
+          "known_at",
+          "value"
+        ],
+        "title": "PriceResult",
         "type": "object"
       },
       "ProductMetadata": {
@@ -780,6 +1739,312 @@
           "settlement_readiness"
         ],
         "title": "ProductMetadata",
+        "type": "object"
+      },
+      "ResearchGroupBody": {
+        "additionalProperties": false,
+        "properties": {
+          "active_exit_price": {
+            "$ref": "#/components/schemas/PriceId",
+            "default": "CLOSE"
+          },
+          "call_put": {
+            "enum": [
+              "CALL",
+              "PUT"
+            ],
+            "title": "Call Put",
+            "type": "string"
+          },
+          "dte_range": {
+            "$ref": "#/components/schemas/IntRange"
+          },
+          "entry_conditions": {
+            "items": {
+              "$ref": "#/components/schemas/UnderlyingReturnBody"
+            },
+            "title": "Entry Conditions",
+            "type": "array"
+          },
+          "entry_price": {
+            "$ref": "#/components/schemas/PriceId",
+            "default": "CLOSE"
+          },
+          "exit_condition": {
+            "$ref": "#/components/schemas/ExitBody"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          },
+          "moneyness_range": {
+            "$ref": "#/components/schemas/NumberRange"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "premium_cost_range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NumberRange"
+              },
+              {
+                "const": "UNLIMITED",
+                "type": "string"
+              }
+            ],
+            "title": "Premium Cost Range"
+          }
+        },
+        "required": [
+          "group_id",
+          "name",
+          "call_put",
+          "dte_range",
+          "moneyness_range",
+          "premium_cost_range"
+        ],
+        "title": "ResearchGroupBody",
+        "type": "object"
+      },
+      "ResearchMetadata": {
+        "properties": {
+          "assumptions": {
+            "default": [
+              "Daily long-option returns before fees, equally weighted per completed trade.",
+              "Entry index Close and volume are end-of-day facts. Same-day Open is hypothetical.",
+              "Same-day Close signal and Close valuation are idealized; High and Low are hypothetical.",
+              "Volume establishes sample eligibility after the fact."
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "call_put": {
+            "default": [
+              "CALL",
+              "PUT"
+            ],
+            "items": {
+              "enum": [
+                "CALL",
+                "PUT"
+              ],
+              "type": "string"
+            },
+            "title": "Call Put",
+            "type": "array"
+          },
+          "case_id": {
+            "const": "equity_index_options.trade_return",
+            "default": "equity_index_options.trade_return",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/ConditionDescription"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "default_active_exit_price": {
+            "$ref": "#/components/schemas/PriceId",
+            "default": "CLOSE"
+          },
+          "default_entry_price": {
+            "$ref": "#/components/schemas/PriceId",
+            "default": "CLOSE"
+          },
+          "default_exit_condition": {
+            "const": "AT_EXPIRY",
+            "default": "AT_EXPIRY",
+            "title": "Default Exit Condition",
+            "type": "string"
+          },
+          "frequency": {
+            "const": "daily",
+            "default": "daily",
+            "title": "Frequency",
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/ResourceLimits",
+            "default": {
+              "default_detail_limit": 10,
+              "max_bins": 20,
+              "max_candidate_checks": 1000000,
+              "max_detail_limit": 100,
+              "max_entry_conditions": 4,
+              "max_groups": 8,
+              "max_http_body_bytes": 65536,
+              "max_lookback_trading_days": 252,
+              "max_option_records": 250000,
+              "max_qualified_coordinates": 200000,
+              "max_warmup_calendar_days": 550,
+              "max_window_calendar_days": 732
+            }
+          },
+          "position": {
+            "const": "long",
+            "default": "long",
+            "title": "Position",
+            "type": "string"
+          },
+          "price_functions": {
+            "items": {
+              "$ref": "#/components/schemas/PriceDescription"
+            },
+            "title": "Price Functions",
+            "type": "array"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ProductMetadata"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "weight": {
+            "const": "per_completed_trade",
+            "default": "per_completed_trade",
+            "title": "Weight",
+            "type": "string"
+          },
+          "window_rule": {
+            "default": "entry_start_date <= entry_end_date <= observation_end_date <= Shanghai today",
+            "title": "Window Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "products",
+          "conditions",
+          "price_functions"
+        ],
+        "title": "ResearchMetadata",
+        "type": "object"
+      },
+      "ResearchScopeResponse": {
+        "properties": {
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entry_end_date": {
+            "format": "date",
+            "title": "Entry End Date",
+            "type": "string"
+          },
+          "entry_start_date": {
+            "format": "date",
+            "title": "Entry Start Date",
+            "type": "string"
+          },
+          "observation_end_date": {
+            "format": "date",
+            "title": "Observation End Date",
+            "type": "string"
+          },
+          "product_code": {
+            "title": "Product Code",
+            "type": "string"
+          },
+          "trace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TraceSelection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "product_code",
+          "entry_start_date",
+          "entry_end_date",
+          "observation_end_date",
+          "comparison",
+          "trace"
+        ],
+        "title": "ResearchScopeResponse",
+        "type": "object"
+      },
+      "ResourceLimits": {
+        "properties": {
+          "default_detail_limit": {
+            "default": 10,
+            "title": "Default Detail Limit",
+            "type": "integer"
+          },
+          "max_bins": {
+            "default": 20,
+            "title": "Max Bins",
+            "type": "integer"
+          },
+          "max_candidate_checks": {
+            "default": 1000000,
+            "title": "Max Candidate Checks",
+            "type": "integer"
+          },
+          "max_detail_limit": {
+            "default": 100,
+            "title": "Max Detail Limit",
+            "type": "integer"
+          },
+          "max_entry_conditions": {
+            "default": 4,
+            "title": "Max Entry Conditions",
+            "type": "integer"
+          },
+          "max_groups": {
+            "default": 8,
+            "title": "Max Groups",
+            "type": "integer"
+          },
+          "max_http_body_bytes": {
+            "default": 65536,
+            "title": "Max Http Body Bytes",
+            "type": "integer"
+          },
+          "max_lookback_trading_days": {
+            "default": 252,
+            "title": "Max Lookback Trading Days",
+            "type": "integer"
+          },
+          "max_option_records": {
+            "default": 250000,
+            "title": "Max Option Records",
+            "type": "integer"
+          },
+          "max_qualified_coordinates": {
+            "default": 200000,
+            "title": "Max Qualified Coordinates",
+            "type": "integer"
+          },
+          "max_warmup_calendar_days": {
+            "default": 550,
+            "title": "Max Warmup Calendar Days",
+            "type": "integer"
+          },
+          "max_window_calendar_days": {
+            "default": 732,
+            "title": "Max Window Calendar Days",
+            "type": "integer"
+          }
+        },
+        "title": "ResourceLimits",
         "type": "object"
       },
       "ReturnMetrics": {
@@ -854,8 +2119,8 @@
             "title": "P99",
             "type": "number"
           },
-          "population_std_dev": {
-            "title": "Population Std Dev",
+          "population_standard_deviation": {
+            "title": "Population Standard Deviation",
             "type": "number"
           },
           "sample_count": {
@@ -872,7 +2137,7 @@
           "unit",
           "mean",
           "median",
-          "population_std_dev",
+          "population_standard_deviation",
           "p5",
           "p25",
           "p50",
@@ -992,30 +2257,101 @@
         "title": "SourceCoverage",
         "type": "object"
       },
-      "TradeOutcome": {
+      "TraceBody": {
+        "additionalProperties": false,
         "properties": {
-          "entry": {
-            "$ref": "#/components/schemas/EntryObservation"
-          },
-          "exit": {
-            "$ref": "#/components/schemas/ExitResult"
-          },
-          "exit_rule": {
-            "const": "AT_EXPIRY",
-            "default": "AT_EXPIRY",
-            "title": "Exit Rule",
+          "group_id": {
+            "title": "Group Id",
             "type": "string"
           },
-          "returns": {
-            "$ref": "#/components/schemas/ReturnMetrics"
+          "kind": {
+            "default": "trades",
+            "enum": [
+              "trades",
+              "diagnostics"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit": {
+            "default": 10,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
           }
         },
         "required": [
-          "entry",
-          "exit",
-          "returns"
+          "group_id"
         ],
-        "title": "TradeOutcome",
+        "title": "TraceBody",
+        "type": "object"
+      },
+      "TraceSelection": {
+        "properties": {
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "trades",
+              "diagnostics"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "group_id",
+          "kind",
+          "offset",
+          "limit"
+        ],
+        "title": "TraceSelection",
+        "type": "object"
+      },
+      "TradeCoordinate": {
+        "properties": {
+          "contract_code": {
+            "title": "Contract Code",
+            "type": "string"
+          },
+          "entry_date": {
+            "format": "date",
+            "title": "Entry Date",
+            "type": "string"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          },
+          "product_code": {
+            "title": "Product Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id",
+          "product_code",
+          "contract_code",
+          "entry_date"
+        ],
+        "title": "TradeCoordinate",
         "type": "object"
       },
       "TradeReturnFailure": {
@@ -1057,317 +2393,49 @@
         "title": "TradeReturnFailure",
         "type": "object"
       },
-      "TradeReturnMetadata": {
+      "TradeStatus": {
+        "enum": [
+          "completed",
+          "unfinished",
+          "failed"
+        ],
+        "type": "string"
+      },
+      "UnderlyingReturnBody": {
+        "additionalProperties": false,
         "properties": {
-          "beijing_current_date": {
-            "format": "date",
-            "title": "Beijing Current Date",
+          "id": {
+            "const": "UNDERLYING_RETURN_RANGE",
+            "title": "Id",
             "type": "string"
           },
-          "call_put": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Call Put",
-            "type": "array"
+          "parameters": {
+            "$ref": "#/components/schemas/UnderlyingReturnParameters"
+          }
+        },
+        "required": [
+          "id",
+          "parameters"
+        ],
+        "title": "UnderlyingReturnBody",
+        "type": "object"
+      },
+      "UnderlyingReturnParameters": {
+        "additionalProperties": false,
+        "properties": {
+          "bounds": {
+            "$ref": "#/components/schemas/NumberRange"
           },
-          "case_id": {
-            "const": "equity_index_options.trade_return",
-            "title": "Case Id",
-            "type": "string"
-          },
-          "default_axes": {
-            "items": {
-              "$ref": "#/components/schemas/Axis"
-            },
-            "title": "Default Axes",
-            "type": "array"
-          },
-          "entry_rules": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Entry Rules",
-            "type": "array"
-          },
-          "exit_rules": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Exit Rules",
-            "type": "array"
-          },
-          "expiry_slots": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Expiry Slots",
-            "type": "array"
-          },
-          "max_combinations": {
-            "title": "Max Combinations",
+          "lookback_trading_days": {
+            "title": "Lookback Trading Days",
             "type": "integer"
-          },
-          "max_trace_references": {
-            "title": "Max Trace References",
-            "type": "integer"
-          },
-          "products": {
-            "items": {
-              "$ref": "#/components/schemas/ProductMetadata"
-            },
-            "title": "Products",
-            "type": "array"
-          },
-          "strike_rank_kinds": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Strike Rank Kinds",
-            "type": "array"
           }
         },
         "required": [
-          "case_id",
-          "products",
-          "call_put",
-          "expiry_slots",
-          "strike_rank_kinds",
-          "entry_rules",
-          "exit_rules",
-          "default_axes",
-          "max_combinations",
-          "max_trace_references",
-          "beijing_current_date"
+          "lookback_trading_days",
+          "bounds"
         ],
-        "title": "TradeReturnMetadata",
-        "type": "object"
-      },
-      "TradeReturnPlan": {
-        "properties": {
-          "axes": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/Axis"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Axes"
-          },
-          "entry_end_date": {
-            "format": "date",
-            "title": "Entry End Date",
-            "type": "string"
-          },
-          "entry_rule": {
-            "default": "UNCONDITIONAL",
-            "title": "Entry Rule",
-            "type": "string"
-          },
-          "entry_start_date": {
-            "format": "date",
-            "title": "Entry Start Date",
-            "type": "string"
-          },
-          "exit_rule": {
-            "default": "AT_EXPIRY",
-            "title": "Exit Rule",
-            "type": "string"
-          },
-          "observation_end_date": {
-            "format": "date",
-            "title": "Observation End Date",
-            "type": "string"
-          },
-          "product_code": {
-            "title": "Product Code",
-            "type": "string"
-          }
-        },
-        "required": [
-          "product_code",
-          "entry_start_date",
-          "entry_end_date",
-          "observation_end_date"
-        ],
-        "title": "TradeReturnPlan",
-        "type": "object"
-      },
-      "TradeReturnRequest": {
-        "properties": {
-          "call_put": {
-            "title": "Call Put",
-            "type": "string"
-          },
-          "entry_end_date": {
-            "format": "date",
-            "title": "Entry End Date",
-            "type": "string"
-          },
-          "entry_rule": {
-            "default": "UNCONDITIONAL",
-            "title": "Entry Rule",
-            "type": "string"
-          },
-          "entry_start_date": {
-            "format": "date",
-            "title": "Entry Start Date",
-            "type": "string"
-          },
-          "exit_rule": {
-            "default": "AT_EXPIRY",
-            "title": "Exit Rule",
-            "type": "string"
-          },
-          "expiry_slot": {
-            "title": "Expiry Slot",
-            "type": "string"
-          },
-          "observation_end_date": {
-            "format": "date",
-            "title": "Observation End Date",
-            "type": "string"
-          },
-          "product_code": {
-            "title": "Product Code",
-            "type": "string"
-          },
-          "strike_rank": {
-            "title": "Strike Rank",
-            "type": "string"
-          }
-        },
-        "required": [
-          "product_code",
-          "entry_start_date",
-          "entry_end_date",
-          "observation_end_date",
-          "call_put",
-          "expiry_slot",
-          "strike_rank"
-        ],
-        "title": "TradeReturnRequest",
-        "type": "object"
-      },
-      "TradeReturnResult": {
-        "properties": {
-          "case_id": {
-            "const": "equity_index_options.trade_return",
-            "title": "Case Id",
-            "type": "string"
-          },
-          "combinations": {
-            "items": {
-              "$ref": "#/components/schemas/CombinationResult"
-            },
-            "title": "Combinations",
-            "type": "array"
-          },
-          "execution_date": {
-            "format": "date",
-            "title": "Execution Date",
-            "type": "string"
-          },
-          "request": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TradeReturnRequest"
-              },
-              {
-                "$ref": "#/components/schemas/TradeReturnPlan"
-              }
-            ],
-            "title": "Request"
-          },
-          "samples": {
-            "items": {
-              "$ref": "#/components/schemas/TradeOutcome"
-            },
-            "title": "Samples",
-            "type": "array"
-          },
-          "sources": {
-            "items": {
-              "$ref": "#/components/schemas/SourceCoverage"
-            },
-            "title": "Sources",
-            "type": "array"
-          }
-        },
-        "required": [
-          "case_id",
-          "request",
-          "execution_date",
-          "combinations",
-          "samples",
-          "sources"
-        ],
-        "title": "TradeReturnResult",
-        "type": "object"
-      },
-      "TradeStatistics": {
-        "properties": {
-          "entry_dte": {
-            "$ref": "#/components/schemas/SeriesSummary"
-          },
-          "exit_value_rate": {
-            "$ref": "#/components/schemas/SeriesSummary"
-          },
-          "mean_entry_premium_points": {
-            "title": "Mean Entry Premium Points",
-            "type": "number"
-          },
-          "mean_exit_value_points": {
-            "title": "Mean Exit Value Points",
-            "type": "number"
-          },
-          "moneyness": {
-            "$ref": "#/components/schemas/SeriesSummary"
-          },
-          "notional_distribution": {
-            "$ref": "#/components/schemas/IntervalCountResult"
-          },
-          "notional_return": {
-            "$ref": "#/components/schemas/SeriesSummary"
-          },
-          "premium_cost_rate": {
-            "$ref": "#/components/schemas/SeriesSummary"
-          },
-          "premium_distribution": {
-            "$ref": "#/components/schemas/IntervalCountResult"
-          },
-          "premium_return": {
-            "$ref": "#/components/schemas/SeriesSummary"
-          },
-          "total_loss_rate": {
-            "title": "Total Loss Rate",
-            "type": "number"
-          },
-          "win_rate": {
-            "title": "Win Rate",
-            "type": "number"
-          }
-        },
-        "required": [
-          "premium_cost_rate",
-          "exit_value_rate",
-          "notional_return",
-          "premium_return",
-          "moneyness",
-          "entry_dte",
-          "mean_entry_premium_points",
-          "mean_exit_value_points",
-          "win_rate",
-          "total_loss_rate",
-          "notional_distribution",
-          "premium_distribution"
-        ],
-        "title": "TradeStatistics",
+        "title": "UnderlyingReturnParameters",
         "type": "object"
       },
       "WireDate": {
@@ -1408,7 +2476,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TradeReturnResult"
+                  "$ref": "#/components/schemas/OptionTradeReturnResponse"
                 }
               }
             },
@@ -1497,7 +2565,7 @@
             "CookieSession": []
           }
         ],
-        "summary": "Single"
+        "summary": "Execute"
       }
     },
     "/research/v2/equity-index-options/trade-return/metadata": {
@@ -1508,7 +2576,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TradeReturnMetadata"
+                  "$ref": "#/components/schemas/ResearchMetadata"
                 }
               }
             },
@@ -1568,116 +2636,6 @@
           }
         ],
         "summary": "Metadata"
-      }
-    },
-    "/research/v2/equity-index-options/trade-return/sweep": {
-      "post": {
-        "operationId": "sweep_option_trade_return",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OptionTradeReturnSweepBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TradeReturnResult"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OptionTradeReturnErrorResponse"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthErrorResponse"
-                }
-              }
-            },
-            "description": "HTTP access error"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthErrorResponse"
-                }
-              }
-            },
-            "description": "HTTP access error"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OptionTradeReturnErrorResponse"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OptionTradeReturnErrorResponse"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/OptionTradeReturnErrorResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/AuthErrorResponse"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OptionTradeReturnErrorResponse"
-                }
-              }
-            },
-            "description": "Service Unavailable"
-          }
-        },
-        "security": [
-          {
-            "CookieSession": []
-          }
-        ],
-        "summary": "Sweep"
       }
     }
   }

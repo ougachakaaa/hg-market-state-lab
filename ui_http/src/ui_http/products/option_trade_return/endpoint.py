@@ -1,38 +1,45 @@
 """Protected HTTP transport for Option Trade Return."""
 
 from collections.abc import Callable, Coroutine
-from datetime import date
+from datetime import UTC, date, datetime
+from json import loads
 from logging import getLogger
 from re import fullmatch
 from threading import Lock
 from time import perf_counter
 from typing import Annotated, Any, Literal
+from uuid import uuid4
 
 from fastapi import APIRouter, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, TypeAdapter
+from pydantic import BaseModel, BeforeValidator, Field, SkipValidation, TypeAdapter, ValidationError
 from starlette.exceptions import HTTPException
 
 from market_research_v2.studies.equity_index_options.trade_return import (
-    Axis,
+    LIMITS,
+    Comparison,
+    RejectedGroup,
+    ResearchGroup,
+    ResearchMetadata,
+    ResearchRequest,
+    ResearchResult,
     SourceCoverage,
     TradeReturnError,
-    TradeReturnMetadata,
-    TradeReturnPlan,
-    TradeReturnRequest,
-    TradeReturnResult,
-    execute,
-    execute_sweep,
+    TradeReturnFailure,
+    execute_groups,
     get_metadata,
 )
+
+from .group_body import ResearchGroupBody, StrictBody
+from .projection import OptionTradeReturnResponse, TraceSelection, project
 
 PATH = "/research/v2/equity-index-options/trade-return"
 _NO_STORE = {"Cache-Control": "no-store"}
 _SLOT = Lock()
 logger = getLogger(__name__)
-_RESULT = TypeAdapter(TradeReturnResult)
+_RESULT = TypeAdapter(OptionTradeReturnResponse)
 
 
 def _parse_date(value: object) -> date:
@@ -44,32 +51,75 @@ def _parse_date(value: object) -> date:
 type WireDate = Annotated[date, BeforeValidator(_parse_date)]
 
 
-class OptionTradeReturnFixedBody(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+class ComparisonBody(StrictBody):
+    left_group_id: str
+    right_group_id: str
 
+
+class TraceBody(StrictBody):
+    group_id: str
+    kind: Literal["trades", "diagnostics"] = "trades"
+    offset: int = Field(default=0, ge=0)
+    limit: int = Field(default=LIMITS.default_detail_limit, ge=1, le=LIMITS.max_detail_limit)
+
+
+class OptionTradeReturnBody(StrictBody):
     product_code: str
     entry_start_date: WireDate
     entry_end_date: WireDate
     observation_end_date: WireDate
-    entry_rule: str = "UNCONDITIONAL"
-    exit_rule: str = "AT_EXPIRY"
+    # Publish typed groups and decode each independently after envelope validation.
+    groups: list[SkipValidation[ResearchGroupBody]]
+    comparison: ComparisonBody | None = None
+    trace: TraceBody | None = None
 
 
-class OptionTradeReturnBody(OptionTradeReturnFixedBody):
-    call_put: str
-    expiry_slot: str
-    strike_rank: str
+def _groups(rows: list[Any]) -> tuple[ResearchGroup | RejectedGroup, ...]:
+    groups: list[ResearchGroup | RejectedGroup] = []
+    for row in rows:
+        if (
+            not isinstance(row, dict)
+            or type(identity := row.get("group_id")) is not str
+            or not identity.strip()
+        ):
+            raise TradeReturnError(
+                TradeReturnFailure(
+                    "invalid_request",
+                    "Each group must be an object with a nonempty group ID.",
+                    "groups",
+                )
+            )
+        try:
+            groups.append(ResearchGroupBody.model_validate(row).to_group())
+        except ValidationError as error:
+            loc = error.errors()[0]["loc"]
+            name = row.get("name")
+            groups.append(
+                RejectedGroup(
+                    identity,
+                    name if isinstance(name, str) else None,
+                    TradeReturnFailure(
+                        "invalid_request",
+                        "Invalid group configuration.",
+                        ".".join(map(str, loc)) or None,
+                        "group_validation",
+                    ),
+                )
+            )
+    return tuple(groups)
 
 
-class OptionTradeReturnAxisBody(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+def _unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    fields: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in fields:
+            raise ValueError("Duplicate JSON field")
+        fields[key] = value
+    return fields
 
-    name: str
-    values: list[str]
 
-
-class OptionTradeReturnSweepBody(OptionTradeReturnFixedBody):
-    axes: list[OptionTradeReturnAxisBody] = Field(default_factory=list)
+def _reject_constant(_: str) -> None:
+    raise ValueError("Invalid JSON constant")
 
 
 type OptionTradeReturnErrorKind = Literal[
@@ -131,6 +181,22 @@ class OptionTradeReturnRoute(APIRoute):
             if request.query_params:
                 return _error("invalid_request", "This operation does not accept query parameters.")
             try:
+                if request.method == "POST":
+                    body = bytearray()
+                    async for chunk in request.stream():
+                        if len(body) + len(chunk) > LIMITS.max_http_body_bytes:
+                            return _error(
+                                "resource_limit_exceeded", "Request body exceeds the byte limit."
+                            )
+                        body.extend(chunk)
+                    raw = bytes(body)
+                    loads(
+                        raw.decode("utf-8"),
+                        object_pairs_hook=_unique_fields,
+                        parse_constant=_reject_constant,
+                    )
+                    # Replay the bounded body for FastAPI's typed request validation.
+                    request._body = raw
                 return await handler(request)
             except RequestValidationError as error:
                 location = error.errors()[0]["loc"]
@@ -140,7 +206,7 @@ class OptionTradeReturnRoute(APIRoute):
                 if error.status_code != 400:
                     raise
                 return _error("invalid_request", "Enter valid option research parameters.")
-            except (OverflowError, RecursionError):
+            except (ValueError, OverflowError, RecursionError):
                 return _error("invalid_request", "Enter valid option research parameters.")
 
         return validated
@@ -155,10 +221,10 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
 @router.get(
     PATH + "/metadata",
     operation_id="get_option_trade_return_metadata",
-    response_model=TradeReturnMetadata,
+    response_model=ResearchMetadata,
     responses={400: _ERRORS[400], 500: _ERRORS[500]},
 )
-def metadata(response: Response) -> TradeReturnMetadata | Response:
+def metadata(response: Response) -> ResearchMetadata | Response:
     response.headers.update(_NO_STORE)
     try:
         return get_metadata()
@@ -167,13 +233,16 @@ def metadata(response: Response) -> TradeReturnMetadata | Response:
         return _error("internal_error", "Research metadata could not be read.")
 
 
-def _run(call: Callable[[], TradeReturnResult]) -> Response:
+def _run(call: Callable[[], ResearchResult], trace: TraceSelection | None) -> Response:
     if not _SLOT.acquire(blocking=False):
         return _error("execution_busy", "An option trade return execution is already in progress.")
     try:
+        execution_start = datetime.now(UTC)
         result = call()
         started = perf_counter()
-        content = _RESULT.dump_json(result, warnings="error")
+        content = _RESULT.dump_json(
+            project(result, trace, str(uuid4()), execution_start), warnings="error"
+        )
         logger.debug("HTTP serialization %.6fs", perf_counter() - started)
         return Response(content, media_type="application/json", headers=_NO_STORE)
     except TradeReturnError as error:
@@ -191,22 +260,41 @@ def _run(call: Callable[[], TradeReturnResult]) -> Response:
 @router.post(
     PATH,
     operation_id="execute_option_trade_return",
-    response_model=TradeReturnResult,
+    response_model=OptionTradeReturnResponse,
     responses=_ERRORS,
 )
-def single(body: OptionTradeReturnBody) -> Response:
-    return _run(lambda: execute(TradeReturnRequest(**body.model_dump())))
+def execute(body: OptionTradeReturnBody) -> Response:
+    trace = TraceSelection(**body.trace.model_dump()) if body.trace else None
 
+    def run() -> ResearchResult:
+        if len(body.groups) > LIMITS.max_groups:
+            raise TradeReturnError(
+                TradeReturnFailure(
+                    "resource_limit_exceeded",
+                    "Too many research groups.",
+                    "groups",
+                    "resource",
+                )
+            )
+        groups = _groups(body.groups)
+        if trace and not any(group.group_id == trace.group_id for group in groups):
+            raise TradeReturnError(
+                TradeReturnFailure(
+                    "invalid_request",
+                    "Trace group must be a requested group.",
+                    "trace.group_id",
+                )
+            )
+        comparison = Comparison(**body.comparison.model_dump()) if body.comparison else None
+        return execute_groups(
+            ResearchRequest(
+                product_code=body.product_code,
+                entry_start_date=body.entry_start_date,
+                entry_end_date=body.entry_end_date,
+                observation_end_date=body.observation_end_date,
+                groups=groups,
+                comparison=comparison,
+            )
+        )
 
-@router.post(
-    PATH + "/sweep",
-    operation_id="sweep_option_trade_return",
-    response_model=TradeReturnResult,
-    responses=_ERRORS,
-)
-def sweep(body: OptionTradeReturnSweepBody) -> Response:
-    axes = None
-    if "axes" in body.model_fields_set:
-        axes = tuple(Axis(axis.name, tuple(axis.values)) for axis in body.axes)
-    plan = TradeReturnPlan(**body.model_dump(exclude={"axes"}), axes=axes)
-    return _run(lambda: execute_sweep(plan))
+    return _run(run, trace)

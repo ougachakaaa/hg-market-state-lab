@@ -121,3 +121,20 @@ def test_calendar_spread_exports_preserve_operations_security_and_local_schema_c
 
         collect(doc["paths"])
         assert needed == set(doc["components"]["schemas"])
+
+
+def test_option_trade_return_exports_peer_groups_and_bounded_details():
+    exporter = runpy.run_path(str(ROOT / "ui_web/scripts/export_contracts.py"))
+    document = exporter["create_option_trade_return_app"]().openapi()
+    path = "/research/v2/equity-index-options/trade-return"
+    assert set(document["paths"]) == {path, path + "/metadata"}
+    schema = document["components"]["schemas"]
+    group = schema["OptionTradeReturnBody"]["properties"]["groups"]["items"]
+    assert group["title"] == "ResearchGroupBody"
+    assert {"group_id", "dte_range", "moneyness_range"} <= set(group["required"])
+    assert group["additionalProperties"] is False
+    for suffix, method in (("", "post"), ("/metadata", "get")):
+        assert document["paths"][path + suffix][method]["security"] == [{"CookieSession": []}]
+    assert {"ConditionDescription", "PriceDescription", "GroupAnalysis", "IntervalCountResult",
+            "PairedAnalysis", "GroupTrade", "GroupDiagnostic"} <= set(schema)
+    assert "sweep_option_trade_return" not in str(document)

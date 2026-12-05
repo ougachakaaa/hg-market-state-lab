@@ -9,7 +9,9 @@ from typing import Literal
 
 from data_lake.datasets.tushare_equity_index_options import OptionsDailyRow
 
-from .group_models import Bounds, DteAtMost, FactReference, PriceId, PriceResult
+from .group_models import ASSUMPTIONS, Bounds, DteAtMost, FactReference, PriceId, PriceResult
+from .limits import LIMITS, ResourceLimits
+from .models import CASE_ID, ProductMetadata
 
 
 class Signal(Enum):
@@ -39,12 +41,23 @@ def dte_signal(dte: int | None, condition: DteAtMost) -> Signal:
 
 
 @dataclass(frozen=True, slots=True)
+class ParameterDescription:
+    name: str
+    kind: Literal["integer", "number", "number_range"]
+    unit: str
+    required: bool = True
+    minimum: int | float | None = None
+    maximum: int | float | None = None
+    inclusive_ordered_bounds: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class ConditionDescription:
     id: str
     name: str
     description: str
     position: Literal["entry", "exit"]
-    parameters: tuple[tuple[str, str, str], ...]
+    parameters: tuple[ParameterDescription, ...]
     dependencies: tuple[str, ...]
 
 
@@ -54,16 +67,38 @@ class ConditionDefinition[Value, Parameters]:
     evaluate: Callable[[Value, Parameters], Signal]
 
 
+LOOKBACK = ParameterDescription(
+    "lookback_trading_days",
+    "integer",
+    "trading_days",
+    minimum=1,
+    maximum=LIMITS.max_lookback_trading_days,
+)
+RETURN_BOUNDS = ParameterDescription(
+    "bounds",
+    "number_range",
+    "ratio",
+    minimum=-1,
+    inclusive_ordered_bounds=True,
+)
+MAX_DTE = ParameterDescription("max_dte", "integer", "calendar_days", minimum=0)
+AT_EXPIRY = ConditionDescription(
+    "AT_EXPIRY",
+    "At expiry",
+    "Use verified formal settlement on the last trading day.",
+    "exit",
+    (),
+    ("CFFEX Calendar", "verified final settlement"),
+)
+DEFAULT_PRICE: Literal["CLOSE"] = "CLOSE"
+
 UNDERLYING_RETURN = ConditionDefinition(
     ConditionDescription(
         "UNDERLYING_RETURN_RANGE",
         "Underlying cumulative return",
         "Current Close divided by the Close N CFFEX trading days earlier, minus one.",
         "entry",
-        (
-            ("lookback_trading_days", "trading days", "positive integer"),
-            ("bounds", "ratio", "finite ordered inclusive bounds, minimum -1"),
-        ),
+        (LOOKBACK, RETURN_BOUNDS),
         ("CFFEX Calendar", "Index Daily Close"),
     ),
     historical_signal,
@@ -75,7 +110,7 @@ DTE_THRESHOLD = ConditionDefinition(
         "DTE at most",
         "Remaining natural days to formal expiry at or below the threshold.",
         "exit",
-        (("max_dte", "natural days", "nonnegative integer"),),
+        (MAX_DTE,),
         ("CFFEX Calendar", "validated Instrument expiry"),
     ),
     dte_signal,
@@ -143,3 +178,47 @@ PRICES = {
         attrgetter("close"),
     ),
 }
+
+
+@dataclass(frozen=True, slots=True)
+class PriceDescription:
+    id: PriceId
+    name: str
+    description: str
+    fact_field: str
+    known_at: Literal["market_open", "market_close"]
+    positions: tuple[Literal["entry", "active_exit"], ...] = ("entry", "active_exit")
+    parameters: tuple[ParameterDescription, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class ResearchMetadata:
+    products: tuple[ProductMetadata, ...]
+    conditions: tuple[ConditionDescription, ...]
+    price_functions: tuple[PriceDescription, ...]
+    limits: ResourceLimits = LIMITS
+    case_id: Literal["equity_index_options.trade_return"] = CASE_ID
+    default_entry_price: PriceId = DEFAULT_PRICE
+    default_active_exit_price: PriceId = DEFAULT_PRICE
+    default_exit_condition: Literal["AT_EXPIRY"] = "AT_EXPIRY"
+    frequency: Literal["daily"] = "daily"
+    position: Literal["long"] = "long"
+    weight: Literal["per_completed_trade"] = "per_completed_trade"
+    call_put: tuple[Literal["CALL", "PUT"], ...] = ("CALL", "PUT")
+    window_rule: str = (
+        "entry_start_date <= entry_end_date <= observation_end_date <= Shanghai today"
+    )
+    assumptions: tuple[str, ...] = ASSUMPTIONS
+
+
+def get_metadata() -> ResearchMetadata:
+    from .data import PRODUCTS
+
+    return ResearchMetadata(
+        tuple(PRODUCTS.values()),
+        (UNDERLYING_RETURN.description, DTE_THRESHOLD.description, AT_EXPIRY),
+        tuple(
+            PriceDescription(p.id, p.name, p.description, p.field, p.known_at)
+            for p in PRICES.values()
+        ),
+    )

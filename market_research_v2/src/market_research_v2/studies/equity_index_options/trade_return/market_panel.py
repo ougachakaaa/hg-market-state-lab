@@ -5,12 +5,14 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date, timedelta
 from math import isfinite
+from typing import Literal
 
 from data_lake.datasets.tushare_equity_index_options import OptionsDailyRow
 
 from .capabilities import positive
 from .data import CalendarFacts, MarketFacts, third_friday
 from .group_models import DailyCoverage, FactReference, ResearchRequest
+from .limits import LIMITS
 from .models import TradeReturnError
 
 CALENDAR = "tushare_trade_calendar"
@@ -82,13 +84,15 @@ class MarketPanel:
 
     def _prepare_warmup(self, start: date, lookback: int) -> None:
         lower = self.support_start
+        floor = max(1, start.toordinal() - LIMITS.max_warmup_calendar_days)
         while (
             bisect_left(self.calendar.open_days, start) < lookback
-            and lower > date.min
+            and lower.toordinal() > floor
             and self.calendar.covers(lower, start - ONE_DAY)
         ):
             # Grow backward in disjoint windows; exchange closures may require another read.
-            earlier = date.fromordinal(max(1, lower.toordinal() - min(366, max(14, 2 * lookback))))
+            step = min(366, max(14, 2 * lookback))
+            earlier = date.fromordinal(max(floor, lower.toordinal() - step))
             last = lower - ONE_DAY
             try:
                 extension, failed = self.market.read_calendar(earlier, last)
@@ -195,6 +199,7 @@ class MarketPanel:
                 self.market.option_missing,
             ),
         ):
+            status: Literal["available", "proven_empty", "missing", "upstream_unavailable"]
             for day in sorted(usage[dataset]):
                 if dataset == OPTIONS and day in available and not available[day]:
                     status = "proven_empty"

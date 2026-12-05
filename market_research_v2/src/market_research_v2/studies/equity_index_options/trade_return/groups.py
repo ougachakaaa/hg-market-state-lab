@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from bisect import bisect_left, bisect_right
 from collections import Counter
 from dataclasses import dataclass, field
@@ -13,11 +14,25 @@ from zoneinfo import ZoneInfo
 
 from data_lake.datasets.tushare_equity_index_options import OptionsDailyRow
 
-from .capabilities import DTE_THRESHOLD, PRICES, UNDERLYING_RETURN, Signal, bounded, positive
+from .analysis import analyze
+from .analysis_models import Comparison
+from .capabilities import (
+    AT_EXPIRY,
+    DTE_THRESHOLD,
+    LOOKBACK,
+    MAX_DTE,
+    PRICES,
+    RETURN_BOUNDS,
+    UNDERLYING_RETURN,
+    Signal,
+    bounded,
+    positive,
+)
 from .data import PRODUCTS, MarketFacts, third_friday
 from .finance import final_settlement, return_metrics, same_instrument, valid_units
 from .group_models import (
     DteAtMost,
+    ExecutionTimings,
     FactReference,
     GroupAccounting,
     GroupDiagnostic,
@@ -26,14 +41,16 @@ from .group_models import (
     GroupStatus,
     GroupTrade,
     PriceResult,
+    RejectedGroup,
     ResearchGroup,
     ResearchRequest,
     ResearchResult,
     TradeCoordinate,
     UnderlyingReturnRange,
 )
+from .limits import LIMITS
 from .market_panel import CALENDAR, INDEX, OPTIONS, MarketPanel, dates
-from .models import TradeReturnError, TradeReturnFailure
+from .models import FailureKind, TradeReturnError, TradeReturnFailure
 
 logger = getLogger(__name__)
 
@@ -62,19 +79,42 @@ def _validate_request(request: ResearchRequest, today: date) -> None:
         type(groups) is not tuple
         or not groups
         or any(
-            not isinstance(group, ResearchGroup)
+            not isinstance(group, ResearchGroup | RejectedGroup)
             or type(group.group_id) is not str
             or not group.group_id.strip()
             for group in groups
         )
     ):
         raise TradeReturnError(_invalid("Supply one or more groups with identities.", "groups"))
+    if len(groups) > LIMITS.max_groups:
+        raise TradeReturnError(_resource("Too many research groups.", "groups"))
+    window_days = (request.observation_end_date - request.entry_start_date).days + 1
+    if window_days > LIMITS.max_window_calendar_days:
+        raise TradeReturnError(
+            _resource("Research window exceeds the calendar-day limit.", "observation_end_date")
+        )
     if len({group.group_id for group in groups}) != len(groups):
         raise TradeReturnError(_invalid("Group identities must be unique.", "group_id"))
 
+    comparison = request.comparison
+    if comparison is not None:
+        ids = {group.group_id for group in groups}
+        if (
+            not isinstance(comparison, Comparison)
+            or type(comparison.left_group_id) is not str
+            or type(comparison.right_group_id) is not str
+            or comparison.left_group_id == comparison.right_group_id
+            or {comparison.left_group_id, comparison.right_group_id} - ids
+        ):
+            raise TradeReturnError(_invalid("Specify two distinct requested groups.", "comparison"))
+
+
+def _resource(detail: str, param: str) -> TradeReturnFailure:
+    return TradeReturnFailure("resource_limit_exceeded", detail, param, "resource")
+
 
 def _finite_number(value: object) -> bool:
-    if type(value) not in (int, float):
+    if not isinstance(value, int | float) or type(value) not in (int, float):
         return False
     try:
         return isfinite(value)
@@ -94,6 +134,19 @@ def _bounds(value: object, *, integer: bool = False, minimum: float | None = Non
 
 
 def _validate_group(group: ResearchGroup) -> TradeReturnFailure | None:
+    conditions = group.entry_conditions
+    if type(conditions) is tuple:
+        if len(conditions) > LIMITS.max_entry_conditions:
+            return _resource("Too many entry conditions.", "entry_conditions")
+        if any(
+            type(condition) is UnderlyingReturnRange
+            and type(condition.lookback_trading_days) is int
+            and condition.lookback_trading_days > LIMITS.max_lookback_trading_days
+            for condition in conditions
+        ):
+            return _resource(
+                "Historical lookback exceeds the trading-day limit.", "entry_conditions"
+            )
     exit_condition = group.exit_condition
     for param, valid in (
         ("name", type(group.name) is str and bool(group.name.strip())),
@@ -110,18 +163,18 @@ def _validate_group(group: ResearchGroup) -> TradeReturnFailure | None:
             and all(
                 type(condition) is UnderlyingReturnRange
                 and type(condition.lookback_trading_days) is int
-                and condition.lookback_trading_days > 0
-                and _bounds(condition.bounds, minimum=-1)
+                and condition.lookback_trading_days >= (LOOKBACK.minimum or 1)
+                and _bounds(condition.bounds, minimum=RETURN_BOUNDS.minimum)
                 for condition in group.entry_conditions
             ),
         ),
         (
             "exit_condition",
-            exit_condition == "AT_EXPIRY"
+            exit_condition == AT_EXPIRY.id
             or (
                 type(exit_condition) is DteAtMost
                 and type(exit_condition.max_dte) is int
-                and exit_condition.max_dte >= 0
+                and exit_condition.max_dte >= (MAX_DTE.minimum or 0)
             ),
         ),
         ("entry_price", type(group.entry_price) is str and group.entry_price in PRICES),
@@ -144,7 +197,10 @@ class EntryDayCoverage:
 
 
 def _entry_day_coverage(panel: MarketPanel) -> EntryDayCoverage:
-    proven, empty, unknown, diagnostics = [], [], [], []
+    proven: list[date] = []
+    empty: list[date] = []
+    unknown: list[date] = []
+    diagnostics: list[GroupDiagnostic] = []
     request = panel.request
     for day in dates(request.entry_start_date, request.entry_end_date):
         if day not in panel.calendar.days:
@@ -322,7 +378,7 @@ def _screen(panel: MarketPanel, work: GroupWork, row: OptionsDailyRow) -> None:
 
     problem = _lifecycle_problem(panel, work, row)
     volume_fact = panel.reference(OPTIONS, row.contract_code, day, "volume")
-    for stage, reason, fact in (
+    for stage, issue, fact in (
         ("entry_instrument", problem, None),
         ("entry_instrument", None if valid_units(row) else "invalid_contract_units", None),
         (
@@ -339,9 +395,9 @@ def _screen(panel: MarketPanel, work: GroupWork, row: OptionsDailyRow) -> None:
             underlying_fact,
         ),
     ):
-        if reason is not None:
+        if issue is not None:
             entry_problems.append(
-                GroupDiagnostic(stage, reason, day, row.contract_code, day, fact=fact)
+                GroupDiagnostic(stage, issue, day, row.contract_code, day, fact=fact)
             )
     if entry_problems:
         work.entry_failures += 1
@@ -371,7 +427,7 @@ def _screen(panel: MarketPanel, work: GroupWork, row: OptionsDailyRow) -> None:
 class ExitMatch:
     date: date | None = None
     reason: str | None = None
-    unknown: date | None = None
+    unknown: dt.date | None = None
 
 
 class ExitMatcher:
@@ -419,7 +475,7 @@ class ExitMatcher:
             if first is not None:
                 return ExitMatch(first, group.exit_condition.id)
         if expiry <= self.panel.request.observation_end_date:
-            return ExitMatch(expiry, "AT_EXPIRY")
+            return ExitMatch(expiry, AT_EXPIRY.id)
         return ExitMatch()
 
 
@@ -460,7 +516,7 @@ def _resolve_exit(
         return GroupTrade(entry, "unfinished")
     if not panel.calendar.days.get(day):
         return failed("exit_calendar", "exit_day_not_open", day)
-    expiry_exit = reason == "AT_EXPIRY"
+    expiry_exit = reason == AT_EXPIRY.id
     readiness = panel.market.product.settlement_readiness
     if expiry_exit and readiness != "verified":
         return failed("settlement", readiness, day)
@@ -572,19 +628,18 @@ def _finish_group(
 def execute_groups(request: ResearchRequest) -> ResearchResult:
     today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
     _validate_request(request, today)
-    invalid = {
-        group.group_id: failure
-        for group in request.groups
-        if (failure := _validate_group(group)) is not None
-    }
-    results = {
-        group.group_id: GroupResult(group, "failed", failure=invalid[group.group_id])
-        for group in request.groups
-        if group.group_id in invalid
-    }
-    active = [group for group in request.groups if group.group_id not in invalid]
+    results = {}
+    active = []
+    for group in request.groups:
+        failure = group.failure if isinstance(group, RejectedGroup) else _validate_group(group)
+        if failure is not None:
+            results[group.group_id] = GroupResult(group, "failed", failure=failure)
+        else:
+            assert isinstance(group, ResearchGroup)
+            active.append(group)
     if not active:
-        return ResearchResult(request, today, tuple(results.values()))
+        analyzed, paired = analyze(tuple(results.values()), request.comparison)
+        return ResearchResult(request, today, analyzed, comparison=paired)
 
     started = perf_counter()
     market = MarketFacts(PRODUCTS[request.product_code])
@@ -597,13 +652,34 @@ def execute_groups(request: ResearchRequest) -> ResearchResult:
     )
     coverage = _entry_day_coverage(panel)
     known = sum(len(market.chains[day]) for day in coverage.proven)
+    if not coverage.proven and not coverage.empty and coverage.unknown:
+        kind: FailureKind = (
+            "upstream_unavailable"
+            if all(d.reason == "upstream_unavailable" for d in coverage.diagnostics)
+            else "coverage_insufficient"
+        )
+        raise TradeReturnError(
+            TradeReturnFailure(
+                kind, "Common entry coverage could not be established.", stage="entry"
+            ),
+            tuple(market.sources),
+        )
+    if known * len(active) > LIMITS.max_candidate_checks:
+        raise TradeReturnError(_resource("Candidate checks exceed the request limit.", "groups"))
     preparation_time = perf_counter() - started
     works = [GroupWork(group, request.entry_start_date, request.entry_end_date) for group in active]
     started = perf_counter()
+    qualified = 0
     for work in works:
         for day in coverage.proven:
+            prior = len(work.entries)
             for row in market.chains[day]:
                 _screen(panel, work, row)
+            qualified += len(work.entries) - prior
+            if qualified > LIMITS.max_qualified_coordinates:
+                raise TradeReturnError(
+                    _resource("Qualified coordinates exceed the request limit.", "groups")
+                )
     screening_time = perf_counter() - started
 
     started = perf_counter()
@@ -619,7 +695,7 @@ def execute_groups(request: ResearchRequest) -> ResearchResult:
             if match.date is not None
             and panel.calendar.days.get(match.date)
             and panel.first_observation_gap(row.trade_date, match.date) is None
-            and (market.product.settlement_readiness == "verified" or match.reason != "AT_EXPIRY")
+            and (market.product.settlement_readiness == "verified" or match.reason != AT_EXPIRY.id)
         }
     )
     preparation_time += perf_counter() - started
@@ -630,19 +706,24 @@ def execute_groups(request: ResearchRequest) -> ResearchResult:
             for (entry, row), match in zip(work.entries, group_matches, strict=True)
         )
         results[work.group.group_id] = _finish_group(panel, work, coverage, known, trades)
+    returns_time = perf_counter() - started
+    started = perf_counter()
+    analyzed, paired = analyze(
+        tuple(results[group.group_id] for group in request.groups),
+        request.comparison,
+    )
+    timings = ExecutionTimings(
+        preparation_time,
+        screening_time,
+        matching_time,
+        returns_time,
+        perf_counter() - started,
+    )
     logger.debug(
-        "Peer group computation: %d option records, %d index records, %d groups, "
-        "preparation %.6fs, screening %.6fs, exit matching and returns %.6fs",
+        "Peer group computation: %d option records, %d index records, %d groups, %s",
         sum(map(len, market.chains.values())),
         len(market.index_close),
         len(works),
-        preparation_time,
-        screening_time,
-        matching_time + perf_counter() - started,
+        timings,
     )
-    return ResearchResult(
-        request,
-        today,
-        tuple(results[group.group_id] for group in request.groups),
-        tuple(market.sources),
-    )
+    return ResearchResult(request, today, analyzed, tuple(market.sources), paired, timings=timings)

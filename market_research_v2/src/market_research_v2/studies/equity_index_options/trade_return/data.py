@@ -11,6 +11,7 @@ from data_lake.datasets import tushare_equity_index_options as options
 from data_lake.datasets import tushare_index_daily as index
 from data_lake.datasets import tushare_trade_calendar as calendar
 
+from .limits import LIMITS
 from .models import (
     FailureKind,
     ProductMetadata,
@@ -57,7 +58,7 @@ class MarketFacts:
         self.index_close: dict[date, float] = {}
         self.option_missing: dict[date, str] = {}
         self.index_missing: dict[date, str] = {}
-        self.index_problem: str | None = None
+        self._option_records = 0
 
     def _export(
         self,
@@ -144,21 +145,6 @@ class MarketFacts:
         )
         return exported, ensure_failed
 
-    def calendar(self, start: date, end: date, observation_end: date) -> CalendarFacts:
-        # Include the nominal expiry before an entry window that starts late in its month.
-        nominal = third_friday(start.year, start.month)
-        support_start = min(start, nominal)
-        facts, failed = self.read_calendar(support_start, observation_end)
-        if not facts.covers(start, end):
-            kind: FailureKind = "upstream_unavailable" if failed else "coverage_insufficient"
-            raise TradeReturnError(
-                TradeReturnFailure(
-                    kind, "CFFEX entry-window coverage could not be proved.", stage="calendar"
-                ),
-                tuple(self.sources),
-            )
-        return facts
-
     def read_calendar(
         self, support_start: date, observation_end: date
     ) -> tuple[CalendarFacts, bool]:
@@ -217,7 +203,6 @@ class MarketFacts:
                 stage,
             )
         except TradeReturnError as error:
-            self.index_problem = error.failure.kind
             self.index_missing.update(dict.fromkeys(days, error.failure.kind))
             return
         started = perf_counter()
@@ -228,15 +213,10 @@ class MarketFacts:
             if row.index_code == scope[0] and row.trade_date in targets
         }
         if (
-            view.coverage.requested_units != len(days)
-            or len(closes) != len(view.records)
-            or len(closes) != view.coverage.successful_units
+            view.coverage.requested_units == len(days)
+            and len(closes) == len(view.records) == view.coverage.successful_units
         ):
-            self.index_problem = "coverage_insufficient"
-        else:
             self.index_close.update(closes)
-            if failed:
-                self.index_problem = "upstream_unavailable"
         self.index_missing.update(
             dict.fromkeys(
                 targets.difference(self.index_close),
@@ -271,6 +251,17 @@ class MarketFacts:
         except TradeReturnError as error:
             self.option_missing.update(dict.fromkeys(days, error.failure.kind))
             return
+
+        self._option_records += len(view.records)
+        if self._option_records > LIMITS.max_option_records:
+            raise TradeReturnError(
+                TradeReturnFailure(
+                    "resource_limit_exceeded",
+                    "Option records exceed the request limit.",
+                    stage=stage,
+                ),
+                tuple(self.sources),
+            )
 
         started = perf_counter()
         targets = set(days)

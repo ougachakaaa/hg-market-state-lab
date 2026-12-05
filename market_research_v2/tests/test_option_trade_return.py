@@ -8,25 +8,15 @@ import pytest
 from data_lake import CoverageResult, OperationError
 from data_lake.datasets.tushare_equity_index_options import OptionsDailyRow
 from market_research_v2.studies.equity_index_options.trade_return import (
-    Axis,
+    Comparison,
     DteAtMost,
     ResearchGroup,
     ResearchRequest,
     TradeReturnError,
-    TradeReturnPlan,
-    TradeReturnRequest,
     UnderlyingReturnRange,
-    case,
     data,
-    execute,
     execute_groups,
-    execute_sweep,
     get_metadata,
-)
-from market_research_v2.studies.equity_index_options.trade_return.computation import (
-    _expected_months,
-    _settlement_month,
-    _strike,
 )
 
 START = date(2025, 10, 16)
@@ -36,7 +26,6 @@ NEXT_EXPIRY = date(2025, 11, 21)
 FIXED = dict(
     product_code="MO", entry_start_date=START, entry_end_date=ROLL, observation_end_date=NEXT_EXPIRY
 )
-CHOICE = dict(call_put="CALL", expiry_slot="M0", strike_rank="ATM")
 OCTOBER = ("202510", "202511", "202512", "202603", "202606", "202609")
 NOVEMBER = ("202511", "202512", "202601", "202603", "202606", "202609")
 
@@ -111,7 +100,8 @@ def source(monkeypatch):
 
         def ensure(self, request):
             state.calls[self.view, "ensure", request.start_date, request.end_date] += 1
-            assert self.view != "calendar" or not state.calendar_offline
+            if self.view == "calendar" and state.calendar_offline:
+                raise OperationError("Offline")
 
         def export(self, request):
             state.calls[self.view, "export", request.start_date, request.end_date] += 1
@@ -160,254 +150,6 @@ def source(monkeypatch):
         service = Service(dataset, view, version, scope)
         monkeypatch.setattr(module, "create_service", lambda service=service: service)
     return state
-
-
-def single(**overrides):
-    return execute(TradeReturnRequest(**(FIXED | CHOICE | overrides)))
-
-
-@pytest.mark.parametrize(
-    ("day", "closed", "expected"),
-    [
-        (date(2022, 7, 22), (), ("202208", "202209", "202210", "202212", "202303", "202306")),
-        (EXPIRY, (), OCTOBER),
-        (ROLL, (), NOVEMBER),
-        (ROLL, (EXPIRY,), OCTOBER),
-        (date(2025, 10, 21), (EXPIRY,), NOVEMBER),
-        (date(2025, 12, 22), (), ("202601", "202602", "202603", "202606", "202609", "202612")),
-    ],
-)
-def test_expiry_slot_structure(day, closed, expected):
-    days = {
-        item: item.weekday() < 5 and item not in closed
-        for item in _dates(
-            day.replace(day=1),
-            day,
-        )
-    }
-    facts = data.CalendarFacts(days, tuple(item for item, opened in days.items() if opened))
-    months = _expected_months(day, "MO", facts)
-    assert tuple(_settlement_month(month) for month in months) == expected
-
-
-@pytest.mark.parametrize(
-    ("direction", "rank", "expected"),
-    [
-        ("CALL", "ATM", 100),
-        ("PUT", "OTM 1", 100),
-        ("CALL", "OTM 1", 130),
-        ("CALL", "ITM 2", 90),
-        ("PUT", "ITM 1", 130),
-        ("PUT", "OTM 2", 90),
-        ("PUT", "ITM 2", None),
-        ("CALL", "OTM " + "9" * 5000, None),
-    ],
-)
-def test_strike_geometry(direction, rank, expected):
-    assert _strike((90.0, 100.0, 130.0), 115.0, rank, direction) == expected
-
-
-def test_outcomes_coverage_statistics_and_trace(source):
-    result = single()
-    group = result.combinations[0]
-    assert group.status == "success"
-    assert [day.status for day in group.candidates] == [
-        "completed",
-        "entry_ineligible",
-        "completed",
-    ]
-    assert group.accounting.candidate_days == 3
-    assert group.accounting.completed == 2
-    assert group.benchmark == "same_combination_statistics"
-    first, second = result.samples
-    assert first.entry.entry_date == START and first.entry.entry_premium == 6.0
-    assert first.entry.entry_dte == 1 and first.entry.contract_multiplier == 100
-    assert first.entry.moneyness == pytest.approx(-15 / 115)
-    assert first.exit.exit_date == EXPIRY and first.exit.exit_value == 0.0
-    assert first.exit.holding_calendar_days == first.exit.holding_trading_days == 1
-    assert first.returns.pnl_points == -6 and first.returns.pnl_amount == -600
-    assert second.exit.holding_calendar_days == 32 and second.exit.holding_trading_days == 24
-    assert first.entry.contract_code != second.entry.contract_code
-    for candidate in (group.candidates[0], group.candidates[2]):
-        outcome = result.samples[candidate.sample_index]
-        assert candidate.contract_code == outcome.entry.contract_code
-        r = outcome.returns
-        assert r.notional_return == pytest.approx(r.exit_value_rate - r.premium_cost_rate)
-    assert group.statistics.mean_exit_value_points == 7
-    assert group.statistics.win_rate == group.statistics.total_loss_rate == 0.5
-    assert group.statistics.notional_return.mean == pytest.approx(1 / 115)
-    assert sum(bin.count for bin in group.statistics.notional_distribution.bins) == 2
-    assert source.calls["options_daily", "export", NEXT_EXPIRY, NEXT_EXPIRY] == 1
-
-
-def test_zero_volume_and_zero_close_do_not_renumber(source):
-    source.chain[START] = [
-        replace(row, volume=0.0) if row.strike == 100 else row for row in source.chain[START]
-    ]
-    result = single(call_put="PUT", strike_rank="OTM 1", entry_end_date=START)
-    excluded = result.combinations[0].candidates[0]
-    assert excluded.status == "entry_ineligible" and excluded.reason == "nonpositive_volume"
-    assert "-100-" in excluded.contract_code
-    source.chain[START] = [
-        replace(row, close=0.0, volume=20.0) if row.strike == 100 else row
-        for row in source.chain[START]
-    ]
-    assert (
-        single(entry_end_date=START).combinations[0].candidates[0].reason == "invalid_entry_close"
-    )
-
-
-@pytest.mark.parametrize("breakage", ("month", "leg"))
-def test_incomplete_chain_fails_with_candidate_evidence(source, breakage):
-    source.chain[START] = [
-        row
-        for i, row in enumerate(source.chain[START])
-        if (row.settlement_month != "202510" if breakage == "month" else i != 0)
-    ]
-    group = single().combinations[0]
-    assert group.status == "failed" and group.failure.kind == "coverage_insufficient"
-    assert group.accounting.missing_data == 1 and group.accounting.completed == 1
-    assert group.statistics is None
-
-
-def test_observation_boundary_and_missing_settlement_are_distinct(source):
-    source.chain.pop(NEXT_EXPIRY)
-    missing = single().combinations[0]
-    assert missing.failure.kind == "coverage_insufficient"
-    assert missing.candidates[-1].reason == "expiry_options_coverage_insufficient"
-    source.calls.clear()
-    pending = single(observation_end_date=ROLL).combinations[0]
-    assert pending.status == "success"
-    assert pending.candidates[-1].status == "not_expired"
-    assert pending.candidates[-1].entry.delist_date == NEXT_EXPIRY
-    assert source.calls["options_daily", "export", NEXT_EXPIRY, NEXT_EXPIRY] == 0
-
-
-@pytest.mark.parametrize("settle", (-1.0, None))
-def test_invalid_final_settlement_is_excluded(source, settle):
-    source.chain[NEXT_EXPIRY] = [
-        replace(row, settle=settle) if row.strike == 100 else row
-        for row in source.chain[NEXT_EXPIRY]
-    ]
-    group = single().combinations[0]
-    assert group.candidates[-1].reason == "invalid_final_settlement"
-    source.chain[NEXT_EXPIRY] = [
-        row
-        for row in source.chain[NEXT_EXPIRY]
-        if not (row.strike == 100 and row.call_put == "CALL")
-    ]
-    group = single().combinations[0]
-    assert group.candidates[-1].status == "missing_data"
-
-
-def test_empty_prelisting_and_constant_extreme_distribution(source):
-    prior = date(2022, 7, 21)
-    source.chain[prior] = []
-    result = single(entry_start_date=prior, entry_end_date=prior, observation_end_date=prior)
-    group = result.combinations[0]
-    assert group.status == "empty" and group.statistics is None
-    assert group.candidates[0].status == "pre_listing"
-    source.chain[START] = [replace(row, close=0.0001) for row in source.chain[START]]
-    result = single(entry_end_date=START, expiry_slot="M1", observation_end_date=NEXT_EXPIRY)
-    summary = result.combinations[0].statistics
-    assert summary.premium_return.mean > 100_000
-    assert summary.premium_return.population_std_dev == 0
-    histogram = summary.premium_distribution
-    assert len(histogram.bins) == histogram.bins[0].count == 1
-    assert histogram.edges[0] <= summary.premium_return.mean <= histogram.edges[1]
-
-
-def test_partial_prelisting_coverage_uses_read_only_confirmation(source):
-    first = date(2022, 7, 20)
-    second = date(2022, 7, 21)
-    source.chain[second] = []
-    result = single(entry_start_date=first, entry_end_date=second, observation_end_date=second)
-    group = result.combinations[0]
-    assert group.status == "failed"
-    assert [candidate.status for candidate in group.candidates] == ["missing_data", "pre_listing"]
-    for day in (first, second):
-        assert source.calls["options_daily", "ensure", day, day] == 0
-        assert source.calls["options_daily", "export", day, day] == 1
-
-
-def test_sweep_expiry_gap_affects_only_dependent_combination(source):
-    source.chain.pop(NEXT_EXPIRY)
-    result = execute_sweep(
-        TradeReturnPlan(
-            **(FIXED | {"entry_end_date": START}),
-            axes=(
-                Axis("expiry_slot", ("M0", "M1")),
-                Axis("call_put", ("CALL",)),
-                Axis("strike_rank", ("ATM",)),
-            ),
-        )
-    )
-    unaffected, affected = result.combinations
-    assert unaffected.status == "success"
-    assert affected.status == "failed"
-    assert affected.failure.kind == "coverage_insufficient"
-    assert unaffected.accounting.completed == affected.accounting.missing_data == 1
-
-
-def test_sweep_order_isolation_and_reuse(source):
-    expected = single().combinations[0]
-    source.calls.clear()
-    axes = (
-        Axis("strike_rank", ("ATM", "OTM 99")),
-        Axis("call_put", ("PUT", "BAD", "CALL")),
-        Axis("expiry_slot", ("M0", "M1")),
-    )
-    result = execute_sweep(TradeReturnPlan(**FIXED, axes=axes))
-    assert [
-        (group.parameters.strike_rank, group.parameters.call_put, group.parameters.expiry_slot)
-        for group in result.combinations[:4]
-    ] == [
-        ("ATM", "PUT", "M0"),
-        ("ATM", "PUT", "M1"),
-        ("ATM", "BAD", "M0"),
-        ("ATM", "BAD", "M1"),
-    ]
-    assert result.combinations[2].failure.kind == "invalid_request"
-    assert result.combinations[4].statistics == expected.statistics
-    assert result.combinations[4].accounting == expected.accounting
-    assert result.combinations[6].status == "empty"
-    assert source.calls["options_daily", "ensure", START, ROLL] == 1
-    assert source.calls["options_daily", "export", NEXT_EXPIRY, NEXT_EXPIRY] == 1
-    assert source.calls["index_daily", "ensure", START, ROLL] == 1
-    assert source.calls["calendar", "ensure", START, NEXT_EXPIRY] == 1
-    assert result == execute_sweep(TradeReturnPlan(**FIXED, axes=axes))
-
-
-def test_sweep_validation_before_io_and_calendar_failure(source, monkeypatch):
-    assert sum(len(axis.values) for axis in get_metadata().default_axes) == 11
-    with pytest.raises(TradeReturnError, match="supported and unique"):
-        execute_sweep(TradeReturnPlan(**FIXED, axes=(Axis("unknown", ("CALL",)),)))
-    with pytest.raises(TradeReturnError) as error:
-        execute_sweep(
-            TradeReturnPlan(
-                **FIXED, axes=(Axis("strike_rank", tuple(f"OTM {n}" for n in range(1, 44))),)
-            )
-        )
-    assert error.value.failure.kind == "resource_limit_exceeded"
-    with pytest.raises(TradeReturnError):
-        single(observation_end_date=START)
-    assert not source.calls
-
-    monkeypatch.setattr(case, "MAX_TRACE_REFERENCES", 3)
-    with pytest.raises(TradeReturnError) as error:
-        execute_sweep(TradeReturnPlan(**FIXED))
-    assert error.value.failure.kind == "resource_limit_exceeded"
-    assert {dataset for dataset, *_ in source.calls} == {"calendar"}
-    source.calendar_missing.add(START)
-    result = execute_sweep(TradeReturnPlan(**FIXED))
-    assert len(result.combinations) == 36
-    assert all(
-        group.accounting is None and group.failure.kind == "coverage_insufficient"
-        for group in result.combinations
-    )
-    with pytest.raises(TradeReturnError) as error:
-        single()
-    assert error.value.failure.kind == "coverage_insufficient"
 
 
 def research_group(**overrides):
@@ -517,7 +259,15 @@ def test_peer_group_prices_and_cost_use_the_selected_field(source):
     opened, closed = execute_groups(peer_request(price_groups[0], price_groups[-1])).groups
     assert opened.accounting.entry_failed == 3
     assert all(d.reason == "missing_price" for d in opened.diagnostics)
-    assert closed == results[-1]
+    assert closed.trades == results[-1].trades
+    assert (
+        metric(closed, "premium_cost_rate").summary
+        == metric(results[-1], "premium_cost_rate").summary
+    )
+    assert (
+        metric(closed, "premium_cost_rate").distribution.edges
+        != metric(results[-1], "premium_cost_rate").distribution.edges
+    )
 
 
 def test_peer_group_market_condition_warmup_and_and_semantics(source):
@@ -638,3 +388,178 @@ def test_peer_group_duplicate_identity_fails_before_data_access(source):
     with pytest.raises(TradeReturnError, match="identities must be unique"):
         execute_groups(peer_request(base, replace(base, name="Another name")))
     assert not source.calls
+
+
+def metric(group, name):
+    return next(item for item in group.analysis.metrics if item.metric == name)
+
+
+def test_shared_bins_statistics_and_requested_pair(source):
+    early = ROLL + timedelta(days=1)
+    source.chain[early] = [replace(row, close=10.0) for row in _chain(early, NOVEMBER)]
+    dte = (NEXT_EXPIRY - ROLL).days
+    a = research_group(group_id="A", dte_range=(dte, dte))
+    b = replace(a, group_id="B", exit_condition=DteAtMost(dte))
+    result = execute_groups(
+        peer_request(
+            a,
+            b,
+            comparison=Comparison("A", "B"),
+            entry_start_date=ROLL,
+            entry_end_date=ROLL,
+        )
+    )
+    left, right = result.groups
+    assert left.analysis.sample_count == left.analysis.contract_count == 3
+    assert left.analysis.entry_date_count == 1
+    assert left.analysis.exit_dates == (NEXT_EXPIRY, NEXT_EXPIRY)
+    assert left.analysis.win_rate == 1
+    assert left.analysis.zero_return_rate == left.analysis.full_loss_rate == 0
+    for name in (
+        "notional_return",
+        "premium_return",
+        "entry_dte",
+        "entry_moneyness",
+        "premium_cost_rate",
+    ):
+        first, second = (metric(group, name).distribution for group in result.groups)
+        assert first.edges == second.edges
+        assert len(first.bins) <= 20
+        for distribution in (first, second):
+            assert sum(bin.count for bin in distribution.bins) == distribution.sample_count == 3
+            assert sum(bin.frequency for bin in distribution.bins) == pytest.approx(1)
+            assert distribution.bins[-1].right_inclusive
+            assert not any(bin.right_inclusive for bin in distribution.bins[:-1])
+    pnl = metric(right, "pnl_amount").summary
+    assert (pnl.unit, pnl.mean, pnl.p99, pnl.population_standard_deviation) == ("CNY", 400, 400, 0)
+    paired = result.comparison
+    assert paired.interpretation == "exit_condition"
+    assert paired.left_completed == paired.right_completed == paired.common_completed == 3
+    assert paired.differences[0].summary.mean == pytest.approx(-4 / 115)
+
+
+@pytest.mark.parametrize("settlement", (-1.0, None))
+def test_invalid_settlement_preserves_other_completed_samples(source, settlement):
+    source.chain[EXPIRY] = [
+        replace(row, settle=settlement) if row.strike == 100 else row
+        for row in source.chain[EXPIRY]
+    ]
+    group = execute_groups(peer_request(research_group())).groups[0]
+    assert group.status == "partial"
+    assert group.accounting.exit_or_compute_failed == 1
+    assert group.analysis.incomplete_coverage
+    assert group.analysis.sample_count == 2
+    assert group.analysis.full_loss_rate == 1
+    assert metric(group, "premium_return").summary.mean == -1
+    assert {d.reason for d in group.diagnostics} == {"invalid_final_settlement"}
+    assert_accounting(group)
+
+
+def test_prelisting_unknown_empty_and_constant_extreme(source):
+    first, second = date(2022, 7, 20), date(2022, 7, 21)
+    source.chain[second] = []
+    base = research_group()
+    group = execute_groups(
+        peer_request(
+            base,
+            entry_start_date=first,
+            entry_end_date=second,
+            observation_end_date=second,
+        )
+    ).groups[0]
+    assert group.status == "failed" and group.analysis.unavailable_reason == "failed"
+    assert group.unknown_entry_dates == (first,) and group.empty_entry_dates == (second,)
+    assert source.calls["options_daily", "ensure", second, second] == 0
+    assert source.calls["options_daily", "export", second, second] == 1
+
+    source.chain[ROLL] = [replace(row, close=0.0001) for row in source.chain[ROLL]]
+    dte = (NEXT_EXPIRY - ROLL).days
+    extreme, empty = execute_groups(
+        peer_request(
+            replace(base, dte_range=(dte, dte)),
+            replace(base, group_id="empty", dte_range=(0, 0)),
+            entry_start_date=ROLL,
+            entry_end_date=ROLL,
+        )
+    ).groups
+    premium = metric(extreme, "premium_return")
+    assert premium.summary.mean > 100_000
+    assert premium.summary.population_standard_deviation == 0
+    assert len(premium.distribution.bins) == 1
+    assert premium.distribution.bins[0].count == 3
+    assert empty.analysis.unavailable_reason == "empty"
+    assert metric(empty, "premium_return").distribution is None
+
+
+def test_metadata_limits_are_enforced_before_preparation(source):
+    metadata = get_metadata()
+    entry = next(item for item in metadata.conditions if item.position == "entry")
+    assert entry.parameters[0].kind == "integer"
+    limit = entry.parameters[0].maximum
+    assert limit == metadata.limits.max_lookback_trading_days
+    group = research_group(entry_conditions=(UnderlyingReturnRange(limit + 1, (-1, 1)),))
+    failed = execute_groups(peer_request(group)).groups[0]
+    assert failed.failure.kind == "resource_limit_exceeded"
+    assert not source.calls
+    with pytest.raises(TradeReturnError, match="Research window exceeds"):
+        execute_groups(peer_request(research_group(), entry_start_date=date(2020, 1, 1)))
+    assert not source.calls
+
+
+def test_common_calendar_unavailability_is_request_failure(source):
+    source.calendar_offline = True
+    with pytest.raises(TradeReturnError) as error:
+        execute_groups(peer_request(research_group()))
+    assert error.value.failure.kind == "upstream_unavailable"
+    assert error.value.coverage[0].dataset == "tushare_trade_calendar"
+
+
+def test_entry_zero_volume_and_zero_quote_are_distinct_exclusions(source):
+    for index, row in enumerate(source.chain[START]):
+        if row.call_put == "CALL" and row.settlement_month == "202510":
+            if row.strike == 90:
+                source.chain[START][index] = replace(row, volume=0)
+            elif row.strike == 100:
+                source.chain[START][index] = replace(row, close=0)
+    group = execute_groups(peer_request(research_group())).groups[0]
+    count_by_reason = dict(group.accounting.exclusion_reasons)
+    assert count_by_reason["zero_volume"] == count_by_reason["zero_entry_price"] == 1
+    assert group.accounting.entry_failed == 0
+    assert group.accounting.completed == 1
+    assert group.trades[0].entry.strike == 130
+
+
+def test_retired_facade_is_absent():
+    from market_research_v2.studies.equity_index_options import trade_return
+
+    assert callable(trade_return.execute_groups)
+    for name in (
+        "Axis",
+        "execute",
+        "execute_sweep",
+        "TradeReturnRequest",
+        "TradeReturnPlan",
+        "TradeReturnMetadata",
+        "TradeReturnResult",
+    ):
+        assert not hasattr(trade_return, name)
+
+
+@pytest.mark.parametrize(
+    "limit_name",
+    [
+        "max_option_records",
+        "max_candidate_checks",
+        "max_qualified_coordinates",
+    ],
+)
+def test_actual_data_budget_fails_without_truncating(source, monkeypatch, limit_name):
+    from market_research_v2.studies.equity_index_options.trade_return import groups
+
+    owner = data if limit_name == "max_option_records" else groups
+    monkeypatch.setattr(owner, "LIMITS", replace(owner.LIMITS, **{limit_name: 1}))
+    with pytest.raises(TradeReturnError) as error:
+        execute_groups(peer_request(research_group()))
+    assert error.value.failure.kind == "resource_limit_exceeded"
+    assert source.calls["options_daily", "export", START, START] == 1
+    assert source.calls["options_daily", "export", EXPIRY, EXPIRY] == 0
