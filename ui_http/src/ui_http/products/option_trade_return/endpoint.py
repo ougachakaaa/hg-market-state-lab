@@ -20,6 +20,7 @@ from starlette.exceptions import HTTPException
 from market_research_v2.studies.equity_index_options.trade_return import (
     LIMITS,
     Comparison,
+    MoneynessGrouping,
     RejectedGroup,
     ResearchGroup,
     ResearchMetadata,
@@ -63,6 +64,11 @@ class TraceBody(StrictBody):
     limit: int = Field(default=LIMITS.default_detail_limit, ge=1, le=LIMITS.max_detail_limit)
 
 
+class GroupingBody(StrictBody):
+    dimension: Literal["entry_moneyness"]
+    bin_width: float = Field(default=MoneynessGrouping().bin_width, gt=0)
+
+
 class OptionTradeReturnBody(StrictBody):
     product_code: str
     entry_start_date: WireDate
@@ -72,6 +78,7 @@ class OptionTradeReturnBody(StrictBody):
     groups: list[SkipValidation[ResearchGroupBody]]
     comparison: ComparisonBody | None = None
     trace: TraceBody | None = None
+    grouping: GroupingBody | None = None
 
 
 def _groups(rows: list[Any]) -> tuple[ResearchGroup | RejectedGroup, ...]:
@@ -294,6 +301,9 @@ def execute(body: OptionTradeReturnBody) -> Response:
                 observation_end_date=body.observation_end_date,
                 groups=groups,
                 comparison=comparison,
+                grouping=MoneynessGrouping(bin_width=body.grouping.bin_width)
+                if body.grouping
+                else None,
             )
         )
 

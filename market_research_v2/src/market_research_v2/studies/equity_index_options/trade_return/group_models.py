@@ -5,7 +5,13 @@ from dataclasses import dataclass
 from datetime import date
 from typing import ClassVar, Literal
 
-from .analysis_models import Comparison, GroupAnalysis, PairedAnalysis
+from .analysis_models import (
+    Comparison,
+    GroupAnalysis,
+    MoneynessBin,
+    MoneynessGrouping,
+    PairedAnalysis,
+)
 from .models import CASE_ID, ReturnMetrics, SourceCoverage, TradeReturnFailure
 
 type PriceId = Literal["OPEN", "HIGH", "LOW", "CLOSE"]
@@ -27,15 +33,21 @@ class DteAtMost:
     max_dte: int
 
 
+@dataclass(frozen=True, slots=True)
+class DteCrossBelow:
+    id: ClassVar[str] = "DTE_CROSS_BELOW"
+    target_dte: int
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ResearchGroup:
     group_id: str
     name: str
     call_put: Literal["CALL", "PUT"]
     dte_range: tuple[int, int]
-    moneyness_range: Bounds
+    moneyness_range: Bounds | Literal["UNLIMITED"]
     premium_cost_range: Bounds | Literal["UNLIMITED"]
-    entry_conditions: tuple[UnderlyingReturnRange, ...] = ()
+    entry_conditions: tuple[UnderlyingReturnRange | DteCrossBelow, ...] = ()
     exit_condition: DteAtMost | Literal["AT_EXPIRY"] = "AT_EXPIRY"
     entry_price: PriceId = "CLOSE"
     active_exit_price: PriceId = "CLOSE"
@@ -56,6 +68,7 @@ class ResearchRequest:
     observation_end_date: date
     groups: tuple[ResearchGroup | RejectedGroup, ...]
     comparison: Comparison | None = None
+    grouping: MoneynessGrouping | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,6 +174,7 @@ class GroupResult:
     diagnostics: tuple[GroupDiagnostic, ...] = ()
     failure: TradeReturnFailure | None = None
     analysis: GroupAnalysis | None = None
+    moneyness_bins: tuple[MoneynessBin, ...] = ()
 
 
 ASSUMPTIONS = (

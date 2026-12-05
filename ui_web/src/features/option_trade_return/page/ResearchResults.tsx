@@ -2,6 +2,7 @@ import { Alert, Card, Collapse, Flex, Table, Tag, Typography } from 'antd'
 import type { OptionSchema, ResearchMetadata, ResearchResult } from '../api/optionTradeReturn'
 import { formatBeijingTime } from '../../../shared/format/time'
 import { Distribution } from '../charts/Distribution'
+import { MoneynessReturns } from '../charts/MoneynessReturns'
 import { SampleDetails } from './SampleDetails'
 import { GroupLabel } from './GroupLabel'
 import {
@@ -102,6 +103,7 @@ export function ResearchResults({ result, identities, metadata, busy, runTrace }
         ]} />
       </Flex>
     </Card>
+    {scope.grouping && <MoneynessReturns key={result.execution_id} groups={result.groups} identities={identities} />}
     <Distribution groups={result.groups} identities={identities} kind="return" />
     <Card size="small" title="描述性统计比较">
       <Table size="small" pagination={false} scroll={{ x: 'max-content' }} rowKey="label" dataSource={comparisonRows}

@@ -158,11 +158,26 @@ export interface components {
             id: "DTE_AT_MOST";
             parameters: components["schemas"]["DteParameters"];
         };
+        /** DteCrossBody */
+        DteCrossBody: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            id: "DTE_CROSS_BELOW";
+            parameters: components["schemas"]["DteCrossParameters"];
+        };
+        /** DteCrossParameters */
+        DteCrossParameters: {
+            /** Target Dte */
+            target_dte: number;
+        };
         /** DteParameters */
         DteParameters: {
             /** Max Dte */
             max_dte: number;
         };
+        EntryBody: components["schemas"]["UnderlyingReturnBody"] | components["schemas"]["DteCrossBody"];
         /** ExecutionTimings */
         ExecutionTimings: {
             /**
@@ -338,6 +353,19 @@ export interface components {
             returns?: components["schemas"]["ReturnMetrics"] | null;
             status: components["schemas"]["TradeStatus"];
         };
+        /** GroupingBody */
+        GroupingBody: {
+            /**
+             * Bin Width
+             * @default 0.01
+             */
+            bin_width: number;
+            /**
+             * Dimension
+             * @constant
+             */
+            dimension: "entry_moneyness";
+        };
         IntRange: [
             number,
             number
@@ -397,6 +425,51 @@ export interface components {
             /** Unit */
             unit: string;
         };
+        /** MoneynessBin */
+        MoneynessBin: {
+            /** Contract Count */
+            contract_count: number;
+            /** Entry Date Count */
+            entry_date_count: number;
+            /** Full Loss Rate */
+            full_loss_rate: number;
+            /** Lower */
+            lower: number;
+            /**
+             * Lower Inclusive
+             * @default true
+             * @constant
+             */
+            lower_inclusive: true;
+            /** Metrics */
+            metrics: components["schemas"]["MetricAnalysis"][];
+            /** Sample Count */
+            sample_count: number;
+            /** Upper */
+            upper: number;
+            /**
+             * Upper Inclusive
+             * @default false
+             * @constant
+             */
+            upper_inclusive: false;
+            /** Win Rate */
+            win_rate: number;
+        };
+        /** MoneynessGrouping */
+        MoneynessGrouping: {
+            /**
+             * Bin Width
+             * @default 0.01
+             */
+            bin_width: number;
+            /**
+             * Dimension
+             * @default entry_moneyness
+             * @constant
+             */
+            dimension: "entry_moneyness";
+        };
         NumberRange: [
             number,
             number
@@ -416,6 +489,8 @@ export interface components {
             failure: components["schemas"]["TradeReturnFailure"] | null;
             /** Group Id */
             group_id: string;
+            /** Moneyness Bins */
+            moneyness_bins: components["schemas"]["MoneynessBin"][];
             /** Name */
             name: string | null;
             /** Proven Entry Dates */
@@ -430,6 +505,7 @@ export interface components {
             comparison?: components["schemas"]["ComparisonBody"] | null;
             entry_end_date: components["schemas"]["WireDate"];
             entry_start_date: components["schemas"]["WireDate"];
+            grouping?: components["schemas"]["GroupingBody"] | null;
             /** Groups */
             groups: {
                 /** @default CLOSE */
@@ -441,13 +517,14 @@ export interface components {
                 call_put: "CALL" | "PUT";
                 dte_range: components["schemas"]["IntRange"];
                 /** Entry Conditions */
-                entry_conditions?: components["schemas"]["UnderlyingReturnBody"][];
+                entry_conditions?: components["schemas"]["EntryBody"][];
                 /** @default CLOSE */
                 entry_price: components["schemas"]["PriceId"];
                 exit_condition?: components["schemas"]["ExitBody"];
                 /** Group Id */
                 group_id: string;
-                moneyness_range: components["schemas"]["NumberRange"];
+                /** Moneyness Range */
+                moneyness_range: components["schemas"]["NumberRange"] | "UNLIMITED";
                 /** Name */
                 name: string;
                 /** Premium Cost Range */
@@ -634,13 +711,14 @@ export interface components {
             call_put: "CALL" | "PUT";
             dte_range: components["schemas"]["IntRange"];
             /** Entry Conditions */
-            entry_conditions?: components["schemas"]["UnderlyingReturnBody"][];
+            entry_conditions?: components["schemas"]["EntryBody"][];
             /** @default CLOSE */
             entry_price: components["schemas"]["PriceId"];
             exit_condition?: components["schemas"]["ExitBody"];
             /** Group Id */
             group_id: string;
-            moneyness_range: components["schemas"]["NumberRange"];
+            /** Moneyness Range */
+            moneyness_range: components["schemas"]["NumberRange"] | "UNLIMITED";
             /** Name */
             name: string;
             /** Premium Cost Range */
@@ -699,6 +777,7 @@ export interface components {
              *       "max_entry_conditions": 4,
              *       "max_groups": 8,
              *       "max_http_body_bytes": 65536,
+             *       "max_moneyness_group_bins": 1000,
              *       "max_option_records": 350000,
              *       "max_qualified_coordinates": 200000
              *     }
@@ -739,6 +818,7 @@ export interface components {
              * Format: date
              */
             entry_start_date: string;
+            grouping: components["schemas"]["MoneynessGrouping"] | null;
             /**
              * Observation End Date
              * Format: date
@@ -785,6 +865,11 @@ export interface components {
              * @default 65536
              */
             max_http_body_bytes: number;
+            /**
+             * Max Moneyness Group Bins
+             * @default 1000
+             */
+            max_moneyness_group_bins: number;
             /**
              * Max Option Records
              * @default 350000
@@ -933,8 +1018,8 @@ export interface components {
         /** UnderlyingReturnBody */
         UnderlyingReturnBody: {
             /**
-             * Id
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             id: "UNDERLYING_RETURN_RANGE";
             parameters: components["schemas"]["UnderlyingReturnParameters"];

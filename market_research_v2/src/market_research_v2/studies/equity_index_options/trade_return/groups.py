@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 from data_lake.datasets.tushare_equity_index_options import OptionsDailyRow
 
 from .analysis import analyze
-from .analysis_models import Comparison
+from .analysis_models import Comparison, MoneynessGrouping
 from .capabilities import (
     AT_EXPIRY,
     DTE_THRESHOLD,
@@ -23,6 +23,7 @@ from .capabilities import (
     MAX_DTE,
     PRICES,
     RETURN_BOUNDS,
+    TARGET_DTE,
     UNDERLYING_RETURN,
     Signal,
     bounded,
@@ -32,6 +33,7 @@ from .data import PRODUCTS, MarketFacts, third_friday
 from .finance import final_settlement, return_metrics, same_instrument, valid_units
 from .group_models import (
     DteAtMost,
+    DteCrossBelow,
     ExecutionTimings,
     FactReference,
     GroupAccounting,
@@ -91,6 +93,15 @@ def _validate_request(request: ResearchRequest, today: date) -> None:
     if len({group.group_id for group in groups}) != len(groups):
         raise TradeReturnError(_invalid("Group identities must be unique.", "group_id"))
 
+    grouping = request.grouping
+    if grouping is not None and (
+        not isinstance(grouping, MoneynessGrouping)
+        or grouping.dimension != "entry_moneyness"
+        or not _finite_number(grouping.bin_width)
+        or grouping.bin_width <= 0
+    ):
+        raise TradeReturnError(_invalid("Invalid moneyness grouping.", "grouping"))
+
     comparison = request.comparison
     if comparison is not None:
         ids = {group.group_id for group in groups}
@@ -128,6 +139,19 @@ def _bounds(value: object, *, integer: bool = False, minimum: float | None = Non
     return valid and value[0] <= value[1] and (minimum is None or value[0] >= minimum)
 
 
+def _valid_entry_condition(condition: UnderlyingReturnRange | DteCrossBelow) -> bool:
+    if type(condition) is DteCrossBelow:
+        return type(condition.target_dte) is int and condition.target_dte >= (
+            TARGET_DTE.minimum or 1
+        )
+    return (
+        type(condition) is UnderlyingReturnRange
+        and type(condition.lookback_trading_days) is int
+        and condition.lookback_trading_days >= (LOOKBACK.minimum or 1)
+        and _bounds(condition.bounds, minimum=RETURN_BOUNDS.minimum)
+    )
+
+
 def _validate_group(group: ResearchGroup) -> TradeReturnFailure | None:
     conditions = group.entry_conditions
     if type(conditions) is tuple and len(conditions) > LIMITS.max_entry_conditions:
@@ -137,7 +161,7 @@ def _validate_group(group: ResearchGroup) -> TradeReturnFailure | None:
         ("name", type(group.name) is str and bool(group.name.strip())),
         ("call_put", group.call_put in ("CALL", "PUT")),
         ("dte_range", _bounds(group.dte_range, integer=True, minimum=0)),
-        ("moneyness_range", _bounds(group.moneyness_range)),
+        ("moneyness_range", group.moneyness_range == "UNLIMITED" or _bounds(group.moneyness_range)),
         (
             "premium_cost_range",
             group.premium_cost_range == "UNLIMITED" or _bounds(group.premium_cost_range, minimum=0),
@@ -145,13 +169,7 @@ def _validate_group(group: ResearchGroup) -> TradeReturnFailure | None:
         (
             "entry_conditions",
             type(group.entry_conditions) is tuple
-            and all(
-                type(condition) is UnderlyingReturnRange
-                and type(condition.lookback_trading_days) is int
-                and condition.lookback_trading_days >= (LOOKBACK.minimum or 1)
-                and _bounds(condition.bounds, minimum=RETURN_BOUNDS.minimum)
-                for condition in group.entry_conditions
-            ),
+            and all(_valid_entry_condition(condition) for condition in group.entry_conditions),
         ),
         (
             "exit_condition",
@@ -274,29 +292,46 @@ def _lifecycle_problem(panel: MarketPanel, work: GroupWork, row: OptionsDailyRow
 def _entry_signals(
     panel: MarketPanel, work: GroupWork, row: OptionsDailyRow
 ) -> tuple[bool, list[GroupDiagnostic], tuple[FactReference, ...]]:
-    diagnostics, refs = [], []
+    diagnostics: list[GroupDiagnostic] = []
+    refs: list[FactReference] = []
+    problem: str | None
     day = row.trade_date
     for condition in work.group.entry_conditions:
-        feature = panel.historical_return(condition.lookback_trading_days, day)
-        work.use_calendar(feature.start, day)
-        work.usage[INDEX].add(feature.start)
-        signal = UNDERLYING_RETURN.evaluate(feature.value, condition.bounds)
+        if isinstance(condition, DteCrossBelow):
+            signal, support = panel.dte_crossing(row.expiry, day, condition.target_dte)
+            missing = support
+            problem = "crossing_calendar_gap"
+            if support is not None:
+                work.use_calendar(support, day)
+                if signal is Signal.TRUE:
+                    refs.extend(
+                        panel.reference(CALENDAR, "CFFEX", observed, "is_open")
+                        for observed in (support, day)
+                    )
+        else:
+            feature = panel.historical_return(condition.lookback_trading_days, day)
+            work.use_calendar(feature.start, day)
+            work.usage[INDEX].add(feature.start)
+            signal = UNDERLYING_RETURN.evaluate(feature.value, condition.bounds)
+            missing, problem = feature.missing_date, feature.problem
+            if signal is Signal.TRUE:
+                refs.append(
+                    panel.reference(INDEX, row.underlying_index_code, feature.start, "close")
+                )
         if signal is Signal.FALSE:
             return False, [], ()
         if signal is Signal.UNKNOWN:
-            assert feature.missing_date is not None and feature.problem is not None
+            assert missing is not None and problem is not None
             diagnostics.append(
                 GroupDiagnostic(
                     "entry_condition",
-                    feature.problem,
-                    feature.missing_date,
+                    problem,
+                    missing,
                     row.contract_code,
                     day,
                     condition.id,
                 )
             )
-        else:
-            refs.append(panel.reference(INDEX, row.underlying_index_code, feature.start, "close"))
     return True, diagnostics, tuple(refs)
 
 
@@ -323,7 +358,11 @@ def _screen(panel: MarketPanel, work: GroupWork, row: OptionsDailyRow) -> None:
     moneyness = None
     if close is not None and positive(close):
         moneyness = panel.moneyness(row, close)
-        if isfinite(moneyness) and not bounded(moneyness, group.moneyness_range):
+        if (
+            isfinite(moneyness)
+            and group.moneyness_range != "UNLIMITED"
+            and not bounded(moneyness, group.moneyness_range)
+        ):
             work.excluded["moneyness_range"] += 1
             return
     else:
@@ -629,11 +668,17 @@ def execute_groups(request: ResearchRequest) -> ResearchResult:
     started = perf_counter()
     market = MarketFacts(PRODUCTS[request.product_code])
     panel = MarketPanel(request, market)
+    rules = tuple(rule for group in active for rule in group.entry_conditions)
     panel.prepare_entries(
         max(
-            (rule.lookback_trading_days for group in active for rule in group.entry_conditions),
+            (
+                rule.lookback_trading_days
+                for rule in rules
+                if isinstance(rule, UnderlyingReturnRange)
+            ),
             default=0,
-        )
+        ),
+        crossing=any(isinstance(rule, DteCrossBelow) for rule in rules),
     )
     coverage = _entry_day_coverage(panel)
     known = sum(len(market.chains[day]) for day in coverage.proven)
@@ -707,6 +752,7 @@ def execute_groups(request: ResearchRequest) -> ResearchResult:
     analyzed, paired = analyze(
         tuple(results[group.group_id] for group in request.groups),
         request.comparison,
+        request.grouping,
     )
     timings = ExecutionTimings(
         preparation_time,

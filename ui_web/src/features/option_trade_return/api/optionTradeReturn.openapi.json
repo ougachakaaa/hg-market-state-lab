@@ -288,6 +288,40 @@
         "title": "DteAtMostBody",
         "type": "object"
       },
+      "DteCrossBody": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "const": "DTE_CROSS_BELOW",
+            "title": "Id",
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/DteCrossParameters"
+          }
+        },
+        "required": [
+          "id",
+          "parameters"
+        ],
+        "title": "DteCrossBody",
+        "type": "object"
+      },
+      "DteCrossParameters": {
+        "additionalProperties": false,
+        "properties": {
+          "target_dte": {
+            "exclusiveMinimum": 0.0,
+            "title": "Target Dte",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target_dte"
+        ],
+        "title": "DteCrossParameters",
+        "type": "object"
+      },
       "DteParameters": {
         "additionalProperties": false,
         "properties": {
@@ -301,6 +335,23 @@
         ],
         "title": "DteParameters",
         "type": "object"
+      },
+      "EntryBody": {
+        "discriminator": {
+          "mapping": {
+            "DTE_CROSS_BELOW": "#/components/schemas/DteCrossBody",
+            "UNDERLYING_RETURN_RANGE": "#/components/schemas/UnderlyingReturnBody"
+          },
+          "propertyName": "id"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/UnderlyingReturnBody"
+          },
+          {
+            "$ref": "#/components/schemas/DteCrossBody"
+          }
+        ]
       },
       "ExecutionTimings": {
         "properties": {
@@ -860,6 +911,27 @@
         "title": "GroupTrade",
         "type": "object"
       },
+      "GroupingBody": {
+        "additionalProperties": false,
+        "properties": {
+          "bin_width": {
+            "default": 0.01,
+            "exclusiveMinimum": 0.0,
+            "title": "Bin Width",
+            "type": "number"
+          },
+          "dimension": {
+            "const": "entry_moneyness",
+            "title": "Dimension",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dimension"
+        ],
+        "title": "GroupingBody",
+        "type": "object"
+      },
       "IntRange": {
         "maxItems": 2,
         "minItems": 2,
@@ -1039,6 +1111,86 @@
         "title": "MetricAnalysis",
         "type": "object"
       },
+      "MoneynessBin": {
+        "properties": {
+          "contract_count": {
+            "title": "Contract Count",
+            "type": "integer"
+          },
+          "entry_date_count": {
+            "title": "Entry Date Count",
+            "type": "integer"
+          },
+          "full_loss_rate": {
+            "title": "Full Loss Rate",
+            "type": "number"
+          },
+          "lower": {
+            "title": "Lower",
+            "type": "number"
+          },
+          "lower_inclusive": {
+            "const": true,
+            "default": true,
+            "title": "Lower Inclusive",
+            "type": "boolean"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricAnalysis"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "sample_count": {
+            "title": "Sample Count",
+            "type": "integer"
+          },
+          "upper": {
+            "title": "Upper",
+            "type": "number"
+          },
+          "upper_inclusive": {
+            "const": false,
+            "default": false,
+            "title": "Upper Inclusive",
+            "type": "boolean"
+          },
+          "win_rate": {
+            "title": "Win Rate",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lower",
+          "upper",
+          "sample_count",
+          "entry_date_count",
+          "contract_count",
+          "win_rate",
+          "full_loss_rate",
+          "metrics"
+        ],
+        "title": "MoneynessBin",
+        "type": "object"
+      },
+      "MoneynessGrouping": {
+        "properties": {
+          "bin_width": {
+            "default": 0.01,
+            "title": "Bin Width",
+            "type": "number"
+          },
+          "dimension": {
+            "const": "entry_moneyness",
+            "default": "entry_moneyness",
+            "title": "Dimension",
+            "type": "string"
+          }
+        },
+        "title": "MoneynessGrouping",
+        "type": "object"
+      },
       "NumberRange": {
         "maxItems": 2,
         "minItems": 2,
@@ -1123,6 +1275,13 @@
             "title": "Group Id",
             "type": "string"
           },
+          "moneyness_bins": {
+            "items": {
+              "$ref": "#/components/schemas/MoneynessBin"
+            },
+            "title": "Moneyness Bins",
+            "type": "array"
+          },
           "name": {
             "anyOf": [
               {
@@ -1171,7 +1330,8 @@
           "diagnostic_counts",
           "trades",
           "diagnostics",
-          "failure"
+          "failure",
+          "moneyness_bins"
         ],
         "title": "OptionTradeGroupResponse",
         "type": "object"
@@ -1195,6 +1355,16 @@
           "entry_start_date": {
             "$ref": "#/components/schemas/WireDate"
           },
+          "grouping": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GroupingBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "groups": {
             "items": {
               "additionalProperties": false,
@@ -1216,7 +1386,7 @@
                 },
                 "entry_conditions": {
                   "items": {
-                    "$ref": "#/components/schemas/UnderlyingReturnBody"
+                    "$ref": "#/components/schemas/EntryBody"
                   },
                   "title": "Entry Conditions",
                   "type": "array"
@@ -1233,7 +1403,16 @@
                   "type": "string"
                 },
                 "moneyness_range": {
-                  "$ref": "#/components/schemas/NumberRange"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NumberRange"
+                    },
+                    {
+                      "const": "UNLIMITED",
+                      "type": "string"
+                    }
+                  ],
+                  "title": "Moneyness Range"
                 },
                 "name": {
                   "title": "Name",
@@ -1761,7 +1940,7 @@
           },
           "entry_conditions": {
             "items": {
-              "$ref": "#/components/schemas/UnderlyingReturnBody"
+              "$ref": "#/components/schemas/EntryBody"
             },
             "title": "Entry Conditions",
             "type": "array"
@@ -1778,7 +1957,16 @@
             "type": "string"
           },
           "moneyness_range": {
-            "$ref": "#/components/schemas/NumberRange"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NumberRange"
+              },
+              {
+                "const": "UNLIMITED",
+                "type": "string"
+              }
+            ],
+            "title": "Moneyness Range"
           },
           "name": {
             "title": "Name",
@@ -1881,6 +2069,7 @@
               "max_entry_conditions": 4,
               "max_groups": 8,
               "max_http_body_bytes": 65536,
+              "max_moneyness_group_bins": 1000,
               "max_option_records": 350000,
               "max_qualified_coordinates": 200000
             }
@@ -1947,6 +2136,16 @@
             "title": "Entry Start Date",
             "type": "string"
           },
+          "grouping": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneynessGrouping"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "observation_end_date": {
             "format": "date",
             "title": "Observation End Date",
@@ -1973,7 +2172,8 @@
           "entry_end_date",
           "observation_end_date",
           "comparison",
-          "trace"
+          "trace",
+          "grouping"
         ],
         "title": "ResearchScopeResponse",
         "type": "object"
@@ -2013,6 +2213,11 @@
           "max_http_body_bytes": {
             "default": 65536,
             "title": "Max Http Body Bytes",
+            "type": "integer"
+          },
+          "max_moneyness_group_bins": {
+            "default": 1000,
+            "title": "Max Moneyness Group Bins",
             "type": "integer"
           },
           "max_option_records": {

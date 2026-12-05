@@ -8,6 +8,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from market_research_v2.studies.equity_index_options.trade_return import (
     DteAtMost,
+    DteCrossBelow,
     PriceId,
     ResearchGroup,
     UnderlyingReturnRange,
@@ -36,6 +37,18 @@ class UnderlyingReturnBody(StrictBody):
     parameters: UnderlyingReturnParameters
 
 
+class DteCrossParameters(StrictBody):
+    target_dte: int = Field(gt=0)
+
+
+class DteCrossBody(StrictBody):
+    id: Literal["DTE_CROSS_BELOW"]
+    parameters: DteCrossParameters
+
+
+type EntryBody = Annotated[UnderlyingReturnBody | DteCrossBody, Field(discriminator="id")]
+
+
 class DteParameters(StrictBody):
     max_dte: int
 
@@ -57,9 +70,9 @@ class ResearchGroupBody(StrictBody):
     name: str
     call_put: Literal["CALL", "PUT"]
     dte_range: IntRange
-    moneyness_range: NumberRange
+    moneyness_range: NumberRange | Literal["UNLIMITED"]
     premium_cost_range: NumberRange | Literal["UNLIMITED"]
-    entry_conditions: list[UnderlyingReturnBody] = Field(default_factory=list)
+    entry_conditions: list[EntryBody] = Field(default_factory=list)
     exit_condition: ExitBody = Field(default_factory=lambda: ExpiryBody(id="AT_EXPIRY"))
     entry_price: PriceId = "CLOSE"
     active_exit_price: PriceId = "CLOSE"
@@ -75,7 +88,12 @@ class ResearchGroupBody(StrictBody):
             moneyness_range=group.moneyness_range,
             premium_cost_range=group.premium_cost_range,
             entry_conditions=[
-                UnderlyingReturnBody(
+                DteCrossBody(
+                    id="DTE_CROSS_BELOW",
+                    parameters=DteCrossParameters(target_dte=rule.target_dte),
+                )
+                if isinstance(rule, DteCrossBelow)
+                else UnderlyingReturnBody(
                     id="UNDERLYING_RETURN_RANGE",
                     parameters=UnderlyingReturnParameters(
                         lookback_trading_days=rule.lookback_trading_days,
@@ -104,7 +122,11 @@ class ResearchGroupBody(StrictBody):
             moneyness_range=self.moneyness_range,
             premium_cost_range=self.premium_cost_range,
             entry_conditions=tuple(
-                UnderlyingReturnRange(row.parameters.lookback_trading_days, row.parameters.bounds)
+                DteCrossBelow(row.parameters.target_dte)
+                if isinstance(row, DteCrossBody)
+                else UnderlyingReturnRange(
+                    row.parameters.lookback_trading_days, row.parameters.bounds
+                )
                 for row in self.entry_conditions
             ),
             exit_condition=(

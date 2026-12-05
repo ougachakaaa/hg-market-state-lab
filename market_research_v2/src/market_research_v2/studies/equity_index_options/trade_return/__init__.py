@@ -3,6 +3,8 @@
 from .analysis_models import Comparison as Comparison
 from .analysis_models import GroupAnalysis as GroupAnalysis
 from .analysis_models import MetricAnalysis as MetricAnalysis
+from .analysis_models import MoneynessBin as MoneynessBin
+from .analysis_models import MoneynessGrouping as MoneynessGrouping
 from .analysis_models import PairedAnalysis as PairedAnalysis
 from .analysis_models import SeriesSummary as SeriesSummary
 from .capabilities import ConditionDescription as ConditionDescription
@@ -12,6 +14,7 @@ from .capabilities import ResearchMetadata as ResearchMetadata
 from .capabilities import get_metadata as get_metadata
 from .group_models import DailyCoverage as DailyCoverage
 from .group_models import DteAtMost as DteAtMost
+from .group_models import DteCrossBelow as DteCrossBelow
 from .group_models import ExecutionTimings as ExecutionTimings
 from .group_models import FactReference as FactReference
 from .group_models import GroupAccounting as GroupAccounting

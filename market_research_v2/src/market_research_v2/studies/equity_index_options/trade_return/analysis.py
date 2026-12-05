@@ -1,8 +1,10 @@
 """Describe completed trades and compare peer groups on shared numerical coordinates."""
 
+from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
+from fractions import Fraction
 from math import inf, isfinite, nextafter
 from typing import Literal
 
@@ -27,12 +29,14 @@ from .analysis_models import (
     GroupAnalysis,
     Metric,
     MetricAnalysis,
+    MoneynessBin,
+    MoneynessGrouping,
     PairedAnalysis,
     SeriesSummary,
 )
 from .group_models import GroupResult, GroupTrade, ResearchGroup
 from .limits import LIMITS
-from .models import TradeReturnFailure
+from .models import TradeReturnError, TradeReturnFailure
 
 QUANTILES = QuantileSpec((0.05, 0.25, 0.50, 0.75, 0.95, 0.99))
 _STATISTIC_ERRORS = (CalculationFailure, InvalidSample, InvalidStatisticalSpec)
@@ -163,10 +167,7 @@ def _group_analysis(
     entries = {t.entry.coordinate.entry_date for t in trades}
     contracts = {t.entry.coordinate.contract_code for t in trades}
     exits = [t.exit_date for t in trades if t.exit_date is not None]
-    pnl = _values(trades, lambda t: t.returns.pnl_points if t.returns is not None else None)
-    exit_values = _values(
-        trades, lambda t: t.exit_price.value if t.exit_price is not None else None
-    )
+    win, zero_return, full_loss = _outcome_rates(trades) if count else (None, None, None)
     unavailable: Literal["empty", "unfinished", "failed"] | None = None
     if not count:
         if group.status == "empty":
@@ -183,9 +184,9 @@ def _group_analysis(
         len(contracts),
         (min(entries), max(entries)) if entries else None,
         (min(exits), max(exits)) if exits else None,
-        sum(value > 0 for value in pnl) / count if count else None,
-        sum(value == 0 for value in pnl) / count if count else None,
-        sum(value == 0 for value in exit_values) / count if count else None,
+        win,
+        zero_return,
+        full_loss,
         tuple(metrics),
     )
     if any(metric.unavailable for metric in metrics):
@@ -196,6 +197,19 @@ def _group_analysis(
         )
         return replace(group, status="partial", failure=failure, analysis=analysis)
     return replace(group, analysis=analysis)
+
+
+def _outcome_rates(trades: tuple[GroupTrade, ...]) -> tuple[float, float, float]:
+    pnl = _values(trades, lambda t: t.returns.pnl_points if t.returns is not None else None)
+    exit_values = _values(
+        trades, lambda t: t.exit_price.value if t.exit_price is not None else None
+    )
+    count = len(trades)
+    return (
+        sum(value > 0 for value in pnl) / count,
+        sum(value == 0 for value in pnl) / count,
+        sum(value == 0 for value in exit_values) / count,
+    )
 
 
 def _coordinate(trade: GroupTrade) -> tuple[str, str, date]:
@@ -268,13 +282,12 @@ def _pair(
     )
 
 
-def analyze(
-    groups: tuple[GroupResult, ...],
-    comparison: Comparison | None,
-) -> tuple[tuple[GroupResult, ...], PairedAnalysis | None]:
-    samples = [tuple(t for t in group.trades if t.returns is not None) for group in groups]
-    metrics: list[list[MetricAnalysis]] = [[] for _ in groups]
-    for name, unit, distribute, read in _METRICS:
+def _peer_metrics(
+    samples: list[tuple[GroupTrade, ...]],
+    definitions: tuple[tuple[Metric, str, bool, TradeMetric], ...],
+) -> list[list[MetricAnalysis]]:
+    metrics: list[list[MetricAnalysis]] = [[] for _ in samples]
+    for name, unit, distribute, read in definitions:
         values_by_group = [_values(trades, read) for trades in samples]
         populated = [values for values in values_by_group if values]
         spec = None
@@ -284,8 +297,111 @@ def analyze(
             spec = IntervalCountSpec(_edges(lower, upper), unit)
         for group_metrics, values in zip(metrics, values_by_group, strict=True):
             group_metrics.append(_metric(name, unit, values, spec))
+    return metrics
+
+
+_BIN_METRICS = tuple(
+    (name, unit, name in {"notional_return", "premium_return"}, read)
+    for name, unit, _, read in _METRICS
+    if name
+    in {
+        "notional_return",
+        "premium_return",
+        "premium_cost_rate",
+        "exit_value_rate",
+        "entry_dte",
+        "entry_moneyness",
+    }
+)
+
+
+def _bin_bounds(index: int, width: Fraction) -> tuple[float, float]:
+    try:
+        lower, upper = float(index * width), float((index + 1) * width)
+        if isfinite(lower) and isfinite(upper) and lower < upper:
+            return lower, upper
+    except OverflowError:
+        pass
+    raise TradeReturnError(
+        TradeReturnFailure(
+            "calculation_failed",
+            "Moneyness interval bounds cannot be represented.",
+            "grouping.bin_width",
+            "analysis",
+        )
+    )
+
+
+def _grouped_analysis(
+    groups: tuple[GroupResult, ...],
+    samples: list[tuple[GroupTrade, ...]],
+    grouping: MoneynessGrouping,
+) -> tuple[GroupResult, ...]:
+    width = Fraction(str(grouping.bin_width))
+    by_bin: dict[int, dict[int, list[GroupTrade]]] = defaultdict(lambda: defaultdict(list))
+    for group_index, trades in enumerate(samples):
+        for trade in trades:
+            index = Fraction(str(trade.entry.moneyness)) // width
+            by_bin[index][group_index].append(trade)
+    count = sum(map(len, by_bin.values()))
+    if count > LIMITS.max_moneyness_group_bins:
+        raise TradeReturnError(
+            TradeReturnFailure(
+                "resource_limit_exceeded",
+                f"Populated moneyness group bins ({count:,}) exceed the limit "
+                f"({LIMITS.max_moneyness_group_bins:,}).",
+                "grouping",
+                "resource",
+            )
+        )
+    bins: list[list[MoneynessBin]] = [[] for _ in groups]
+    for index, peers in sorted(by_bin.items()):
+        lower, upper = _bin_bounds(index, width)
+        peer_trades = [tuple(trades) for trades in peers.values()]
+        metrics = _peer_metrics(peer_trades, _BIN_METRICS)
+        for group_index, trades, values in zip(peers, peer_trades, metrics, strict=True):
+            win, _, loss = _outcome_rates(trades)
+            bins[group_index].append(
+                MoneynessBin(
+                    lower,
+                    upper,
+                    len(trades),
+                    len({trade.entry.coordinate.entry_date for trade in trades}),
+                    len({trade.entry.coordinate.contract_code for trade in trades}),
+                    win,
+                    loss,
+                    tuple(values),
+                )
+            )
+    results = []
+    for group, group_bins in zip(groups, bins, strict=True):
+        if any(metric.unavailable for item in group_bins for metric in item.metrics):
+            assert group.analysis is not None
+            group = replace(
+                group,
+                status="partial",
+                failure=TradeReturnFailure(
+                    "calculation_failed",
+                    "One or more moneyness statistics could not be represented.",
+                    stage="analysis",
+                ),
+                analysis=replace(group.analysis, incomplete_coverage=True),
+            )
+        results.append(replace(group, moneyness_bins=tuple(group_bins)))
+    return tuple(results)
+
+
+def analyze(
+    groups: tuple[GroupResult, ...],
+    comparison: Comparison | None,
+    grouping: MoneynessGrouping | None = None,
+) -> tuple[tuple[GroupResult, ...], PairedAnalysis | None]:
+    samples = [tuple(t for t in group.trades if t.returns is not None) for group in groups]
+    metrics = _peer_metrics(samples, _METRICS)
     results = tuple(
         _group_analysis(group, trades, group_metrics)
         for group, trades, group_metrics in zip(groups, samples, metrics, strict=True)
     )
+    if grouping is not None:
+        results = _grouped_analysis(results, samples, grouping)
     return results, _pair(comparison, results, samples) if comparison else None

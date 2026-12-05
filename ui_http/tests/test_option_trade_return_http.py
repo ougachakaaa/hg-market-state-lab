@@ -107,6 +107,7 @@ def test_metadata_security_and_published_shapes(client):
     }
     assert {c["id"] for c in value["conditions"]} == {
         "UNDERLYING_RETURN_RANGE",
+        "DTE_CROSS_BELOW",
         "DTE_AT_MOST",
         "AT_EXPIRY",
     }
@@ -120,6 +121,9 @@ def test_metadata_security_and_published_shapes(client):
     }.intersection(value["limits"])
     entry = next(condition for condition in value["conditions"] if condition["position"] == "entry")
     assert entry["parameters"][0]["maximum"] is None
+    crossing = next(row for row in value["conditions"] if row["id"] == "DTE_CROSS_BELOW")
+    assert crossing["position"] == "entry"
+    assert crossing["parameters"][0]["minimum"] == 1
     assert (
         client.post(
             endpoint.PATH, json=BODY, headers={"Origin": "https://other.example"}
@@ -137,6 +141,42 @@ def test_metadata_security_and_published_shapes(client):
     assert endpoint.PATH + "/sweep" not in schema["paths"]
     assert "expiry_slot" not in schema["components"]["schemas"]["ResearchGroupBody"]["properties"]
     assert client.post(endpoint.PATH + "/sweep", json=BODY).status_code == 404
+
+
+def test_crossing_and_moneyness_grouping_roundtrip(client, market):
+    crossing = {"id": "DTE_CROSS_BELOW", "parameters": {"target_dte": 1}}
+    group = GROUP | {"moneyness_range": "UNLIMITED", "entry_conditions": [crossing]}
+    body = BODY | {"groups": [group], "grouping": {"dimension": "entry_moneyness"}}
+    response = client.post(endpoint.PATH, json=body)
+    assert response.status_code == 200, response.text
+    value = response.json()
+    assert value["request"]["grouping"] == {"dimension": "entry_moneyness", "bin_width": 0.01}
+    result = value["groups"][0]
+    assert result["effective_group"]["entry_conditions"] == [crossing]
+    assert result["effective_group"]["moneyness_range"] == "UNLIMITED"
+    assert result["accounting"]["completed"] == 15
+    assert result["trades"]["delivered"] == 10
+    bins = result["moneyness_bins"]
+    assert len(bins) == 15 and sum(row["sample_count"] for row in bins) == 15
+    assert (bins[0]["lower"], bins[0]["upper"]) == (0, 0.01)
+    trace = client.post(endpoint.PATH, json=body | {"trace": {"group_id": "A", "limit": 1}}).json()
+    assert trace["groups"][0]["trades"]["delivered"] == 1
+    assert trace["groups"][0]["moneyness_bins"] == bins
+
+
+@pytest.mark.parametrize("invalid", [0, -1, True, 1.5, None])
+def test_invalid_crossing_does_not_discard_valid_peers(client, market, invalid):
+    group = GROUP | {
+        "group_id": "invalid",
+        "entry_conditions": [
+            {"id": "DTE_CROSS_BELOW", "parameters": {"target_dte": invalid}},
+        ],
+    }
+    response = client.post(endpoint.PATH, json=BODY | {"groups": [group, GROUP]})
+    assert response.status_code == 200
+    invalid_result, valid_result = response.json()["groups"]
+    assert invalid_result["status"] == "failed"
+    assert valid_result["status"] == "success"
 
 
 @pytest.mark.parametrize(

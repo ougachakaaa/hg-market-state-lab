@@ -16,6 +16,8 @@ from market_research_v2.studies.equity_index_options.trade_return import (
     GroupResult,
     GroupStatus,
     GroupTrade,
+    MoneynessBin,
+    MoneynessGrouping,
     PairedAnalysis,
     ResearchGroup,
     ResearchResult,
@@ -67,6 +69,7 @@ class OptionTradeGroupResponse:
     trades: DetailPage[GroupTrade]
     diagnostics: DetailPage[GroupDiagnostic]
     failure: TradeReturnFailure | None
+    moneyness_bins: tuple[MoneynessBin, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +80,7 @@ class ResearchScopeResponse:
     observation_end_date: date
     comparison: Comparison | None
     trace: TraceSelection | None
+    grouping: MoneynessGrouping | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,6 +150,7 @@ def _group(result: GroupResult, trace: TraceSelection | None) -> OptionTradeGrou
         _page(trades, selected if selected and selected.kind == "trades" else None),
         _page(diagnostics, selected if selected and selected.kind == "diagnostics" else None),
         result.failure,
+        result.moneyness_bins,
     )
 
 
@@ -168,6 +173,7 @@ def project(
             request.observation_end_date,
             request.comparison,
             trace,
+            request.grouping,
         ),
         result.assumptions,
         result.exports,

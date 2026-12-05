@@ -28,6 +28,13 @@ bounded trade and diagnostic detail. An optional `comparison` specifies
 details only. Every response reports a fresh execution context and provenance.
 See the [Case authority](../../../market_research_v2/studies/equity_index_options/trade_return/ARCHITECTURE.md).
 
+Groups accept `DTE_CROSS_BELOW` with a positive integer `parameters.target_dte`.
+The required `moneyness_range` takes a numeric interval or explicit `"UNLIMITED"`.
+An optional `grouping` with `dimension: "entry_moneyness"` and positive ratio
+`bin_width` (default `0.01`) is echoed with effective parameters. Each group
+delivers its populated conditional return bins from all completed trades before
+detail pagination. Metadata exposes the limit on populated group and interval pairs.
+
 POST accepts up to 64 KiB of request body and uses one local execution slot.
 Request-level errors use `{"error":{"kind":…,"detail":…,"param":…,"stage":…,"coverage":…}}`.
 

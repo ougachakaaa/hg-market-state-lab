@@ -81,6 +81,7 @@ RETURN_BOUNDS = ParameterDescription(
     inclusive_ordered_bounds=True,
 )
 MAX_DTE = ParameterDescription("max_dte", "integer", "calendar_days", minimum=0)
+TARGET_DTE = ParameterDescription("target_dte", "integer", "calendar_days", minimum=1)
 AT_EXPIRY = ConditionDescription(
     "AT_EXPIRY",
     "At expiry",
@@ -113,6 +114,15 @@ DTE_THRESHOLD = ConditionDefinition(
         ("CFFEX Calendar", "validated Instrument expiry"),
     ),
     dte_signal,
+)
+
+DTE_CROSSING = ConditionDescription(
+    "DTE_CROSS_BELOW",
+    "DTE 首次向下穿越阈值",
+    "Previous CFFEX open day above the threshold and current day at or below it.",
+    "entry",
+    (TARGET_DTE,),
+    ("CFFEX Calendar", "validated Instrument expiry"),
 )
 
 
@@ -215,7 +225,7 @@ def get_metadata() -> ResearchMetadata:
 
     return ResearchMetadata(
         tuple(PRODUCTS.values()),
-        (UNDERLYING_RETURN.description, DTE_THRESHOLD.description, AT_EXPIRY),
+        (UNDERLYING_RETURN.description, DTE_CROSSING, DTE_THRESHOLD.description, AT_EXPIRY),
         tuple(
             PriceDescription(p.id, p.name, p.description, p.field, p.known_at)
             for p in PRICES.values()

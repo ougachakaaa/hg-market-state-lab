@@ -9,7 +9,7 @@ from typing import Literal
 
 from data_lake.datasets.tushare_equity_index_options import OptionsDailyRow
 
-from .capabilities import positive
+from .capabilities import Signal, positive
 from .data import CalendarFacts, MarketFacts, third_friday
 from .group_models import DailyCoverage, FactReference, ResearchRequest
 from .models import TradeReturnError
@@ -71,19 +71,26 @@ class MarketPanel:
         self._calendar_gaps = self.missing_observation_days
         self._exit_rows: dict[tuple[date, str], OptionsDailyRow] = {}
         self._returns: dict[tuple[int, date], HistoricalReturn] = {}
+        self._crossings: dict[tuple[date, date, int], tuple[Signal, date | None]] = {}
         self._moneyness: dict[tuple[date, str], float] = {}
         self._references: dict[tuple[str, str, date, str], FactReference] = {}
 
-    def prepare_entries(self, lookback: int) -> None:
+    def prepare_entries(self, lookback: int, *, crossing: bool = False) -> None:
         start = self.request.entry_start_date
         for first, last, opened in known_windows(self.calendar, start, self.request.entry_end_date):
             self.market.prepare_entry(first, last, opened)
 
-        if lookback and self.entry_days:
-            self._prepare_warmup(start, lookback)
+        if (lookback or crossing) and self.entry_days:
+            self._prepare_previous_calendar(start, max(lookback, int(crossing)))
             self._calendar_gaps = tuple(sorted(self.calendar_missing))
+        if lookback and self.entry_days:
+            previous = bisect_left(self.calendar.open_days, start)
+            if previous:
+                earliest = self.calendar.open_days[max(0, previous - lookback)]
+                for first, last, opened in known_windows(self.calendar, earliest, start - ONE_DAY):
+                    self.market.read_index(first, last, opened, "entry_warmup")
 
-    def _prepare_warmup(self, start: date, lookback: int) -> None:
+    def _prepare_previous_calendar(self, start: date, lookback: int) -> None:
         lower = self.support_start
         covered = lower == start or self.calendar.covers(lower, start - ONE_DAY)
         step = min(366, max(14, 2 * lookback))
@@ -109,11 +116,34 @@ class MarketPanel:
             covered = extension.covers(earlier, last)
             lower = earlier
 
-        previous = bisect_left(self.calendar.open_days, start)
-        if previous:
-            earliest = self.calendar.open_days[max(0, previous - lookback)]
-            for first, last, opened in known_windows(self.calendar, earliest, start - ONE_DAY):
-                self.market.read_index(first, last, opened, "entry_warmup")
+    def dte_crossing(self, expiry: date, day: date, target: int) -> tuple[Signal, date | None]:
+        key = expiry, day, target
+        if key not in self._crossings:
+            self._crossings[key] = self._evaluate_crossing(expiry, day, target)
+        return self._crossings[key]
+
+    def _evaluate_crossing(
+        self, expiry: date, day: date, target: int
+    ) -> tuple[Signal, date | None]:
+        if (expiry - day).days > target:
+            return Signal.FALSE, None
+        position = bisect_left(self.calendar.open_days, day)
+        if not position:
+            first = min(self.calendar.days, default=day)
+            gap_end = bisect_left(self._calendar_gaps, day)
+            missing = (
+                self._calendar_gaps[gap_end - 1]
+                if gap_end
+                else date.fromordinal(max(date.min.toordinal(), first.toordinal() - 1))
+            )
+            return Signal.UNKNOWN, missing
+        previous = self.calendar.open_days[position - 1]
+        if (expiry - previous).days <= target:
+            return Signal.FALSE, previous
+        gap = bisect_right(self._calendar_gaps, previous)
+        if gap < len(self._calendar_gaps) and self._calendar_gaps[gap] <= day:
+            return Signal.UNKNOWN, self._calendar_gaps[gap]
+        return Signal.TRUE, previous
 
     def prepare_exits(self, required: set[date]) -> None:
         if not required:

@@ -14,6 +14,7 @@ class ResourceLimits:
     default_detail_limit: int = 10
     max_detail_limit: int = 100
     max_bins: int = 20
+    max_moneyness_group_bins: int = 1_000
 
 
 LIMITS = ResourceLimits()

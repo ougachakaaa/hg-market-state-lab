@@ -33,6 +33,10 @@ const metadata: ResearchMetadata = {
       { name: 'bounds', kind: 'number_range', unit: 'ratio', required: true, minimum: -1, inclusive_ordered_bounds: true },
     ],
   }, {
+    id: 'DTE_CROSS_BELOW', position: 'entry', name: 'DTE 首次向下穿越阈值', description: 'Fixture crossing',
+    dependencies: [], parameters: [{ name: 'target_dte', kind: 'integer', unit: 'calendar_days',
+      required: true, minimum: 1, inclusive_ordered_bounds: false }],
+  }, {
     id: 'AT_EXPIRY', position: 'exit', name: 'Fixture expiry', description: 'Fixture settlement', dependencies: [], parameters: [],
   }, {
     id: 'DTE_AT_MOST', position: 'exit', name: 'Fixture DTE', description: 'Fixture active exit', dependencies: [],
@@ -123,7 +127,8 @@ function resultFixture(request: ResearchRequest, execution_id = 'execution-1'): 
     case_id: metadata.case_id, execution_id, execution_started_at: '2026-12-05T10:00:00Z',
     shanghai_execution_date: '2026-12-05', assumptions: [], exports: [],
     timings: { preparation_seconds: 1, screening_seconds: 0, exit_matching_seconds: 0, returns_seconds: 0, analysis_seconds: 0 },
-    request: { ...request, comparison: request.comparison ?? null, trace: request.trace ?? null },
+    request: { ...request, comparison: request.comparison ?? null, trace: request.trace ?? null,
+      grouping: request.grouping ? { ...request.grouping, bin_width: request.grouping.bin_width ?? .01 } : null },
     comparison: request.comparison ? { left_completed: 27, right_completed: 0, common_completed: 0,
       comparison: request.comparison, incomplete_coverage: true, interpretation: 'research_definition', differences: [] } : null,
     groups: request.groups.map((group, index) => ({
@@ -134,7 +139,7 @@ function resultFixture(request: ResearchRequest, execution_id = 'execution-1'): 
       failure: index === 1 ? { kind: 'invalid_request', detail: 'Fixture group failure' } : null,
       accounting: index ? null : { candidate_count: null, known_candidates: 28, entry_excluded: 0, entry_failed: 0,
         qualified: 28, completed: 27, unfinished: 1, exit_or_compute_failed: 0, exclusion_reasons: [] },
-      analysis: index ? null : analysis,
+      analysis: index ? null : analysis, moneyness_bins: [],
     })),
   }
 }
@@ -154,6 +159,31 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   chart.render.mockClear()
+})
+
+it('loads an editable Crossing preset and explicitly submits unlimited Moneyness and grouping', async () => {
+  const run = vi.fn(async (request: ResearchRequest) => json(resultFixture(request)))
+  const transport = mockTransport(run)
+  try {
+    render(createElement(OptionTradeReturnPage))
+    fireEvent.click(await screen.findByRole('button', { name: 'MO · DTE 30 Crossing' }))
+    expect(run).not.toHaveBeenCalled()
+    const first = screen.getByRole('group', { name: '研究组 1' })
+    const target = within(first).getByRole('spinbutton', { name: '目标 DTE（自然日）' })
+    fireEvent.change(target, { target: { value: '31' } })
+    fireEvent.click(screen.getByRole('button', { name: '运行研究' }))
+    await screen.findByText('execution-1')
+    const request = run.mock.calls[0][0]
+    expect(request.entry_start_date).toBe('2022-07-22')
+    expect(request.grouping).toEqual({ dimension: 'entry_moneyness', bin_width: .01 })
+    expect(request.groups).toMatchObject(['CALL', 'PUT'].map((call_put, index) => ({
+      call_put, moneyness_range: 'UNLIMITED', premium_cost_range: 'UNLIMITED',
+      dte_range: [1, 30], entry_price: 'CLOSE', exit_condition: { id: 'AT_EXPIRY' },
+      entry_conditions: [{ id: 'DTE_CROSS_BELOW', parameters: { target_dte: index ? 30 : 31 } }],
+    })))
+    expect(request.groups[0].group_id).not.toBe(request.groups[1].group_id)
+    expect(screen.getByText('暂无可分组的完成交易')).toBeTruthy()
+  } finally { transport.close() }
 })
 
 it('shows Metadata controls, isolates group failures, and displays statistics independent of detail length', async () => {

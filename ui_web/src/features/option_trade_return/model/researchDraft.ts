@@ -8,6 +8,7 @@ type GroupDefinition = OptionSchema['ResearchGroupBody']
 export type GroupDraft = Pick<GroupDefinition, 'group_id' | 'name' | 'call_put' | 'entry_price' | 'active_exit_price'> & {
   dte: Bounds
   moneyness: Bounds
+  moneynessUnlimited: boolean
   premium: Bounds
   unlimited: boolean
   entry: (ConditionDraft & { key: string })[]
@@ -17,6 +18,8 @@ export type ResearchDraft = Pick<ResearchRequest, 'product_code' | 'entry_start_
   groups: GroupDraft[]
   left: string
   right: string
+  groupByMoneyness: boolean
+  binWidthPercent: number | null
 }
 
 export function shanghaiDate(now = new Date()) {
@@ -28,7 +31,7 @@ export function shanghaiDate(now = new Date()) {
 export function newGroup(metadata: ResearchMetadata): GroupDraft {
   return {
     group_id: crypto.randomUUID(), name: '研究组', call_put: metadata.call_put[0],
-    dte: [15, 30], moneyness: [0, 3], premium: [0, null], unlimited: true, entry: [],
+    dte: [15, 30], moneyness: [0, 3], moneynessUnlimited: false, premium: [0, null], unlimited: true, entry: [],
     exit: { id: metadata.default_exit_condition, parameters: {} },
     entry_price: metadata.default_entry_price, active_exit_price: metadata.default_active_exit_price,
   }
@@ -40,6 +43,23 @@ export function initialDraft(metadata: ResearchMetadata): ResearchDraft {
   return {
     product_code: product.product_code, entry_start_date: '2025-09-22', entry_end_date: '2025-12-12',
     observation_end_date: '2026-01-16', groups: [newGroup(metadata)], left: '', right: '',
+    groupByMoneyness: false, binWidthPercent: 1,
+  }
+}
+
+export function moCrossingPreset(draft: ResearchDraft, metadata: ResearchMetadata): ResearchDraft {
+  const product = metadata.products.find(item => item.product_code === 'MO')
+  if (!product) return draft
+  const groups = (['CALL', 'PUT'] as const).map(call_put => ({
+    ...newGroup(metadata),
+    call_put, name: `${call_put} · DTE 30 Crossing`,
+    dte: [1, 30] as Bounds, moneynessUnlimited: true,
+    entry: [{ id: 'DTE_CROSS_BELOW', parameters: { target_dte: 30 }, key: crypto.randomUUID() }],
+    entry_price: 'CLOSE' as const, exit: { id: 'AT_EXPIRY', parameters: {} },
+  }))
+  return {
+    ...draft, product_code: 'MO', entry_start_date: product.listing_date, groups,
+    groupByMoneyness: true, binWidthPercent: 1, left: '', right: '',
   }
 }
 
@@ -109,8 +129,11 @@ function conditionParameters(condition: ConditionDraft, position: 'entry' | 'exi
   return values
 }
 
-function entryCondition(condition: ConditionDraft, metadata: ResearchMetadata): OptionSchema['UnderlyingReturnBody'] {
+function entryCondition(condition: ConditionDraft, metadata: ResearchMetadata): OptionSchema['EntryBody'] {
   const parameters = conditionParameters(condition, 'entry', metadata)
+  if (condition.id === 'DTE_CROSS_BELOW' && typeof parameters.target_dte === 'number') {
+    return { id: condition.id, parameters: { target_dte: parameters.target_dte } }
+  }
   const { lookback_trading_days, bounds } = parameters
   if (condition.id !== 'UNDERLYING_RETURN_RANGE' || typeof lookback_trading_days !== 'number' || !Array.isArray(bounds)) {
     throw new Error(`当前工作台无法提交附加条件 ${condition.id}。`)
@@ -138,7 +161,7 @@ function groupRequest(group: GroupDraft, metadata: ResearchMetadata): GroupDefin
   return {
     group_id: group.group_id, name: group.name.trim(), call_put: group.call_put,
     dte_range: rangeValue(group.dte, 'DTE', 0, undefined, true),
-    moneyness_range: ratio(rangeValue(group.moneyness, 'Moneyness')),
+    moneyness_range: group.moneynessUnlimited ? 'UNLIMITED' : ratio(rangeValue(group.moneyness, 'Moneyness')),
     premium_cost_range: group.unlimited ? 'UNLIMITED' : ratio(rangeValue(group.premium, '权利金成本率', 0)),
     entry_conditions: group.entry.map(condition => entryCondition(condition, metadata)),
     exit_condition: exitCondition(group.exit, metadata),
@@ -147,7 +170,7 @@ function groupRequest(group: GroupDraft, metadata: ResearchMetadata): GroupDefin
 }
 
 export function researchRequest(draft: ResearchDraft, metadata: ResearchMetadata, today = shanghaiDate()): ResearchRequest {
-  const { groups, left, right, ...scope } = draft
+  const { groups, left, right, groupByMoneyness, binWidthPercent, ...scope } = draft
   const product = metadata.products.find(item => item.product_code === scope.product_code)
   const dates = [scope.entry_start_date, scope.entry_end_date, scope.observation_end_date]
   if (dates.some(date => !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date))
@@ -159,6 +182,8 @@ export function researchRequest(draft: ResearchDraft, metadata: ResearchMetadata
   if (groups.length < 1 || groups.length > metadata.limits.max_groups) throw new Error('研究组数量超出允许范围。')
   if ((left || right) && (!groups.some(group => group.group_id === left)
     || !groups.some(group => group.group_id === right) || left === right)) throw new Error('请选择两个不同的配对研究组。')
+  const binWidth = groupByMoneyness ? numberValue(binWidthPercent, 'Moneyness 分组间距') / 100 : null
+  if (binWidth !== null && binWidth <= 0) throw new Error('Moneyness 分组间距须为正数。')
   return {
     ...scope,
     groups: groups.map((group, index) => {
@@ -166,5 +191,6 @@ export function researchRequest(draft: ResearchDraft, metadata: ResearchMetadata
       catch (failure) { throw new Error(`组 ${index + 1} ${group.name}：${(failure as Error).message}`) }
     }),
     ...(left && right ? { comparison: { left_group_id: left, right_group_id: right } } : {}),
+    ...(binWidth === null ? {} : { grouping: { dimension: 'entry_moneyness', bin_width: binWidth } }),
   }
 }

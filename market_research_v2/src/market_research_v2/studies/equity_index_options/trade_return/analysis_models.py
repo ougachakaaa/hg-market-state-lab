@@ -77,3 +77,23 @@ class PairedAnalysis:
     common_completed: int
     incomplete_coverage: bool
     differences: tuple[MetricAnalysis, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class MoneynessGrouping:
+    dimension: Literal["entry_moneyness"] = "entry_moneyness"
+    bin_width: float = 0.01
+
+
+@dataclass(frozen=True, slots=True)
+class MoneynessBin:
+    lower: float
+    upper: float
+    sample_count: int
+    entry_date_count: int
+    contract_count: int
+    win_rate: float
+    full_loss_rate: float
+    metrics: tuple[MetricAnalysis, ...]
+    lower_inclusive: Literal[True] = True
+    upper_inclusive: Literal[False] = False

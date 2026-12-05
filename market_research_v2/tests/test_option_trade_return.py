@@ -10,6 +10,8 @@ from data_lake.datasets.tushare_equity_index_options import OptionsDailyRow
 from market_research_v2.studies.equity_index_options.trade_return import (
     Comparison,
     DteAtMost,
+    DteCrossBelow,
+    MoneynessGrouping,
     ResearchGroup,
     ResearchRequest,
     TradeReturnError,
@@ -18,6 +20,8 @@ from market_research_v2.studies.equity_index_options.trade_return import (
     execute_groups,
     get_metadata,
 )
+from market_research_v2.studies.equity_index_options.trade_return.capabilities import Signal
+from market_research_v2.studies.equity_index_options.trade_return.market_panel import MarketPanel
 
 START = date(2025, 10, 16)
 EXPIRY = date(2025, 10, 17)
@@ -172,6 +176,129 @@ def assert_accounting(result):
     counts = result.accounting
     assert counts.known_candidates == counts.entry_excluded + counts.entry_failed + counts.qualified
     assert counts.qualified == counts.completed + counts.unfinished + counts.exit_or_compute_failed
+
+
+@pytest.mark.parametrize(
+    "previous_dte,current_dte,gap,expected",
+    [
+        (31, 30, None, Signal.TRUE),
+        (31, 28, None, Signal.TRUE),
+        (34, 27, None, Signal.TRUE),
+        (36, 33, None, Signal.FALSE),
+        (30, 29, None, Signal.FALSE),
+        (31, 28, 29, Signal.UNKNOWN),
+        (30, 27, 28, Signal.FALSE),
+        (None, 30, None, Signal.UNKNOWN),
+    ],
+)
+def test_crossing_requires_preceding_open_and_complete_calendar(
+    previous_dte, current_dte, gap, expected
+):
+    current = EXPIRY - timedelta(days=current_dte)
+    previous = EXPIRY - timedelta(days=previous_dte) if previous_dte is not None else current
+    missing = EXPIRY - timedelta(days=gap) if gap is not None else None
+    market = SimpleNamespace(
+        read_calendar=lambda start, end: (
+            data.CalendarFacts(
+                {day: day in (previous, current) for day in _dates(start, end) if day != missing},
+                (previous, current) if previous != current else (current,),
+            ),
+            False,
+        )
+    )
+    panel = MarketPanel(
+        peer_request(
+            entry_start_date=previous, entry_end_date=current, observation_end_date=current
+        ),
+        market,
+    )
+    signal, evidence = panel.dte_crossing(EXPIRY, current, 30)
+    assert signal is expected
+    if signal is Signal.TRUE:
+        assert evidence == previous
+    if missing is not None and signal is Signal.UNKNOWN:
+        assert evidence == missing
+
+
+def test_crossing_window_start_peers_and_missing_price_never_defer(source):
+    next_day = ROLL + timedelta(days=1)
+    source.chain[next_day] = _chain(next_day, NOVEMBER)
+    source.closes[next_day] = 100.0
+    source.closes[ROLL] = 100.0
+    source.chain[ROLL] = [
+        replace(row, close=None)
+        if row.expiry == NEXT_EXPIRY and row.strike == 130 and row.call_put == "CALL"
+        else row
+        for row in source.chain[ROLL]
+    ]
+    call = research_group(
+        dte_range=(1, 33), moneyness_range="UNLIMITED", entry_conditions=(DteCrossBelow(33),)
+    )
+    put = replace(call, group_id="put", call_put="PUT")
+    gated = replace(
+        call,
+        group_id="gated",
+        entry_conditions=(
+            *call.entry_conditions,
+            DteCrossBelow(32),
+        ),
+        dte_range=(33, 33),
+    )
+    request = peer_request(call, put, gated, entry_start_date=ROLL, entry_end_date=next_day)
+    plain = execute_groups(request)
+    grouped = execute_groups(replace(request, grouping=MoneynessGrouping()))
+    a, b, c = grouped.groups
+    assert a.trades == plain.groups[0].trades and b.trades == plain.groups[1].trades
+    assert [group.accounting.completed for group in (a, b, c)] == [2, 3, 0]
+    assert a.accounting.entry_failed == 1 and a.status == "partial"
+    for group in (a, b):
+        assert_accounting(group)
+        assert {trade.entry.coordinate.entry_date for trade in group.trades} == {ROLL}
+        assert {trade.entry.dte for trade in group.trades} == {32}
+        facts = group.trades[0].entry.condition_facts
+        assert [(fact.instrument, fact.date) for fact in facts] == [
+            ("CFFEX", EXPIRY),
+            ("CFFEX", ROLL),
+        ]
+        assert sum(item.sample_count for item in group.moneyness_bins) == group.accounting.completed
+    assert [item.lower for item in a.moneyness_bins] == [-0.1, 0]
+    assert [item.lower for item in b.moneyness_bins] == [-0.3, 0, 0.1]
+    for name in ("notional_return", "premium_return"):
+        histograms = [
+            next(
+                row.distribution
+                for row in group.moneyness_bins[index].metrics
+                if row.metric == name
+            )
+            for group, index in ((a, 1), (b, 1))
+        ]
+        assert histograms[0].edges == histograms[1].edges
+    assert not any(view == "index_daily" and start < ROLL for view, _, start, _ in source.calls)
+
+
+def test_crossing_pre_window_gap_is_unknown(source):
+    source.calendar_missing.add(EXPIRY)
+    group = research_group(
+        dte_range=(1, 33), moneyness_range="UNLIMITED", entry_conditions=(DteCrossBelow(33),)
+    )
+    result = execute_groups(peer_request(group, entry_start_date=ROLL, entry_end_date=ROLL)).groups[
+        0
+    ]
+    assert result.accounting.entry_failed == 3
+    assert {item.date for item in result.diagnostics if item.condition_id == "DTE_CROSS_BELOW"} == {
+        EXPIRY
+    }
+
+
+def test_grouping_resource_budget_is_explicit(source, monkeypatch):
+    from market_research_v2.studies.equity_index_options.trade_return import analysis
+
+    monkeypatch.setattr(analysis, "LIMITS", replace(analysis.LIMITS, max_moneyness_group_bins=1))
+    group = research_group(moneyness_range="UNLIMITED")
+    with pytest.raises(TradeReturnError) as caught:
+        execute_groups(peer_request(group, grouping=MoneynessGrouping()))
+    assert caught.value.failure.kind == "resource_limit_exceeded"
+    assert "(3) exceed the limit (1)" in caught.value.failure.detail
 
 
 def test_peer_groups_share_facts_and_keep_contract_day_identity(source):
@@ -480,6 +607,7 @@ def test_prelisting_unknown_empty_and_constant_extreme(source):
             replace(base, group_id="empty", dte_range=(0, 0)),
             entry_start_date=ROLL,
             entry_end_date=ROLL,
+            grouping=MoneynessGrouping(),
         )
     ).groups
     premium = metric(extreme, "premium_return")
@@ -489,6 +617,12 @@ def test_prelisting_unknown_empty_and_constant_extreme(source):
     assert premium.distribution.bins[0].count == 3
     assert empty.analysis.unavailable_reason == "empty"
     assert metric(empty, "premium_return").distribution is None
+    assert empty.moneyness_bins == ()
+    assert sum(b.sample_count for b in extreme.moneyness_bins) == 3
+    for bin in extreme.moneyness_bins:
+        premium = next(m for m in bin.metrics if m.metric == "premium_return")
+        assert premium.summary.mean > 100_000
+        assert premium.distribution.bins[0].count == bin.sample_count
 
 
 def test_real_parameter_limits_are_enforced_before_preparation(source):
