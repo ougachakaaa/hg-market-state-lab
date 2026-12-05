@@ -111,8 +111,7 @@ const dates = [
 ] as const
 
 const limitLabels: Record<keyof ResearchMetadata['limits'], string> = {
-  max_groups: '研究组', max_window_calendar_days: '窗口自然日', max_entry_conditions: '每组附加条件',
-  max_lookback_trading_days: '回看交易日', max_warmup_calendar_days: '预热自然日', max_option_records: '期权记录',
+  max_groups: '研究组', max_entry_conditions: '每组附加条件', max_option_records: '期权记录',
   max_candidate_checks: '候选检查', max_qualified_coordinates: '合格样本', default_detail_limit: '默认明细',
   max_detail_limit: '最大明细', max_http_body_bytes: '请求体字节', max_bins: '分箱数',
 }

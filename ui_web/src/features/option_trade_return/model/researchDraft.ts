@@ -115,7 +115,6 @@ function entryCondition(condition: ConditionDraft, metadata: ResearchMetadata): 
   if (condition.id !== 'UNDERLYING_RETURN_RANGE' || typeof lookback_trading_days !== 'number' || !Array.isArray(bounds)) {
     throw new Error(`当前工作台无法提交附加条件 ${condition.id}。`)
   }
-  if (lookback_trading_days > metadata.limits.max_lookback_trading_days) throw new Error('超过回看交易日上限。')
   return { id: condition.id, parameters: { lookback_trading_days, bounds } }
 }
 
@@ -156,9 +155,6 @@ export function researchRequest(draft: ResearchDraft, metadata: ResearchMetadata
   const [start, end, observation] = dates
   if (!product || start < product.listing_date || start > end || end > observation || observation > today) {
     throw new Error('日期须满足品种上市日 ≤ 入场开始 ≤ 入场结束 ≤ 观察截止 ≤ 上海当前日。')
-  }
-  if ((Date.parse(observation) - Date.parse(start)) / 86_400_000 + 1 > metadata.limits.max_window_calendar_days) {
-    throw new Error(`研究窗口最多 ${metadata.limits.max_window_calendar_days} 个自然日（含首尾）。`)
   }
   if (groups.length < 1 || groups.length > metadata.limits.max_groups) throw new Error('研究组数量超出允许范围。')
   if ((left || right) && (!groups.some(group => group.group_id === left)

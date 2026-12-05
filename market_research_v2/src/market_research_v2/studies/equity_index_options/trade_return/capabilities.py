@@ -72,7 +72,6 @@ LOOKBACK = ParameterDescription(
     "integer",
     "trading_days",
     minimum=1,
-    maximum=LIMITS.max_lookback_trading_days,
 )
 RETURN_BOUNDS = ParameterDescription(
     "bounds",

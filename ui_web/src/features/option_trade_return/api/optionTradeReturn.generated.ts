@@ -699,11 +699,8 @@ export interface components {
              *       "max_entry_conditions": 4,
              *       "max_groups": 8,
              *       "max_http_body_bytes": 65536,
-             *       "max_lookback_trading_days": 252,
-             *       "max_option_records": 250000,
-             *       "max_qualified_coordinates": 200000,
-             *       "max_warmup_calendar_days": 550,
-             *       "max_window_calendar_days": 732
+             *       "max_option_records": 350000,
+             *       "max_qualified_coordinates": 200000
              *     }
              */
             limits: components["schemas"]["ResourceLimits"];
@@ -789,13 +786,8 @@ export interface components {
              */
             max_http_body_bytes: number;
             /**
-             * Max Lookback Trading Days
-             * @default 252
-             */
-            max_lookback_trading_days: number;
-            /**
              * Max Option Records
-             * @default 250000
+             * @default 350000
              */
             max_option_records: number;
             /**
@@ -803,16 +795,6 @@ export interface components {
              * @default 200000
              */
             max_qualified_coordinates: number;
-            /**
-             * Max Warmup Calendar Days
-             * @default 550
-             */
-            max_warmup_calendar_days: number;
-            /**
-             * Max Window Calendar Days
-             * @default 732
-             */
-            max_window_calendar_days: number;
         };
         /** ReturnMetrics */
         ReturnMetrics: {

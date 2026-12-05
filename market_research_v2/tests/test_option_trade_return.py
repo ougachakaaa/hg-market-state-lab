@@ -491,19 +491,64 @@ def test_prelisting_unknown_empty_and_constant_extreme(source):
     assert metric(empty, "premium_return").distribution is None
 
 
-def test_metadata_limits_are_enforced_before_preparation(source):
+def test_real_parameter_limits_are_enforced_before_preparation(source):
     metadata = get_metadata()
     entry = next(item for item in metadata.conditions if item.position == "entry")
-    assert entry.parameters[0].kind == "integer"
-    limit = entry.parameters[0].maximum
-    assert limit == metadata.limits.max_lookback_trading_days
-    group = research_group(entry_conditions=(UnderlyingReturnRange(limit + 1, (-1, 1)),))
+    lookback = entry.parameters[0]
+    assert (lookback.kind, lookback.minimum, lookback.maximum) == ("integer", 1, None)
+    condition = UnderlyingReturnRange(1, (-1, 1))
+    group = research_group(
+        entry_conditions=(condition,) * (metadata.limits.max_entry_conditions + 1)
+    )
     failed = execute_groups(peer_request(group)).groups[0]
     assert failed.failure.kind == "resource_limit_exceeded"
     assert not source.calls
-    with pytest.raises(TradeReturnError, match="Research window exceeds"):
-        execute_groups(peer_request(research_group(), entry_start_date=date(2020, 1, 1)))
+    with pytest.raises(TradeReturnError, match="Invalid research window"):
+        execute_groups(peer_request(research_group(), observation_end_date=date.max))
     assert not source.calls
+
+
+def test_long_window_prepares_requested_dates_and_reports_missing_coverage(source):
+    listing = date(2022, 7, 22)
+    request = peer_request(research_group(), entry_start_date=listing)
+    result = execute_groups(request).groups[0]
+    windows = sorted(
+        (first, last)
+        for view, operation, first, last in source.calls
+        if view == "options_daily" and operation == "ensure" and first <= START
+    )
+    assert len(windows) > 1 and windows[0][0] == listing and windows[-1][1] == START
+    assert all(
+        next_start - end == timedelta(days=1)
+        for (_, end), (next_start, _) in zip(windows, windows[1:], strict=False)
+    )
+    assert result.status == "partial"
+    assert result.unknown_entry_dates[0] == listing
+    assert result.accounting.candidate_count is None
+    assert result.accounting.completed == 3
+
+
+@pytest.mark.parametrize("calendar_gap", [False, True])
+def test_lookback_can_reach_beyond_550_days_and_preserves_gaps(source, calendar_gap):
+    lookback = 400
+    opened = tuple(
+        day
+        for day in _dates(START - timedelta(days=650), START - timedelta(days=1))
+        if day.weekday() < 5
+    )
+    expected = opened[-lookback]
+    assert (START - expected).days > 550
+    source.closes[expected] = 125.0
+    if calendar_gap:
+        source.calendar_missing.add(expected + timedelta(days=1))
+    group = research_group(entry_conditions=(UnderlyingReturnRange(lookback, (-0.09, -0.07)),))
+    result = execute_groups(peer_request(group)).groups[0]
+    if calendar_gap:
+        assert result.accounting.entry_failed == 3
+        assert {issue.reason for issue in result.diagnostics} == {"lookback_calendar_gap"}
+    else:
+        assert result.status == "success" and result.accounting.completed == 3
+        assert all(trade.entry.condition_facts[0].date == expected for trade in result.trades)
 
 
 def test_common_calendar_unavailability_is_request_failure(source):

@@ -16,6 +16,10 @@ Condition selections include an ID and their parameters. A malformed envelope
 or invalid common scope fails the request. Invalid group fields produce a failed
 result for that group. Duplicate display names are allowed.
 
+The common window follows the Case date ordering, Shanghai date and coverage
+rules. Metadata publishes actual-scale resource budgets and describes the
+underlying-return lookback as a positive trading-day count.
+
 Successful requests return HTTP 200 with ordered group results, effective
 definitions, coverage, accounting, statistics, shared-bin distributions, and
 bounded trade and diagnostic detail. An optional `comparison` specifies

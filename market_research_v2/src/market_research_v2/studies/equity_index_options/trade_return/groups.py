@@ -88,11 +88,6 @@ def _validate_request(request: ResearchRequest, today: date) -> None:
         raise TradeReturnError(_invalid("Supply one or more groups with identities.", "groups"))
     if len(groups) > LIMITS.max_groups:
         raise TradeReturnError(_resource("Too many research groups.", "groups"))
-    window_days = (request.observation_end_date - request.entry_start_date).days + 1
-    if window_days > LIMITS.max_window_calendar_days:
-        raise TradeReturnError(
-            _resource("Research window exceeds the calendar-day limit.", "observation_end_date")
-        )
     if len({group.group_id for group in groups}) != len(groups):
         raise TradeReturnError(_invalid("Group identities must be unique.", "group_id"))
 
@@ -135,18 +130,8 @@ def _bounds(value: object, *, integer: bool = False, minimum: float | None = Non
 
 def _validate_group(group: ResearchGroup) -> TradeReturnFailure | None:
     conditions = group.entry_conditions
-    if type(conditions) is tuple:
-        if len(conditions) > LIMITS.max_entry_conditions:
-            return _resource("Too many entry conditions.", "entry_conditions")
-        if any(
-            type(condition) is UnderlyingReturnRange
-            and type(condition.lookback_trading_days) is int
-            and condition.lookback_trading_days > LIMITS.max_lookback_trading_days
-            for condition in conditions
-        ):
-            return _resource(
-                "Historical lookback exceeds the trading-day limit.", "entry_conditions"
-            )
+    if type(conditions) is tuple and len(conditions) > LIMITS.max_entry_conditions:
+        return _resource("Too many entry conditions.", "entry_conditions")
     exit_condition = group.exit_condition
     for param, valid in (
         ("name", type(group.name) is str and bool(group.name.strip())),
@@ -664,8 +649,15 @@ def execute_groups(request: ResearchRequest) -> ResearchResult:
             ),
             tuple(market.sources),
         )
-    if known * len(active) > LIMITS.max_candidate_checks:
-        raise TradeReturnError(_resource("Candidate checks exceed the request limit.", "groups"))
+    checks = known * len(active)
+    if checks > LIMITS.max_candidate_checks:
+        raise TradeReturnError(
+            _resource(
+                f"Candidate checks ({checks:,}) exceed the limit "
+                f"({LIMITS.max_candidate_checks:,}).",
+                "groups",
+            )
+        )
     preparation_time = perf_counter() - started
     works = [GroupWork(group, request.entry_start_date, request.entry_end_date) for group in active]
     started = perf_counter()
@@ -678,7 +670,11 @@ def execute_groups(request: ResearchRequest) -> ResearchResult:
             qualified += len(work.entries) - prior
             if qualified > LIMITS.max_qualified_coordinates:
                 raise TradeReturnError(
-                    _resource("Qualified coordinates exceed the request limit.", "groups")
+                    _resource(
+                        f"Qualified coordinates ({qualified:,}) exceed the limit "
+                        f"({LIMITS.max_qualified_coordinates:,}).",
+                        "groups",
+                    )
                 )
     screening_time = perf_counter() - started
 

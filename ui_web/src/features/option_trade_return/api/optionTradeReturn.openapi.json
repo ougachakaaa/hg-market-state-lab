@@ -1881,11 +1881,8 @@
               "max_entry_conditions": 4,
               "max_groups": 8,
               "max_http_body_bytes": 65536,
-              "max_lookback_trading_days": 252,
-              "max_option_records": 250000,
-              "max_qualified_coordinates": 200000,
-              "max_warmup_calendar_days": 550,
-              "max_window_calendar_days": 732
+              "max_option_records": 350000,
+              "max_qualified_coordinates": 200000
             }
           },
           "position": {
@@ -2018,29 +2015,14 @@
             "title": "Max Http Body Bytes",
             "type": "integer"
           },
-          "max_lookback_trading_days": {
-            "default": 252,
-            "title": "Max Lookback Trading Days",
-            "type": "integer"
-          },
           "max_option_records": {
-            "default": 250000,
+            "default": 350000,
             "title": "Max Option Records",
             "type": "integer"
           },
           "max_qualified_coordinates": {
             "default": 200000,
             "title": "Max Qualified Coordinates",
-            "type": "integer"
-          },
-          "max_warmup_calendar_days": {
-            "default": 550,
-            "title": "Max Warmup Calendar Days",
-            "type": "integer"
-          },
-          "max_window_calendar_days": {
-            "default": 732,
-            "title": "Max Window Calendar Days",
             "type": "integer"
           }
         },

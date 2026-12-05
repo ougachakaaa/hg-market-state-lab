@@ -113,6 +113,13 @@ def test_metadata_security_and_published_shapes(client):
     assert {p["id"] for p in value["price_functions"]} == {"OPEN", "HIGH", "LOW", "CLOSE"}
     assert value["default_entry_price"] == "CLOSE"
     assert value["limits"]["default_detail_limit"] == 10
+    assert not {
+        "max_window_calendar_days",
+        "max_lookback_trading_days",
+        "max_warmup_calendar_days",
+    }.intersection(value["limits"])
+    entry = next(condition for condition in value["conditions"] if condition["position"] == "entry")
+    assert entry["parameters"][0]["maximum"] is None
     assert (
         client.post(
             endpoint.PATH, json=BODY, headers={"Origin": "https://other.example"}
@@ -137,6 +144,7 @@ def test_metadata_security_and_published_shapes(client):
     [
         {"entry_start_date": "2025-10-16T00:00:00"},
         {"entry_end_date": "2025-10-18"},
+        {"observation_end_date": "9999-12-31"},
         {"product_code": "INVALID"},
         {"extra": True},
         {"groups": [GROUP, GROUP]},

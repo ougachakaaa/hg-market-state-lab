@@ -22,6 +22,8 @@ from .models import (
 
 logger = getLogger(__name__)
 
+_OPTION_SESSIONS_PER_READ = 64
+
 PRODUCTS = {
     "MO": ProductMetadata("MO", "000852.SH", date(2022, 7, 22), "verified"),
     "IO": ProductMetadata("IO", "000300.SH", date(2019, 12, 23), "DATA_READINESS_NOT_VERIFIED"),
@@ -184,8 +186,20 @@ class MarketFacts:
     def prepare_entry(self, start: date, end: date, days: tuple[date, ...]) -> None:
         if not days:
             return
-        self._read_options(start, end, days, "entry_options")
+        self._read_option_windows(start, end, days, "entry_options")
         self.read_index(start, end, days, "entry_index")
+
+    def _read_option_windows(
+        self, start: date, end: date, days: tuple[date, ...], stage: str
+    ) -> None:
+        first = start
+        for offset in range(0, len(days), _OPTION_SESSIONS_PER_READ):
+            stop = offset + _OPTION_SESSIONS_PER_READ
+            opened = days[offset:stop]
+            last = opened[-1] if stop < len(days) else end
+            self._read_options(first, last, opened, stage)
+            if stop < len(days):
+                first = last + timedelta(days=1)
 
     def read_index(self, start: date, end: date, days: tuple[date, ...], stage: str) -> None:
         if not days:
@@ -257,7 +271,8 @@ class MarketFacts:
             raise TradeReturnError(
                 TradeReturnFailure(
                     "resource_limit_exceeded",
-                    "Option records exceed the request limit.",
+                    f"Option records ({self._option_records:,}) exceed the limit "
+                    f"({LIMITS.max_option_records:,}).",
                     stage=stage,
                 ),
                 tuple(self.sources),
@@ -321,7 +336,7 @@ class MarketFacts:
             if trade_day in missing:
                 batch.append(trade_day)
             elif batch:
-                self._read_options(batch[0], batch[-1], tuple(batch), stage)
+                self._read_option_windows(batch[0], batch[-1], tuple(batch), stage)
                 batch.clear()
         if batch:
-            self._read_options(batch[0], batch[-1], tuple(batch), stage)
+            self._read_option_windows(batch[0], batch[-1], tuple(batch), stage)

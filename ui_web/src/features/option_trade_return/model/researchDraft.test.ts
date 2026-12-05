@@ -29,7 +29,7 @@ const metadata: ResearchMetadata = {
   conditions: [{
     id: 'UNDERLYING_RETURN_RANGE', position: 'entry', name: 'Fixture entry signal', description: 'Fixture signal description',
     dependencies: [], parameters: [
-      { name: 'lookback_trading_days', kind: 'integer', unit: 'trading_days', required: true, minimum: 1, maximum: 30, inclusive_ordered_bounds: false },
+      { name: 'lookback_trading_days', kind: 'integer', unit: 'trading_days', required: true, minimum: 1, inclusive_ordered_bounds: false },
       { name: 'bounds', kind: 'number_range', unit: 'ratio', required: true, minimum: -1, inclusive_ordered_bounds: true },
     ],
   }, {
@@ -67,7 +67,7 @@ describe('Option Trade Return draft adaptation', () => {
     draft.right = b.group_id
     b.premium = [0, 1.25]
     b.unlimited = false
-    b.entry = [{ ...newCondition(metadata.conditions[0]), key: 'signal', parameters: { lookback_trading_days: 5, bounds: [-5, 0] } }]
+    b.entry = [{ ...newCondition(metadata.conditions[0]), key: 'signal', parameters: { lookback_trading_days: 400, bounds: [-5, 0] } }]
     b.exit = { id: 'DTE_AT_MOST', parameters: { max_dte: 5 } }
     b.entry_price = 'OPEN'
     const result = researchRequest(draft, metadata, today)
@@ -75,7 +75,7 @@ describe('Option Trade Return draft adaptation', () => {
     expect(result.groups).toMatchObject([
       { group_id: a.group_id, dte_range: [15, 30], moneyness_range: [0, .03], premium_cost_range: 'UNLIMITED' },
       { group_id: b.group_id, premium_cost_range: [0, .0125], entry_price: 'OPEN',
-        entry_conditions: [{ id: 'UNDERLYING_RETURN_RANGE', parameters: { lookback_trading_days: 5, bounds: [-.05, 0] } }],
+        entry_conditions: [{ id: 'UNDERLYING_RETURN_RANGE', parameters: { lookback_trading_days: 400, bounds: [-.05, 0] } }],
         exit_condition: { id: 'DTE_AT_MOST', parameters: { max_dte: 5 } } },
     ])
   })
@@ -84,7 +84,7 @@ describe('Option Trade Return draft adaptation', () => {
     const draft = initialDraft(metadata)
     const group = draft.groups[0]
     expect(() => researchRequest({ ...draft, observation_end_date: '2028-01-01' }, metadata, today)).toThrow('上海当前日')
-    expect(() => researchRequest({ ...draft, entry_start_date: '2022-07-22' }, metadata, today)).toThrow('732')
+    expect(researchRequest({ ...draft, entry_start_date: '2022-07-22' }, metadata, today).entry_start_date).toBe('2022-07-22')
     expect(() => researchRequest({ ...draft, entry_end_date: '2025-11-31' }, metadata, today)).toThrow('有效日期')
     group.dte = [null, 30]
     expect(() => researchRequest(draft, metadata, today)).toThrow('DTE下限')

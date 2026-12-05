@@ -12,7 +12,6 @@ from data_lake.datasets.tushare_equity_index_options import OptionsDailyRow
 from .capabilities import positive
 from .data import CalendarFacts, MarketFacts, third_friday
 from .group_models import DailyCoverage, FactReference, ResearchRequest
-from .limits import LIMITS
 from .models import TradeReturnError
 
 CALENDAR = "tushare_trade_calendar"
@@ -69,6 +68,7 @@ class MarketPanel:
         }
         self.entry_days = open_between(self.calendar, start, request.entry_end_date)
         self.missing_observation_days = tuple(self.calendar_missing)
+        self._calendar_gaps = self.missing_observation_days
         self._exit_rows: dict[tuple[date, str], OptionsDailyRow] = {}
         self._returns: dict[tuple[int, date], HistoricalReturn] = {}
         self._moneyness: dict[tuple[date, str], float] = {}
@@ -81,18 +81,17 @@ class MarketPanel:
 
         if lookback and self.entry_days:
             self._prepare_warmup(start, lookback)
+            self._calendar_gaps = tuple(sorted(self.calendar_missing))
 
     def _prepare_warmup(self, start: date, lookback: int) -> None:
         lower = self.support_start
-        floor = max(1, start.toordinal() - LIMITS.max_warmup_calendar_days)
+        covered = lower == start or self.calendar.covers(lower, start - ONE_DAY)
+        step = min(366, max(14, 2 * lookback))
         while (
-            bisect_left(self.calendar.open_days, start) < lookback
-            and lower.toordinal() > floor
-            and self.calendar.covers(lower, start - ONE_DAY)
+            bisect_left(self.calendar.open_days, start) < lookback and lower > date.min and covered
         ):
-            # Grow backward in disjoint windows; exchange closures may require another read.
-            step = min(366, max(14, 2 * lookback))
-            earlier = date.fromordinal(max(floor, lower.toordinal() - step))
+            # Bound each data read while following the actual trading calendar.
+            earlier = date.fromordinal(max(date.min.toordinal(), lower.toordinal() - step))
             last = lower - ONE_DAY
             try:
                 extension, failed = self.market.read_calendar(earlier, last)
@@ -107,6 +106,7 @@ class MarketPanel:
                 for day in dates(earlier, last)
                 if day not in extension.days
             )
+            covered = extension.covers(earlier, last)
             lower = earlier
 
         previous = bisect_left(self.calendar.open_days, start)
@@ -164,12 +164,13 @@ class MarketPanel:
         position = bisect_left(self.calendar.open_days, day) - lookback
         if position < 0:
             start = min(self.calendar.days, default=day)
-            missing = min((d for d in self.calendar_missing if d <= day), default=start)
+            first_gap = self._calendar_gaps[0] if self._calendar_gaps else start
+            missing = first_gap if first_gap <= day else start
             return HistoricalReturn(None, start, missing, "insufficient_lookback")
         start = self.calendar.open_days[position]
-        for observed in dates(start, day):
-            if observed not in self.calendar.days:
-                return HistoricalReturn(None, start, observed, "lookback_calendar_gap")
+        gap = bisect_left(self._calendar_gaps, start)
+        if gap < len(self._calendar_gaps) and self._calendar_gaps[gap] <= day:
+            return HistoricalReturn(None, start, self._calendar_gaps[gap], "lookback_calendar_gap")
         previous = self.market.index_close.get(start)
         current = self.market.index_close.get(day)
         for observed, value in ((start, previous), (day, current)):
