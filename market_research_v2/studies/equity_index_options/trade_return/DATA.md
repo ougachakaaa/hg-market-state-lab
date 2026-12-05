@@ -7,14 +7,16 @@
 | 公开 Dataset | 请求与用途 |
 | --- | --- |
 | [CFFEX Calendar](../../../../data_lake/datasets/tushare_trade_calendar/SERVICE.md) | `TradeCalendarRange`，确定候选交易日、持有交易日和信号匹配日。 |
-| [Equity Index Options](../../../../data_lake/datasets/tushare_equity_index_options/SERVICE.md) | `OptionsDailyRange`，消费 `OptionsDailyExport` V3 的完整逐日链、Instrument metadata、行情及正式到期日 settle。 |
+| [Equity Index Options](../../../../data_lake/datasets/tushare_equity_index_options/SERVICE.md) | `OptionsDailyRange`，消费 `OptionsDailyExport` V3 的完整逐日链、Instrument metadata、OHLC、成交量及正式到期日 settle。 |
 | [Index Daily](../../../../data_lake/datasets/tushare_index_daily/SERVICE.md) | `IndexDailyRange`，对齐标的 Close 及条件需要的历史行情。标的身份来自 Options 的 [Instrument 关系](../../../../data_lake/datasets/tushare_equity_index_options/FACTS.md)。 |
 
 各 Dataset 经公开 Python `create_service()` 提供 `coverage`、`ensure` 和 `export`。正式准备按所需范围先 ensure 再 export，并核对导出范围、版本、覆盖和记录；以最终 Export 的覆盖为依据。Coverage 可用于只读诊断。
 
-显式指定 `entry_start_date ≤ entry_end_date ≤ observation_end_date`。介入窗口两端包含，观察上界在执行开始时固定并进入结果上下文。以上海日期拒绝未来观察上界。行情、信号和结算最多观察至该上界。今日应需事实不可用时记录缺口。
+同一请求各组共享一个产品、包含两端的介入窗口和显式观察上界，满足 `entry_start_date ≤ entry_end_date ≤ observation_end_date`。观察上界在执行开始时固定并进入结果上下文。以上海日期拒绝未来观察上界。行情、信号和结算最多观察至该上界。今日应需事实不可用时记录缺口。
 
-按入场与退出条件所需数据共享准备行情和日历，按产品日复用完整链、按真实合约与日期索引，按标的共享指数事实。介入窗口需覆盖候选坐标和介入资格；主动退出另需覆盖从介入日后的首个交易日至匹配日、观察上界或到期边界所需的信号和行情，以及实际退出估值所需事实。回看特征的预热窗口可早于介入窗口。预热与持有期间缺失的必要事实须进入受影响条件或估值的覆盖诊断。仅持有到期的计算可按所需正式结算日准备数据。
+在同次请求内按各组准入、退出条件与价格函数的依赖共享 Ensure、Export、日历、完整链、合约元数据、Index Daily 及行情索引。按产品日复用完整链，按合约日与标的日复用合法特征，复用相同定义与参数的信号。按实际需求扩展各组的行情和预热范围，预热可早于介入窗口。仅对合格坐标准备退出所需事实时，可按组依赖合并所需范围。主动退出需覆盖入场后至首次触发、观察上界或正式到期前所需的信号与行情，以及首次触发日的估值事实。仅持有到期时可按所需正式结算日准备退出事实。
+
+所选价格函数决定所需期权字段。V3 中合法缺席的可空 OHLC 字段不缩减完整链，只有依赖该字段且需要其值的候选受影响。必要的行情、特征预热和信号缺口记录在依赖其结果的组；其他组复用已证明有效的事实并继续执行。共享数据及索引的生命周期止于本次请求。
 
 ## 合约全集与介入资格
 
@@ -22,7 +24,7 @@
 
 正式最后交易日的常规规则为到期月第三个星期五，非交易日顺延至下一交易日。用交易日历和适用的交易所公告解释例外，合约元数据与规则冲突时保留证据并报告缺口。挂牌完整性以 DataLake 对完整合约身份集合的核对为依据。参见[中金所股指期权交易细则](https://www.cffex.com.cn/cn/ssxz/20221214/43100.html)。
 
-首轮介入须早于正式最后交易日，DTE 为正，并具有有限正数的指数 Close、有限正数的期权介入价、有限正数成交量和已核实的单位。零成交量与零介入 Close 可作为真实行情事实，但不满足介入资格。期权价格单位为指数点，成交量单位为手。合法零到期支付仍可形成完成样本。
+首轮介入须早于正式最后交易日，DTE 为正，并具有有限正数的指数 Close、由组指定价格函数解析的有限正数期权介入价、有限正数成交量和已核实的单位。真实零成交量或零值的所选介入报价不满足基础交易资格。期权价格为指数点，成交量为手。合法零到期支付仍可形成完成样本。
 
 ## 连续金融属性与时序
 

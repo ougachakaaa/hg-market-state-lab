@@ -1,32 +1,40 @@
 # Option Trade Return
 
-Case identity 为 `equity_index_options.trade_return`。本 Case 将完整历史市场事实组织为可复用的条件收益样本空间，供 [Equity Index Options Study](../README.md) 按金融特征与市场状态开展截面分析和统计比较。
+Case identity 为 `equity_index_options.trade_return`。本 Case 供 [Equity Index Options Study](../README.md) 比较真实挂牌股指期权在不同条件下的收益分布。最小研究坐标为 `Instrument × Trading Date`。同一真实合约可从不同日期成样，各样本沿原合约匹配退出。账户、组合、订单及持仓状态不参与研究。
 
-最小坐标为 `Instrument × Trading Date`。Instrument 是真实挂牌合约，Trading Date 是该合约的日频市场观察日期。介入窗口内每个已知挂牌合约日均为候选坐标。同一合约可从不同日期成样，各样本追踪原合约，资金和持仓状态不在样本之间传递。
+## 研究请求与研究组
+
+一次 Research Request 定义一个公共研究范围和一个或多个平等的 Research Group。组是用户定义一项独立条件收益研究的最小操作单元。各组继承同一真实股指期权产品、入场窗口和观察上界，Case 固定日频、买方和有效完成交易逐笔等权。Call/Put 是每组用于准入的真实合约类型。公共日期及覆盖约束见 [DATA](DATA.md)。
+
+每组具有请求内唯一身份和用户可指定的显示名称，独立定义标准准入、附加市场条件、退出条件、入场价格函数和主动退出价格函数。各组使用相同的计算路径，入场坐标允许重叠。组身份贯穿请求、结果、统计和样本追溯，生命周期随请求。
+
+用户先设定公共范围，再添加、复制、编辑或删除研究组，提交至少一组，查看独立统计及并列比较。前端使用后台公开的条件及价格函数描述收集选择与参数。具体业务配置见 [COMPUTATION](COMPUTATION.md)，展示与比较见 [ANALYSIS](ANALYSIS.md)。
+
+## 先准入，后计算
 
 ```text
-DataLake Public Facts → Market Panel → Feature Computation
-    → Market-dependent Conditions → Temporal Matching → Price Resolution
-    → Return Computation → Return Dataset
-    → Filter / Group By / Compare / Sweep → Statistics & Research Findings
+Research Request → Shared Market Preparation → Market Panel / Required Features
+    → 每组：检查准入候选 → 解析所需入场价、完成准入判定
+    → 仅对合格坐标匹配退出 → 解析退出价值 → 计算收益 → 汇总组统计
+    → Multi-group Comparison
 ```
 
-Market Panel 是以真实合约和交易日索引的逻辑模型，包含市场行情、静态及生命周期属性和当时可知的衍生特征。Case 共享行情及条件序列。Entry Condition 筛选坐标，可以在计算前裁剪，也可以在生成收益后筛选。Exit Condition 决定退出日期，Price Function 解析价格，Return Computation 计算收益，Analysis 负责样本选择、统计和解释。逻辑职责可用轻量类型表达。物理存储、Python 类型及计算算法由后续实现按需要选择。
+Market Panel 是按真实合约和交易日索引的逻辑模型，包含行情、静态及生命周期属性与所需衍生特征。Case 在请求内共享 DataLake 公共事实、行情索引、等价特征及信号序列。收益样本集合来自各组本次执行，可按相同组定义重新计算。无需全量收益预计算、跨请求收益缓存、持久化数据集、研究会话或独立查询服务。物理表示由实现按需选择。
 
-Case 依赖 DataLake 公共事实及 Statistics 公共数值 API。Case 衍生特征、信号与收益由 Case 拥有。[MO Option Chain](../../../../data_snapshot/src/data_snapshot/products/mo_option_chain/ARCHITECTURE.md) 独立拥有按目标日读取及展示期权链的 Snapshot 产品语义。
+Case 通过 DataLake 公共服务读取市场事实，通过 Statistics 公共 API 计算数值统计。Case 拥有研究条件、价格解析和衍生收益。[MO Option Chain](../../../../data_snapshot/src/data_snapshot/products/mo_option_chain/ARCHITECTURE.md) 独立拥有期权链 Snapshot 产品语义。
 
 | 阅读入口 | 责任 |
 | --- | --- |
-| [DATA](DATA.md) | 市场事实、数据完整性、特征时序与到期结算准入 |
-| [COMPUTATION](COMPUTATION.md) | 市场条件、日期匹配、价格函数与收益 |
-| [RESULT](RESULT.md) | 结果身份、覆盖、状态与追溯 |
-| [ANALYSIS](ANALYSIS.md) | 筛选、分组、Benchmark、Sweep、统计与解释 |
+| [DATA](DATA.md) | 请求内共享市场准备、时序、完整性与到期结算准入 |
+| [COMPUTATION](COMPUTATION.md) | 组准入、条件与价格函数、日期匹配和收益 |
+| [RESULT](RESULT.md) | 请求及组结果身份、覆盖、失败和有界追溯 |
+| [ANALYSIS](ANALYSIS.md) | 多组统计、比较、可选参照和解释 |
 | [现行 HTTP 运行契约](../../../../ui_http/products/option_trade_return/http-contract.md) | 迁移期间已发布的交付行为 |
 
 ## 迁移与后续交付
 
-本文及专题 Authority 定义目标研究语义。现行 Python 与 HTTP 运行时仍使用 Expiry Slot、Strike Rank 和 Strike Ladder 每日选约，并按 Slot × Rank × Call/Put 展开单组统计。上述选约坐标与 Sweep 已从目标语义退役。DataLake 挂牌完整性、合约生命周期验证及其他 Case、期货和 Snapshot 的语义继续遵循各自 Authority。
+现行 Python 与 HTTP 仍按 Expiry Slot、Strike Rank 及 Strike Ladder 每日选约，按旧维度展开单组及 Sweep。目标 Research Group 语义以本文和专题 Authority 为准。DataLake 挂牌完整性、合约生命周期和其他 Case、期货及 Snapshot 的语义继续遵循各自 Authority。
 
-- **WP2 · Return Space Computation** 改造 Python 计算，退役旧选约模型。准备 Market Panel 与共享索引，实现市场条件、首次触发匹配、默认 Close 和正式到期结算。在当前环境使用真实 MO 数据验证完整样本空间及至少一个主动市场退出条件，例如 DTE 阈值。验证未知信号、无效价格、未完成与到期边界。评估计算和内存规模。
-- **WP3 · Statistical Exploration & HTTP** 实现筛选、分组、统计、配对比较及 Matched Benchmark，确定大规模样本查询与追溯交付。硬切替换 Python 公共接口和 HTTP 契约、重新生成 OpenAPI 和 TypeScript，并关闭迁移差异。
-- **WP4 · Interactive Research Workspace** 基于 WP3 发布契约构建工作台，支持研究范围、退出条件及价格口径配置、多维筛选、分布及二维热力图、对照组和原始样本下钻，并人工验收真实研究流程。WP3 完成前暂停基于旧接口的期权研究 UI 开发。
+- **WP2 · Multi-group Return Computation** 退役旧选约计算。建立 Research Request、Research Group 和请求内共享 Market Panel，实现标准准入、后台市场条件及 OPEN、HIGH、LOW、CLOSE 价格函数，按组先准入后计算。实现正式到期及至少一个主动市场退出条件，例如 DTE 阈值。在当前环境验证真实 MO、多组独立计算、缺失信号和价格、未完成及结算边界，并评估计算规模。
+- **WP3 · Multi-group Statistics & HTTP** 统一组统计、比较、属性分布、覆盖、失败和有界追溯，公开条件及价格函数描述。硬切 Python 公共接口及 HTTP 契约，重新生成 OpenAPI 和 TypeScript，关闭迁移差异。
+- **WP4 · Multi-group Research Workspace** 基于 WP3 契约配置公共范围及研究组，支持组的增删改和复制、由后台描述驱动的配置、多组提交、并列比较、分布观察及样本下钻，人工验收真实研究流程。WP3 完成前暂停基于旧契约的期权研究 UI 开发。

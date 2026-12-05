@@ -4,10 +4,12 @@
 
 The published Python and HTTP runtime evaluates the Slot × Rank model. The
 [Case authority](../../../market_research_v2/studies/equity_index_options/trade_return/ARCHITECTURE.md)
-defines the target financial semantics. WP2 implements the return-space
-computation. WP3 replaces the public Python and HTTP interfaces in one cutover
-and regenerates OpenAPI and TypeScript. Option Trade Return UI development
-against the current interface is paused until WP3 completes.
+defines the target peer research group model. WP2 implements per-group entry
+screening and return computation with shared market preparation. WP3 replaces
+the public Python and HTTP interfaces in one cutover, publishes the supported
+condition and price function descriptions, and regenerates OpenAPI and
+TypeScript. Option Trade Return UI development against the current interface
+is paused until WP3 completes.
 
 All current operations use the [AccessGate](../../AUTHENTICATION.md) and return
 `Cache-Control: no-store`. The browser prefix is `/api`.
