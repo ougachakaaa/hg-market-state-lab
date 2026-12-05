@@ -33,8 +33,10 @@ Case 通过 DataLake 公共服务读取市场事实，通过 Statistics 公共 A
 
 ## 迁移与后续交付
 
-现行 Python 与 HTTP 仍按 Expiry Slot、Strike Rank 及 Strike Ladder 每日选约，按旧维度展开单组及 Sweep。目标 Research Group 语义以本文和专题 Authority 为准。DataLake 挂牌完整性、合约生命周期和其他 Case、期货及 Snapshot 的语义继续遵循各自 Authority。
+Python Case facade 的 `execute_groups(ResearchRequest)` 按本文及专题 Authority 执行平等研究组，每个 `ResearchGroup` 对真实合约日独立生成结果。同次执行的市场事实、索引及特征由 Case 共享。
 
-- **WP2 · Multi-group Return Computation** 退役旧选约计算。建立 Research Request、Research Group 和请求内共享 Market Panel，实现标准准入、后台市场条件及 OPEN、HIGH、LOW、CLOSE 价格函数，按组先准入后计算。实现正式到期及至少一个主动市场退出条件，例如 DTE 阈值。在当前环境验证真实 MO、多组独立计算、缺失信号和价格、未完成及结算边界，并评估计算规模。
-- **WP3 · Multi-group Statistics & HTTP** 统一组统计、比较、属性分布、覆盖、失败和有界追溯，公开条件及价格函数描述。硬切 Python 公共接口及 HTTP 契约，重新生成 OpenAPI 和 TypeScript，关闭迁移差异。
+现行 HTTP 暂时消费 `execute`、`execute_sweep`、`get_metadata` 与 `TradeReturnRequest`、`TradeReturnPlan`、`TradeReturnMetadata`、`TradeReturnResult` 及其附属 DTO。这条短期路径维持 Expiry Slot、Strike Rank、Strike Ladder、Sweep Axis、旧单组统计投影和旧 trace 引用上限。DataLake 挂牌完整性、合约生命周期和其他 Case、期货及 Snapshot 的语义继续遵循各自 Authority。
+
+- **WP2 · Multi-group Return Computation** 在 Python 提供标准准入、标的历史收益条件、DTE 阈值退出、正式到期结算和 OHLC 估值。组级结果保留覆盖、诊断及可追溯收益样本。
+- **WP3 · Multi-group Statistics & HTTP** 统一组统计、比较、属性分布、覆盖、失败和有界追溯，公开条件及价格函数描述。硬切 Python 公共接口及 HTTP 契约，重新生成 OpenAPI 和 TypeScript，删除上述短期入口、专属 DTO、旧选约、Sweep、追溯上限和只服务旧结果的投影。
 - **WP4 · Multi-group Research Workspace** 基于 WP3 契约配置公共范围及研究组，支持组的增删改和复制、由后台描述驱动的配置、多组提交、并列比较、分布观察及样本下钻，人工验收真实研究流程。WP3 完成前暂停基于旧契约的期权研究 UI 开发。

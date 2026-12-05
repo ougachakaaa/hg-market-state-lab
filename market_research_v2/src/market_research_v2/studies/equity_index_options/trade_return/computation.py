@@ -8,11 +8,11 @@ from math import isfinite
 from data_lake.datasets.tushare_equity_index_options import OptionsDailyRow
 
 from .data import CalendarFacts, MarketFacts, third_friday
+from .finance import final_settlement, return_metrics, valid_units
 from .models import (
     Candidate,
     EntryObservation,
     ExitResult,
-    ReturnMetrics,
     TradeOutcome,
     TradeReturnRequest,
 )
@@ -182,7 +182,7 @@ def observe_entry(parameters: TradeReturnRequest, day: EntryDay) -> EntryObserva
         return Candidate(day.date, "entry_ineligible", "invalid_entry_close", row.contract_code)
     if row.volume is None or not isfinite(row.volume) or row.volume <= 0:
         return Candidate(day.date, "entry_ineligible", "nonpositive_volume", row.contract_code)
-    if not _valid_units(row):
+    if not valid_units(row):
         return Candidate(day.date, "missing_data", "inconsistent_contract_units", row.contract_code)
 
     moneyness = (strike - day.close) / day.close
@@ -214,10 +214,6 @@ def observe_entry(parameters: TradeReturnRequest, day: EntryDay) -> EntryObserva
     )
 
 
-def _valid_units(row: OptionsDailyRow) -> bool:
-    return row.per_unit == row.opt_multiplier == 100 and row.quote_unit == "指数点"
-
-
 def evaluate_expiry(
     entry: EntryObservation,
     observation_end: date,
@@ -236,6 +232,7 @@ def evaluate_expiry(
         )
 
     problem: str | None = None
+    value: float | None = None
     row = settlements.get((day, entry.contract_code))
     if market.product.settlement_readiness != "verified":
         problem = market.product.settlement_readiness
@@ -243,68 +240,27 @@ def evaluate_expiry(
         problem = "exit_calendar_coverage_insufficient"
     elif row is None:
         problem = f"expiry_options_{market.option_missing.get(day, 'coverage_insufficient')}"
-    elif (
-        (
-            row.product_code,
-            row.underlying_index_code,
-            row.settlement_month,
-            row.strike,
-            row.call_put,
-            row.expiry,
-            row.delist_date,
-            row.last_exercise_date,
-        )
-        != (
-            entry.product_code,
-            entry.underlying_index_code,
-            entry.settlement_month,
-            entry.strike,
-            entry.call_put,
-            day,
-            day,
-            day,
-        )
-        or row.exchange != "CFFEX"
-        or not _valid_units(row)
-        or row.settle is None
-        or not isfinite(row.settle)
-        or row.settle < 0
-    ):
+    elif (value := final_settlement(row, entry, day)) is None:
         problem = "invalid_final_settlement"
 
     if problem is not None:
         return Candidate(
             entry.entry_date, "missing_data", problem, entry.contract_code, entry=entry
         )
-    assert row is not None
+    assert value is not None
     return ExitResult(
         day,
-        row.settle,
+        value,
         (day - entry.entry_date).days,
         bisect_right(calendar.open_days, day) - bisect_right(calendar.open_days, entry.entry_date),
     )
 
 
 def trade_outcome(entry: EntryObservation, exit: ExitResult) -> TradeOutcome:
-    pnl = exit.exit_value - entry.entry_premium
-    metrics = ReturnMetrics(
-        pnl,
-        pnl * entry.contract_multiplier,
-        pnl / entry.entry_premium,
-        pnl / entry.underlying_close,
-        entry.entry_premium / entry.underlying_close,
-        exit.exit_value / entry.underlying_close,
+    return TradeOutcome(
+        entry,
+        exit,
+        return_metrics(
+            entry.entry_premium, exit.exit_value, entry.underlying_close, entry.contract_multiplier
+        ),
     )
-    if not all(
-        isfinite(value)
-        for value in (
-            metrics.pnl_points,
-            metrics.pnl_amount,
-            metrics.premium_return,
-            metrics.notional_return,
-            metrics.premium_cost_rate,
-            metrics.exit_value_rate,
-        )
-    ):
-        raise ArithmeticError("Trade return exceeds the numerical representation.")
-    return TradeOutcome(entry, exit, metrics)

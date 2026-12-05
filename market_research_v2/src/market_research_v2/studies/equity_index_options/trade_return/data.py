@@ -56,6 +56,7 @@ class MarketFacts:
         self.chains: dict[date, tuple[options.OptionsDailyRow, ...]] = {}
         self.index_close: dict[date, float] = {}
         self.option_missing: dict[date, str] = {}
+        self.index_missing: dict[date, str] = {}
         self.index_problem: str | None = None
 
     def _export(
@@ -147,6 +148,20 @@ class MarketFacts:
         # Include the nominal expiry before an entry window that starts late in its month.
         nominal = third_friday(start.year, start.month)
         support_start = min(start, nominal)
+        facts, failed = self.read_calendar(support_start, observation_end)
+        if not facts.covers(start, end):
+            kind: FailureKind = "upstream_unavailable" if failed else "coverage_insufficient"
+            raise TradeReturnError(
+                TradeReturnFailure(
+                    kind, "CFFEX entry-window coverage could not be proved.", stage="calendar"
+                ),
+                tuple(self.sources),
+            )
+        return facts
+
+    def read_calendar(
+        self, support_start: date, observation_end: date
+    ) -> tuple[CalendarFacts, bool]:
         view, failed = self._export(
             self._calendar,
             calendar.TradeCalendarRange("CFFEX", support_start, observation_end),
@@ -170,7 +185,6 @@ class MarketFacts:
             view.coverage.requested_units != (observation_end - support_start).days + 1
             or len(days) != len(view.records)
             or len(days) != view.coverage.successful_units
-            or not facts.covers(start, end)
         ):
             kind: FailureKind = "upstream_unavailable" if failed else "coverage_insufficient"
             raise TradeReturnError(
@@ -179,12 +193,17 @@ class MarketFacts:
                 ),
                 tuple(self.sources),
             )
-        return facts
+        return facts, failed
 
     def prepare_entry(self, start: date, end: date, days: tuple[date, ...]) -> None:
         if not days:
             return
         self._read_options(start, end, days, "entry_options")
+        self.read_index(start, end, days, "entry_index")
+
+    def read_index(self, start: date, end: date, days: tuple[date, ...], stage: str) -> None:
+        if not days:
+            return
         scope = (self.product.underlying_index_code,)
         try:
             view, failed = self._export(
@@ -195,10 +214,11 @@ class MarketFacts:
                 1,
                 "index_codes",
                 scope,
-                "entry_index",
+                stage,
             )
         except TradeReturnError as error:
             self.index_problem = error.failure.kind
+            self.index_missing.update(dict.fromkeys(days, error.failure.kind))
             return
         started = perf_counter()
         targets = set(days)
@@ -214,10 +234,16 @@ class MarketFacts:
         ):
             self.index_problem = "coverage_insufficient"
         else:
-            self.index_close = closes
+            self.index_close.update(closes)
             if failed:
                 self.index_problem = "upstream_unavailable"
-        logger.debug("index entry_index %.6fs", perf_counter() - started)
+        self.index_missing.update(
+            dict.fromkeys(
+                targets.difference(self.index_close),
+                "upstream_unavailable" if failed else "coverage_insufficient",
+            )
+        )
+        logger.debug("index %s %.6fs", stage, perf_counter() - started)
 
     def _read_options(
         self,
@@ -295,14 +321,16 @@ class MarketFacts:
         for day in unresolved:
             self._read_options(day, day, (day,), stage, prepare=False, prior_ensure_failed=failed)
 
-    def prepare_exit(self, dates: set[date], open_days: tuple[date, ...]) -> None:
+    def prepare_exit(
+        self, dates: set[date], open_days: tuple[date, ...], *, stage: str = "expiry_options"
+    ) -> None:
         missing = dates.difference(self.chains, self.option_missing)
         batch: list[date] = []
         for trade_day in open_days:
             if trade_day in missing:
                 batch.append(trade_day)
             elif batch:
-                self._read_options(batch[0], batch[-1], tuple(batch), "expiry_options")
+                self._read_options(batch[0], batch[-1], tuple(batch), stage)
                 batch.clear()
         if batch:
-            self._read_options(batch[0], batch[-1], tuple(batch), "expiry_options")
+            self._read_options(batch[0], batch[-1], tuple(batch), stage)
