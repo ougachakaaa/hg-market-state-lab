@@ -1,7 +1,7 @@
 # Equity Index Options
 
-本 Study 研究真实挂牌股指期权的历史买方成本、退出价值与收益分布。以历史交易日为候选样本，比较不同合约期限和行权价档位，并保留每个统计结果对应的交易样本。
+本 Study 研究真实挂牌股指期权在不同金融属性、定价特征和市场状态下的未来收益分布与兑现能力。以实证资产定价和探索性统计为背景，优先观察完整分布及连续、可解释的特征区域，并考察关联的参数稳定性、时间稳定性和样本外有效性。
 
-- [Option Trade Return](trade_return/ARCHITECTURE.md) 定义独立单笔交易的研究口径，首轮采用无条件收盘介入和持有至到期，主要入口为参数扫描。
+- [Option Trade Return](trade_return/ARCHITECTURE.md) 研究真实合约日的条件收益，包括期限、虚实值程度、权利金成本、市场状态与未来收益的关联，以及不同市场退出条件对收益兑现的影响。
 
-Study 组织研究问题。Case 拥有其金融语义、计算及结果。参见 [Research V2 authority](../../ARCHITECTURE.md)。
+Study 组织研究问题，Case 拥有金融语义、计算及结果。本研究关注收益分布及其条件，不包含组合构建、仓位优化、连续账户净值或订单驱动模拟。账户与持仓过渡的仓库边界见 [Market Backtesting](../../../market_backtesting/ARCHITECTURE.md)。参见 [Research V2 authority](../../ARCHITECTURE.md)。

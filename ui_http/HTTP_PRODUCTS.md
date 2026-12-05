@@ -7,7 +7,7 @@
 | MO Option Chain | `data_snapshot` | [HTTP contract](products/mo_option_chain/http-contract.md) |
 | Annualized Basis Distribution | `market_research_v2` | [HTTP contract](products/annualized_basis_distribution/http-contract.md) |
 | Basis Conditional Forward Return & Attribution | `market_research_v2` | [HTTP contract](products/conditional_forward_return/http-contract.md) |
-| Option Trade Return | `market_research_v2` | [HTTP contract](products/option_trade_return/http-contract.md) |
+| Option Trade Return | `market_research_v2` | [Current Slot × Rank runtime contract](products/option_trade_return/http-contract.md), scheduled for WP3 cutover |
 | Futures Roll Backtesting | `market_backtesting` | [HTTP contract](products/backtesting/http-contract.md) |
 | Daily Data — Futures Calendar Spread | `data_snapshot` | [HTTP contract](products/futures_calendar_spread/http-contract.md) |
 | MO Premium Plane | `data_snapshot` | [HTTP contract](products/mo_option_premium/http-contract.md) |

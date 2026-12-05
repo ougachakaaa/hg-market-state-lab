@@ -6,21 +6,29 @@
 
 | 公开 Dataset | 请求与用途 |
 | --- | --- |
-| [CFFEX Calendar](../../../../data_lake/datasets/tushare_trade_calendar/SERVICE.md) | `TradeCalendarRange`，确定介入候选日、到期滚动及持有开市日。 |
-| [Equity Index Options](../../../../data_lake/datasets/tushare_equity_index_options/SERVICE.md) | `OptionsDailyRange`，单产品范围内的完整逐日链、Instrument metadata、选中合约 Close/volume 及到期日 settle。消费 `OptionsDailyExport` V3 与 `OptionsDailyRow`。 |
-| [Index Daily](../../../../data_lake/datasets/tushare_index_daily/SERVICE.md) | `IndexDailyRange`，对齐介入日指数 Close。指数身份取 Options 公布的 [Instrument 关系](../../../../data_lake/datasets/tushare_equity_index_options/FACTS.md)。 |
+| [CFFEX Calendar](../../../../data_lake/datasets/tushare_trade_calendar/SERVICE.md) | `TradeCalendarRange`，确定候选交易日、持有交易日和信号匹配日。 |
+| [Equity Index Options](../../../../data_lake/datasets/tushare_equity_index_options/SERVICE.md) | `OptionsDailyRange`，消费 `OptionsDailyExport` V3 的完整逐日链、Instrument metadata、行情及正式到期日 settle。 |
+| [Index Daily](../../../../data_lake/datasets/tushare_index_daily/SERVICE.md) | `IndexDailyRange`，对齐标的 Close 及条件需要的历史行情。标的身份来自 Options 的 [Instrument 关系](../../../../data_lake/datasets/tushare_equity_index_options/FACTS.md)。 |
 
-每个 Dataset 通过公开 Python `create_service()` 使用 `coverage`、`ensure`、`export`。正式准备先 ensure 再 export，按导出范围、版本、覆盖和记录核对所需事实。Coverage 可只读诊断，并以 Export 的覆盖作为结果依据。Research 的依赖终点为公开 Application Service。IO、HO、MO 共用 Options 契约及选约路径，查验各产品的挂牌与单位实证。首轮真实研究与准入基线为 MO。
+各 Dataset 经公开 Python `create_service()` 提供 `coverage`、`ensure` 和 `export`。正式准备按所需范围先 ensure 再 export，并核对导出范围、版本、覆盖和记录；以最终 Export 的覆盖为依据。Coverage 可用于只读诊断。
 
-请求显式提供 `entry_start_date ≤ entry_end_date ≤ observation_end_date`，三个字段均为自然日期。介入窗口两端包含。观察上界无隐式默认，执行开始时固定并进入请求身份，退出事实可晚于介入窗口结束日且不可晚于观察上界。以上海日期拒绝未来观察上界，今日缺失的应需事实按上游未覆盖处理。保留用户指定的介入窗口。
+显式指定 `entry_start_date ≤ entry_end_date ≤ observation_end_date`。介入窗口两端包含，观察上界在执行开始时固定并进入结果上下文。以上海日期拒绝未来观察上界。行情、信号和结算最多观察至该上界。今日应需事实不可用时记录缺口。
 
-请求内只准备一次覆盖相同需求的公共事实，并建立 Calendar、日链与真实合约索引。先准备介入窗口的完整链和介入所需 Index Close，再准备已选中且合格的原合约在观察上界内所需的到期产品日。已准备的产品日复用，缺失目标去重后批量请求。Calendar 覆盖介入窗口、确定 Slot 所需的日期和退出所需的持有区间。合约尚未到期时记录未完成状态。日期已达观察上界内的到期日而事实缺失时，记录退出覆盖失败。
+按入场与退出条件所需数据共享准备行情和日历，按产品日复用完整链、按真实合约与日期索引，按标的共享指数事实。介入窗口需覆盖候选坐标和介入资格；主动退出另需覆盖从介入日后的首个交易日至匹配日、观察上界或到期边界所需的信号和行情，以及实际退出估值所需事实。回看特征的预热窗口可早于介入窗口。预热与持有期间缺失的必要事实须进入受影响条件或估值的覆盖诊断。仅持有到期的计算可按所需正式结算日准备数据。
 
 ## 合约全集与介入资格
 
-依据 [Options 完整性契约](../../../../data_lake/datasets/tushare_equity_index_options/CONTRACT_UNIVERSE.md) 消费每个成功产品日冻结的完整 active contract set，包括上市和最后交易日，保留其实际 Instrument metadata。成功数据使用当次保存的事实依据。根据 [Computation](COMPUTATION.md) 核对该日完整月份集合、同月合约生命周期和合法 Call/Put 组合。缺月、不规则月份或日期异常需要可核实的交易所依据，否则归为数据缺口或语义冲突。DataLake 已证明的上市前空产品日单独计数。部分导出无行且无法区分已证明空集合与覆盖缺口时，对该产品日进行一次共享的公开单日导出，按其覆盖确认状态。
+依据 [Options 完整性契约](../../../../data_lake/datasets/tushare_equity_index_options/CONTRACT_UNIVERSE.md) 消费每个成功产品日冻结的完整 active contract set，包括上市和最后交易日，并保留相应的合约元数据。必需事实、日期、身份和单位冲突按上游契约及 Case 资格对账。按交易所规则及 Calendar 核实原合约生命周期，区分已证明空挂牌日与覆盖缺口。若部分导出无行而无法区分两者，可共享一次公开单日导出，并用覆盖信息确认。DTE 或 Moneyness 筛选不改变产品日完整性。
 
-定档需要有限且为正的指数 Close。选约以后核对有限且为正的合约 Close、正成交量、正 DTE、介入日严格早于 `delist_date`。合法行情事实可以不具备样本资格，例如零成交或零收盘价。报价非正和非有效数值不得产生收益。零成交或零价格不改变档位，零到期支付可能是真实退出价值。期权价格均用指数点，volume 为手。最终结算只使用经核实的原合约和正式交易日。
+正式最后交易日的常规规则为到期月第三个星期五，非交易日顺延至下一交易日。用交易日历和适用的交易所公告解释例外，合约元数据与规则冲突时保留证据并报告缺口。挂牌完整性以 DataLake 对完整合约身份集合的核对为依据。参见[中金所股指期权交易细则](https://www.cffex.com.cn/cn/ssxz/20221214/43100.html)。
+
+首轮介入须早于正式最后交易日，DTE 为正，并具有有限正数的指数 Close、有限正数的期权介入价、有限正数成交量和已核实的单位。零成交量与零介入 Close 可作为真实行情事实，但不满足介入资格。期权价格单位为指数点，成交量单位为手。合法零到期支付仍可形成完成样本。
+
+## 连续金融属性与时序
+
+DTE 为真实合约到期日减去观察日的自然日数。Moneyness 使用源自当日指数 Close 的有限正数 `S`，Call 为 `(Strike − S) / S`，Put 为 `(S − Strike) / S`。正值为虚值、负值为实值、零为严格平值。保留实际值及精度，可供条件、统计、筛选和分组使用。指数参考价的来源和时间可追溯，期权介入及主动退出估值各自由价格函数确定。
+
+历史特征只使用相应观察时点可知的事实。Options V3 的元数据来自产品日成功时冻结的依据，按上游契约可用于身份及生命周期验证。其时间口径不能单独证明某个动态特征在历史交易日已可知。需要历史可知性证据的特征须按所用来源及时间核实。Case 衍生特征、信号及收益不写回 DataLake。
 
 ## 到期结算口径
 
@@ -30,16 +38,16 @@ Tushare 将 `settle` 发布为日结算价。对 MO，本节实证支持仅在�
 
 ## MO 数据准入实证
 
-基线 `d2367484c23c9e170a65732924b8fa20aba4be8e`，2026-12-05。通过三个 Dataset 的公开 `ensure` 和 `export` 在独立检出中取得真实数据。主 worktree 的旧 Options 缓存在只读调用报 `CacheIncompatibleError`，原样保留。复核公共 facade、service 实现和现有 V3、完整集合、部分覆盖及已证明空全集测试契约。
+以下为 2026-12-05 在历史基线 `d2367484c23c9e170a65732924b8fa20aba4be8e` 上取得的已记录证据。通过三个 Dataset 的公开 `ensure` 和 `export` 在独立检出中取得真实数据。主 worktree 的旧 Options 缓存在只读调用报 `CacheIncompatibleError`，原样保留。复核公共 facade、service 实现和现有 V3、完整集合、部分覆盖及已证明空全集测试契约。
 
-复现时对 MO、CFFEX 和对应指数按下表区间调用公开接口。Calendar 和 Index 覆盖完整，Index 导出 10 个开市日收盘记录。Options V3 覆盖完整，导出 2,362 行。四个窗口的实际元数据都是 `per_unit=100`、`opt_multiplier=100`、`quote_unit=指数点`。存在 79 条零成交量记录，样本中无非正 Close。已证明的空全集与零 Close 的准入语义依据上游契约及本 Case 规则。
+复现时对 MO、CFFEX 和对应指数按下表区间调用公开接口。Calendar 和 Index 覆盖完整，Index 导出 10 个开市日收盘记录。Options V3 覆盖完整，导出 2,362 行。下表以 YYYYMM 记录历史实际挂牌月份，展示产品日覆盖及到期前后的市场事实。四个窗口的实际元数据都是 `per_unit=100`、`opt_multiplier=100`、`quote_unit=指数点`。存在 79 条零成交量记录，样本中无非正 Close。已证明的空全集与零 Close 的准入语义依据上游契约及本 Case 规则。
 
-| 观察窗口（包含端点） | Options 行数 | 到期日的 M0–M2 / Q1–Q3 | 下一开市日的 M0–M2 / Q1–Q3 |
+| 观察窗口（包含端点） | Options 行数 | 首日或到期日的挂牌月份 | 下一开市日的挂牌月份 |
 | --- | ---: | --- | --- |
-| 2022-07-22 | 150 | 首日 2208/2209/2210 · 2212/2303/2306 | — |
-| 2025-10-16 至 2025-10-20 | 756 | 2510/2511/2512 · 2603/2606/2609 | 2511/2512/2601 · 2603/2606/2609 |
-| 2025-11-20 至 2025-11-24 | 736 | 2511/2512/2601 · 2603/2606/2609 | 2512/2601/2602 · 2603/2606/2609 |
-| 2025-12-18 至 2025-12-22 | 720 | 2512/2601/2602 · 2603/2606/2609 | 2601/2602/2603 · 2606/2609/2612 |
+| 2022-07-22 | 150 | 202208、202209、202210、202212、202303、202306 | — |
+| 2025-10-16 至 2025-10-20 | 756 | 202510、202511、202512、202603、202606、202609 | 202511、202512、202601、202603、202606、202609 |
+| 2025-11-20 至 2025-11-24 | 736 | 202511、202512、202601、202603、202606、202609 | 202512、202601、202602、202603、202606、202609 |
+| 2025-12-18 至 2025-12-22 | 720 | 202512、202601、202602、202603、202606、202609 | 202601、202602、202603、202606、202609、202612 |
 
 三个到期月份分别以 [MO2510 通知](https://m.hicend.com.cn/h5/CommonArticleDetail/14209)、[MO2511 通知](https://www.jrqh.com.cn/detail/7476)、[MO2512 通知](https://www.publicnow.com/view/458FC5D00D4CC915BB3BF0319999760294E039FC)中的官方参考价对账。筛选 Options V3 中到期当日的对应月份及真实合约，按官方两位小数参考值进行十进制减法，对比到百分之一点。MO2510 56 行、MO2511 46 行、MO2512 62 行均相符，三类日期字段均等于对应的正式最后交易日。
 

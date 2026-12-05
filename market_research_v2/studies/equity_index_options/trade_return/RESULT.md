@@ -1,56 +1,31 @@
-# Option Trade Return parameters and result
+# Option Trade Return dataset and traceability
 
-继承 [Case architecture](ARCHITECTURE.md)。本文拥有业务接口语义。HTTP 和前端类型在交付阶段由各自的 authority 定义。
+继承 [Case architecture](ARCHITECTURE.md)。本文件定义收益数据集的身份、覆盖与追溯。HTTP 投影由交付层定义。
 
-## 参数与身份
+## 样本与计算身份
 
-单组合包含 `product_code`、`entry_start_date`、`entry_end_date`、`observation_end_date`、`call_put`、`expiry_slot`、`strike_rank`、`entry_rule` 和 `exit_rule`。产品为 DataLake canonical code，日期为 date，方向为 CALL/PUT，Slot 为 M0–M2 或 Q1–Q3，Rank 为 ATM 或带正整数 N 的 OTM/ITM。首轮规则取 `UNCONDITIONAL` 和 `AT_EXPIRY`。详见 [Data](DATA.md)、[Computation](COMPUTATION.md) 和 [Analysis](ANALYSIS.md)。
+一个候选坐标及其结果在同一计算上下文内以 `Product + Contract Code + Entry Date` 定位。Call/Put、Strike 与 Expiry 来自真实合约。每个 Return Dataset 标明实际研究范围、入场窗口、观察上界、市场事实来源及范围、退出条件及参数、介入与退出价格口径和计算上下文，使同一坐标在不同计算条件下的结果可区分。入场筛选和统计分组可以引用同一收益结果。分析结果须记录其实际筛选和分组条件。
 
-每条同次执行的样本由完整组合身份与 `entry_date` 定位，并保留所选真实 `contract_code`。同一合约从多日或多个档位进入时各自成样。结果携带实际执行参数、数据口径及来源、观察上界、窗口与覆盖、状态、逐候选日结果和统计。来源足以定位使用的 Dataset、view 和请求范围。
-
-## 样本与退出
-
-| Entry Observation 字段 | 类型与单位 |
-| --- | --- |
-| `product_code`、`underlying_index_code`、`contract_code` | DataLake canonical 字符串 |
-| `entry_date`、`expiry`、`delist_date`、`last_exercise_date` | date，分别为介入、正式到期、最后交易、最后行权 |
-| `call_put`、`expiry_slot`、`strike_rank` | 对应组合参数 |
-| `settlement_month` | YYYYMM 字符串 |
-| `strike`、`underlying_close`、`entry_premium` | 有限正数，指数点 |
-| `entry_dte` | 正整数，自然日 |
-| `moneyness` | 有限数，无量纲比率 |
-| `contract_multiplier` | 有限正数，人民币元每点每张 |
-| `volume` | 有限正数，手 |
-
-Entry Observation 仅含介入时事实及其衍生值。完成的 Trade Outcome 由该 Observation、Exit Rule identity、Exit Result 和 Return Metrics 组成。Exit Result 包含 `exit_date`（date）、`exit_value`（非负有限数，点）、`exit_reason`（首轮正式到期）、`exit_price_basis`（首轮经核实的合约最后交易日结算值）、`holding_calendar_days`、`holding_trading_days`（非负整数）。Return Metrics 遵循 [Computation](COMPUTATION.md) 的点、人民币元和无量纲比率。
+每条结果包含或可关联介入时的市场事实与金融特征、标的、DTE、Moneyness、Strike、Expiry、Call/Put、价格及其来源、合约单位、结果状态与质量信息。已匹配的退出记录退出日和原因，完成样本还包含退出价值、自然日及交易日持有时间与 [收益指标](COMPUTATION.md#买方收益与卖方镜像)。追溯应可定位实际使用的 Dataset、view、请求范围和合约日事实，以及相应条件参数、信号时点和价格口径。行情及条件序列可由多个样本共享。
 
 ## 覆盖与对账
 
-候选数等于介入窗口中已证实的 CFFEX 开市日数。每个候选日恰有一个最终状态，计数可加总至候选数。按事实获取、合约选择和介入、退出的先后确定首个失败或排除原因。
+按产品日披露上游完整性，并按合约日核对已知候选及其终态。已知候选须可对账至完成、排除、未完成或失败。日历或挂牌全集无法证明时，显式报告未知的日期、产品范围或候选总量，并保留已有证据。已证明空挂牌日单独记录。
 
-| 状态 | 含义 |
+| 状态或诊断 | 含义 |
 | --- | --- |
-| 完成 | 介入合格且有已验证退出值，合法零值仍计入 |
-| 档位不足 | 完整挂牌集合中不存在请求档位 |
-| 介入不合格 | 选中合约后未满足日期、价格或成交资格 |
-| 尚未到期 | 介入合格且最后交易日晚于观察上界 |
-| 数据或覆盖缺失 | 上游覆盖、合约或结算事实无法证明 |
-| 其他明确排除 | 如 DataLake 已证明的上市前空全集 |
+| 完成 | 介入合格、退出可确定且估值有效，已验证的零结算计为有效结果。 |
+| 合法空样本 | 在所需事实已知的范围内无合格样本，例如已证明的空挂牌日或筛选无匹配。 |
+| 资格排除 | 真实合约坐标存在，但不符合介入生命周期、价格或成交资格。 |
+| 条件未触发 | 有足够事实判定条件为假。入场条件为假时排除；退出条件为假时继续匹配或使用到期边界。 |
+| 条件无法判定 | 必需条件事实不足，记录受影响坐标或日期及原因。可能改变首个退出日时，不能产生正常退出结果。 |
+| 未完成 | 已合格介入，观察上界内可确定未触发主动退出，且合约尚未到期。 |
+| 覆盖或价格失败 | 必须使用的市场事实、单位、价格或结算无法验证。首次主动退出的估值失败保留原匹配日期。IO 和 HO 的未验证到期结算保留 `DATA_READINESS_NOT_VERIFIED`。 |
+| 上游不可用 | 公共数据服务无法执行所需操作，记录受影响范围并保留可验证的已有证据。 |
+| 计算失败 | 收益或统计无法按契约有效计算，保留发生阶段与已核实的输入、覆盖或样本证据。 |
 
-区分合法空样本、上游不可用、必需覆盖不足和业务计算失败。未知日历时报告无法确定候选总量。已知候选日下，影响样本资格或到期结果的未解决事实缺口使受影响组合报告覆盖不足，并保留诊断与可对账的已有证据。每项有效统计只使用同次执行对应样本，并能回查逐候选日状态。
+统计只消费对应研究组内的有效完成样本。未解决的数据缺口必须显式进入研究组覆盖与结果状态，不得通过汇总已知样本将范围标为完整。
 
-## Python 应用
+## 迁移期交付约束
 
-`market_research_v2.studies.equity_index_options.trade_return` 发布
-`get_metadata()`、`execute(TradeReturnRequest)` 和 `execute_sweep(TradeReturnPlan)`。
-Rank 为 `ATM`、`OTM N` 或 `ITM N` 的规范字符串，N 为无前导零的正整数。
-Plan 提交产品、日期和规则等固定参数，以及有序的方向、期限与档位轴。
-未指定轴时使用默认 36 组。可仅提供部分轴，其余使用默认轴并排在显式轴之后。
-Metadata 标明支持的参数、产品准入和执行限制。
-
-单组和扫描均提供按展开顺序编号的组合、逐日终态、事实来源、覆盖和同次执行样本表。
-组合编号与介入日期定位一条样本，追溯索引指向响应内的样本表。组合覆盖不足时保留
-已知的逐日和完成样本证据，统计缺席。统计失败标记为 `calculation_failed`，保留同次
-样本。请求最多容纳 100,000 条候选日追溯引用，超过时整体返回
-`resource_limit_exceeded`。IO 与 HO 使用同一路径，未验证的到期结算标记
-`DATA_READINESS_NOT_VERIFIED`，不作为完成交易。
+现行运行时以组合和介入日定位候选引用，对开市日数乘有效组合数设 100,000 条整体硬上限，超限返回 `resource_limit_exceeded`。现行 HTTP 同步交付候选状态、引用及共享样本表。合约日粒度扩大了候选和追溯规模，WP2 核实计算及内存规模，WP3 确定有界查询和下钻交付方案。提高现行上限无法替代规模评估。此处的目标身份和追溯为逻辑契约，允许请求内复用或按需计算，持久化 Research Run 和专用存储留待独立需求。

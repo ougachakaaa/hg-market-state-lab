@@ -1,8 +1,15 @@
 # Option Trade Return HTTP contract
 
-The [Case result authority](../../../market_research_v2/studies/equity_index_options/trade_return/RESULT.md)
-owns research parameters, accounting, data eligibility and sample traceability.
-All operations use the [AccessGate](../../AUTHENTICATION.md) and return
+## Current runtime during WP1–WP3 transition
+
+The published Python and HTTP runtime evaluates the Slot × Rank model. The
+[Case authority](../../../market_research_v2/studies/equity_index_options/trade_return/ARCHITECTURE.md)
+defines the target financial semantics. WP2 implements the return-space
+computation. WP3 replaces the public Python and HTTP interfaces in one cutover
+and regenerates OpenAPI and TypeScript. Option Trade Return UI development
+against the current interface is paused until WP3 completes.
+
+All current operations use the [AccessGate](../../AUTHENTICATION.md) and return
 `Cache-Control: no-store`. The browser prefix is `/api`.
 
 | Method | Path under `/research/v2/equity-index-options/trade-return` | Operation ID |
@@ -11,9 +18,14 @@ All operations use the [AccessGate](../../AUTHENTICATION.md) and return
 | POST | base path | `execute_option_trade_return` |
 | POST | `/sweep` | `sweep_option_trade_return` |
 
-POST accepts a strict JSON object. Dates use YYYY-MM-DD. Sweep accepts fixed
-product, dates and rule fields plus optional ordered `axes` entries with `name` and
-`values`. Omitted axes use the Case defaults. The Case validates each combination.
+POST accepts a strict JSON object. Dates use YYYY-MM-DD. Single execution fixes
+product, entry window, observation end, entry and exit rules, Call/Put, expiry
+slot and strike rank. The runtime supports `UNCONDITIONAL` and `AT_EXPIRY`.
+Slots are M0–M2 or Q1–Q3. Ranks are `ATM`, `OTM N` or `ITM N`, with N a
+positive integer without leading zeros. Sweep accepts fixed product, dates and
+rules plus optional ordered `axes` entries with `name` and `values`. Omitted axes
+use the runtime defaults, which produce 36 combinations when all axes are
+omitted. The Case validates each combination.
 Operations reject query parameters. Both POST operations share one local execution slot.
 
 A result projects the applied parameters, source scopes, coverage, ordered combinations,

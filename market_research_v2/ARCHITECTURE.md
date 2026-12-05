@@ -27,6 +27,6 @@ Case 是最小的独立金融研究业务单元，可以独立执行。每个 Ca
 
 - [Execution](execution/ARCHITECTURE.md) 拥有业务无关的参数化执行边界。首个真实 Case（[Basis Conditional Forward Return & Attribution](studies/futures_basis/conditional_forward_return/ARCHITECTURE.md)）已驱动 ResearchPlan、维度展开、失败汇总及参数与结果对应契约。
 - [Futures Basis](studies/futures_basis/README.md) 是首个 Study 的目标与方向入口。首个 [Annualized Basis Distribution Case](studies/futures_basis/annualized_basis_distribution/ARCHITECTURE.md) 提供同步 Python 执行，通过正式 HTTP 与 Online Workspace 交付；第二个 [Basis Conditional Forward Return & Attribution Case](studies/futures_basis/conditional_forward_return/ARCHITECTURE.md) 承接条件远期收益、收益归因与参数敏感性研究。
-- [Equity Index Options](studies/equity_index_options/README.md) 组织股指期权研究。首个 Case [Option Trade Return](studies/equity_index_options/trade_return/ARCHITECTURE.md) 通过 Python 和 HTTP 交付历史单笔买方收益与参数扫描。
+- [Equity Index Options](studies/equity_index_options/README.md) 组织股指期权研究。首个 Case [Option Trade Return](studies/equity_index_options/trade_return/ARCHITECTURE.md) 定义真实合约日的条件收益研究。当前交付状态见 Case 的迁移说明。
 
 Observation、样本转换和结果组合可作为 Case 内部业务职责。V2 禁止建设通用 Observation、Conversion、Association、SampleBinding 框架、通用 Research Engine、Research DSL、Case Registry 或插件框架。共享目录与抽象须有实际复用需求。Publication、持久化 Research Run、通用成果存储、调度及并行执行暂缓设计。
