@@ -6,7 +6,7 @@
 
 ## 1. Public Python surface 与 request
 
-Canonical namespace 为 `data_lake.datasets.tushare_equity_index_options`，发布 `OptionsDailyService`、`OptionsDailyRange`、`OptionsDailyRow`、`OptionsDailyExport` 与 `create_service()`。公共 CoverageResult、EnsureResult、UnitFailure 和 errors 复用 DataLake contract。
+Canonical namespace 为 `data_lake.datasets.tushare_equity_index_options`，发布 `OptionsDailyService`、`OptionsDailyRange`、`OptionsDailyScope`、`OptionsDailyRow`、`OptionsDailyExport` 与 `create_service()`。公共 CoverageResult、EnsureResult、UnitFailure 和 errors 复用 DataLake contract。
 
 ```text
 coverage(request: OptionsDailyRange) → CoverageResult
@@ -28,7 +28,7 @@ Consumer 调用、factory 与 read-only boundary 继承 [APPLICATION.md](../../A
 
 ## 2. Coverage、ensure 与 accounting
 
-按 TRADING_DAYS.md 固定完整 CFFEX 开市日目标，只统计自己 product-day units。互斥 success/missing/pending/failed 与 complete 继承 APPLICATION.md；Calendar 可用而 owned cache 不存在时目标全 missing，prerequisite 不可用时 OperationError，不能按行情行数估算 requested_units。Complete 不表达 freshness。
+按 TRADING_DAYS.md 固定完整 CFFEX 开市日目标，只统计自己 product-day units。互斥 success/missing/pending/failed 与 complete 继承 APPLICATION.md；Calendar 可用而 owned cache 不存在时目标全 missing，prerequisite 不可用时 OperationError，不能按行情行数估算 requested_units。Complete 表示所有目标单元已按 Dataset 完整性契约准备。可空事实的可用性与数据 freshness 需分别判断。
 
 Ensure 跳过已有 success，只尝试 missing/non-success。有 attempts 时每次重新取得完整 opt_basic catalog，冻结本次 basis，再逐 product-day 验证完整 active expiry/strike/CALL-PUT contract set 及 required daily facts；原子成功遵循 CONTRACT_UNIVERSE.md。全 success/零目标时不请求 metadata/daily；Calendar 仅 incomplete 时允许 prerequisite ensure。请求批量和重试不决定 unit grain。
 
@@ -44,14 +44,14 @@ UnitFailure identity 为 `(product_code: str, trade_date: datetime.date)`，reas
 
 Historical initialization 与 daily update 共用 ensure：caller 给 historical range 或显式 start_date=end_date；无 today default。开市日尚未发布日行情时 non-success，后续同一 ensure 可重试；完整 Calendar 证明休市时零目标。零成交 row 与空 universe 分别按 FACTS.md、CONTRACT_UNIVERSE.md 验证，不新增 refresh、sync、daily-update 或 force verbs。
 
-## 3. Options Daily Export V2
+## 3. Options Daily Export V3
 
 唯一 view 为 `options_daily`，无 selector。OptionsDailyExport envelope：
 
 | Field | Python semantic value / type |
 | --- | --- |
 | dataset | str，固定 tushare_equity_index_options |
-| view / export_schema_version | str options_daily / int 2；不等于 SQLite schema version |
+| view / export_schema_version | str options_daily / int 3；不等于 SQLite schema version |
 | scope | OptionsDailyScope，product_codes 为 sorted unique product sequence |
 | window | start_date / end_date 为 request 对应 datetime.date |
 | coverage | 固定目标的 CoverageResult |
@@ -68,10 +68,12 @@ OptionsDailyRow 合并成功时保留的合法 Instrument metadata 与 daily fac
 | per_unit, opt_multiplier, strike | finite positive float |
 | list_date, delist_date, expiry, last_exercise_date, trade_date | datetime.date |
 | last_delivery_date | datetime.date 或 None，Source 合法缺席 |
-| pre_close | finite float 或 None；仅上市首日 Source 合法缺席 |
+| pre_close | finite float 或 None |
 | pre_settle, close, settle | finite float |
-| open, high, low | finite float 或 None；只在 Source volume=amount=0 时允许个别 None，实际零保留 |
+| open, high, low | finite float 或 None |
 | volume, amount, open_interest | finite non-negative float |
+
+V3 将四个既有 nullable price fields 的合法来源缺席范围扩展到任意合约日。Consumer 按计算所需字段处理 None，例如结算价收益可使用缺 Open 的记录，开盘价收益须要求 Open 可用，前收盘计算须显式处理 pre_close 缺席。
 
 只包含目标 selection/Window/固定 D 内成功 units 的完整 Records，partial coverage 合法返回已成功产品日、complete=false；不导出 failed/pending 残留，不补造 chain、价格、missing legs 或零行。无成功 Records 时空序列，已证明空 unit 仍可 success。Records 数是各成功 unit record count 之和，不要求等于 successful_units。
 

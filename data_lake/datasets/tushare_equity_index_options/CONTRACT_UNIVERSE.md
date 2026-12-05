@@ -6,7 +6,7 @@
 
 每次 ensure 在 Calendar 已确定目标且存在 missing/non-success units 时，重新从 exchange=CFFEX 的 opt_basic 取得覆盖所选 products 的完整真实股指期权 catalog，包括已退市与尚未上市合约。旧 local catalog 不能替代本次完整取得；不能仅取当前挂牌合约或由 opt_daily 推导 expected。目标全部 success 或为空时不请求 metadata，coverage/export 不访问 Source。
 
-Source 请求成功不等于 catalog 完整。必须证明 provider filtering、limits、分页/截断没有遗漏所选产品 metadata；单页行数、当前样本总数、日行情数量相等均不能独立证明。若运行时无法取得足够证明，受影响 units 失败，不能退回弱 completeness。
+新 attempts 的 catalog proof 要求全所查询与所选产品对应 opt_code 分区查询分别从 offset 0 取得至空终止页。每条路径使用不同页长，核对页边界重叠并拒绝无进展、重复身份、分页失败或过滤矛盾。两条路径须对该产品的合约身份和全部 canonical metadata 一致，且均有 FACTS.md 所载挂牌首日的合约证据，无更早的挂牌记录。首个空页、样本总数或日行情行数均不能证明完整。全所获取失败影响全部选中产品，可隔离的分区或 metadata 问题只影响相关产品。两条查询来自同一 Provider，历史共同遗漏由独立档案验收检查。
 
 按 [FACTS.md](FACTS.md) 显式 normalization 确认 product、exchange、contract identity、underlying、expiry/strike/CALL-PUT 与 lifecycle。排除任何 metadata 前，必须核对完整 ts_code / symbol / opt_code / opt_type / exchange evidence；identity 或产品证据冲突时，所有候选所选产品均失败。无法归属且不能证明 unrelated 的行按 catalog failure 处理，不能丢弃后缩小 expected universe。Duplicate/conflicting identity、缺 required metadata 不得静默去重/丢弃。只有能证明 unrelated 的 defect 才不影响该产品；可隔离产品时其他已证明完整的产品继续。
 
@@ -28,15 +28,15 @@ Observed 是 daily response 归属 (p,d) 的真实股指期权 multiset，按 me
 
 成功须同时满足完整 catalog 证明、observed set == expected set、每个 expected contract 恰有一条合法 daily row、每条 row 的 identity/日期/product/Instrument 与 required facts 一致。Missing expiry/strike/腿体现为 expected 中任一 contract 缺行；duplicate、conflict、unexpected contract、invalid required value 或无法合法 partition 都使整个 product-day non-success，不能提交部分 chain 成功。
 
-合法无成交合约仍必须有实际 daily row。仅 FACTS.md 确认 volume=amount=0 时允许 open/high/low 个别 None；不把缺行、缺字段、正成交时空价格或其他 required 空值视为无成交成功。
+合法无成交合约仍必须有实际 daily row。字段可用性由 FACTS.md 定义。合法 nullable facts 不减少 expected set，也不影响其他完整性条件。
 
-已证明 expected 为空时，开市日仍是目标 unit；只有 observed 也为空且 Source 响应可合法确认才提交零 Records 的 success。未知/截断 catalog 或失败/未发布的 daily 响应不是空集合证明；不能据此减少 requested_units。
+零 Records success 只适用于已证明的上市前空 universe，且合法完成的日行情响应中没有归属该单元的记录或不可隔离异常。挂牌日起的空 expected、未知或截断 catalog、失败或未发布响应均不能证明空 universe。开市日目标不缩减。
 
 ## 3. 成功依据与 snapshot
 
 完整 product-day Records、所用合法 metadata/completeness basis 和成功 metadata 在自己的唯一 SQLite 内一致原子提交。Basis 保留到足以解释当次 expected set 与完整 Records；不规定 SQL versioning、audit table 或 hash scheme。失败不暴露不完整 Records 为 success payload。
 
-已有 success 默认跳过；后续 catalog 修订不重判其历史 completeness、不重写成功依据、不单独触发 refresh。Coverage 按保留的成功依据解释 owned cache，不能使用当前 catalog 扩缩旧 expected set。Export 的 expiry/strike/CALL-PUT 及其他 metadata 来自相应 success 保留的合法 Source facts，与 Records/coverage 来自同一个 owned committed snapshot；不宣称 trade_date 当时 metadata 或 provider-current freshness。
+新 basis 标记双路径获取证据。已有 basis 保留当时记录的证明，读校验继续使用其冻结事实。已有 success 默认跳过；后续 catalog 修订不重判其历史 completeness、不重写成功依据、不单独触发 refresh。Coverage 按保留的成功依据解释 owned cache，不能使用当前 catalog 扩缩旧 expected set。Export 的 expiry/strike/CALL-PUT 及其他 metadata 来自相应 success 保留的合法 Source facts，与 Records/coverage 来自同一个 owned committed snapshot；不宣称 trade_date 当时 metadata 或 provider-current freshness。
 
 Refresh、force、TTL、Source correction/stale semantics 留待独立设计。Source batching/retries/catalog row counts 不改变 product-day ownership 或 public accounting。
 
